@@ -40,6 +40,8 @@ def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None) -
                                     "échanges fonctionnels et chaînes fonctionnelles.")
 
 
-def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "") -> str:
-    return (f"Exigences système fournies :\n{_exigences(cas)}\n\nModèle SA proposé :\n{sortie_sa}"
-            + _retour(retour) + "\n\nProduis les exigences identifiées et les liens exigence-fonction.")
+def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent: dict | None = None) -> str:
+    txt = f"Exigences système fournies :\n{_exigences(cas)}\n\nModèle SA proposé :\n{sortie_sa}\n"
+    if precedent:
+        txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
+    return txt + _retour(retour) + "\n\nProduis les exigences identifiées et les liens exigence-fonction."

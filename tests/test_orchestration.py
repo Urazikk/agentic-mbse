@@ -3,7 +3,7 @@ import pathlib
 import pytest
 from langgraph.types import Command
 from orchestration.faux_llm import REPONSES, FauxLLM, depuis_fichier
-from orchestration.graphe import construire_graphe
+from orchestration.graphe import agent_responsable, construire_graphe
 
 CAS = json.loads(pathlib.Path("cas/definitions/drone_s2_provisoire.json").read_text(encoding="utf-8"))
 DRONE = json.loads((REPONSES / "drone_s2.json").read_text(encoding="utf-8"))
@@ -21,8 +21,12 @@ def reprendre(g, verdict, commentaire=""):
     return g.invoke(Command(resume={"verdict": verdict, "commentaire": commentaire}), CONFIG)
 
 
+def prompts(llm, agent):
+    return [a["messages"][1].content for a in llm.appels if a["agent"] == agent]
+
+
 def prompts_sa(llm):
-    return [a["messages"][1].content for a in llm.appels if a["agent"] == "SA"]
+    return prompts(llm, "SA")
 
 
 def test_s2_bout_en_bout(tmp_path):
@@ -37,12 +41,32 @@ def test_s2_bout_en_bout(tmp_path):
     assert "REQ-005" in (tmp_path / "sortie" / "specification.md").read_text(encoding="utf-8")
 
 
-def test_boucle_correction_renvoie_anomalies(tmp_path):
+def test_anomalie_exigence_relance_seulement_agent_exigences(tmp_path):
     llm = depuis_fichier(REPONSES / "drone_s2.json")   # 1re réponse Exigences : REQ-005 orpheline
     _, res = lancer(llm, tmp_path)
-    sa = prompts_sa(llm)
-    assert len(sa) == 2 and "EXIGENCE_ORPHELINE" in sa[1]
+    exig = prompts(llm, "EXIGENCES")
+    assert len(prompts_sa(llm)) == 1 and len(exig) == 2
+    assert "EXIGENCE_ORPHELINE" in exig[1] and "Proposition précédente" in exig[1]
     assert res["__interrupt__"][0].value["anomalies"] == []
+
+
+def test_anomalie_sa_relance_les_deux_agents(tmp_path):
+    sa_vide = json.loads(SA_OK)
+    sa_vide["capacites"][1]["fonctions"] = []           # CAP-002 vide
+    llm = FauxLLM(reponses={"SA": [json.dumps(sa_vide), SA_OK], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path)
+    assert len(prompts_sa(llm)) == 2 and len(prompts(llm, "EXIGENCES")) == 2
+    assert "CAPACITE_VIDE" in prompts_sa(llm)[1]
+    assert res["__interrupt__"][0].value["anomalies"] == []
+
+
+@pytest.mark.parametrize("element, agent", [
+    ("REQ-001", "agent_exigences"), ("sortie_exigences", "agent_exigences"),
+    ("liens.0.fonction", "agent_exigences"), ("FCT-003", "agent_sa"),
+    ("sortie_sa", "agent_sa"), ("fonctions.2.id", "agent_sa"),
+])
+def test_agent_responsable(element, agent):
+    assert agent_responsable({"element": element}) == agent
 
 
 def test_aucune_ecriture_sans_accord(tmp_path):
