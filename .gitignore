@@ -5,3 +5,4 @@ benchmark/resultats/
 *_copie_spike/
 .pytest_cache/
 sorties/
+.venv/
