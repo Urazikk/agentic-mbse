@@ -52,6 +52,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant) et niveau 2 traçabilité (correction
   demandée). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
   Le niveau 3 (sens métier) reste une revue humaine.
+- `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
+  du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
+  unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences). Chaque réparation est
+  journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent.
 - `spikes/spike_capellambse.py` : premier essai d'écriture. Corrigé : sans type explicite, `create()`
   de capellambse 0.8 créait des `LogicalFunction` (LA) dans la SA.
 - `sf5/export_capella.py` (SF5) : écrit l'état approuvé dans une **copie** du modèle (fonctions et
@@ -93,7 +97,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (67 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (81 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
