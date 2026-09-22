@@ -3,6 +3,7 @@ Usage :
   python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json
   python -m orchestration.run --cas ... --auto accord      # sans saisie (démo, CI)
   python -m orchestration.run --cas ... --llm faux         # sans réseau ni clé API
+  python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
 LLM par défaut : mistral-small. Les clés API sont lues dans .env (voir .env.exemple).
 """
 from __future__ import annotations
@@ -41,6 +42,7 @@ def main() -> None:
     p.add_argument("--reponses", default=str(REPONSES / "drone_s2.json"),
                    help="jeu de réponses du faux LLM")
     p.add_argument("--sortie", default="sorties")
+    p.add_argument("--modele", help=".aird Capella : l'état approuvé est écrit dans une copie")
     p.add_argument("--max-corrections", type=int, default=3)
     p.add_argument("--auto", choices=["accord", "refus"])
     a = p.parse_args()
@@ -52,7 +54,7 @@ def main() -> None:
         llm = creer_llm(a.llm, reponses_faux=a.reponses)
     except (ValueError, RuntimeError) as e:
         raise SystemExit(f"Erreur : {e}")
-    graphe = construire_graphe(llm, pathlib.Path(a.sortie) / run_id)
+    graphe = construire_graphe(llm, pathlib.Path(a.sortie) / run_id, modele=a.modele)
     config = {"configurable": {"thread_id": run_id}}
 
     res = graphe.invoke({"cas": cas, "max_corrections": a.max_corrections}, config)

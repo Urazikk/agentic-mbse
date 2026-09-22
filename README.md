@@ -60,8 +60,16 @@ contrôle, corrige si besoin, puis s'arrête pour demander `accord` ou `refus`. 
 commentaire) relance les agents. Après accord, `sorties/<run>/` contient `etat_approuve.json` et
 `specification.md`.
 
+Pour écrire aussi le résultat dans Capella, ajouter `--modele chemin/vers/modele.aird` : l'état
+approuvé est écrit dans une copie du projet (`sorties/<run>/<projet>/`), puis relu pour vérifier chaque
+élément et chaque lien exigence-fonction. Le modèle d'origine n'est jamais modifié. Les éléments créés
+n'apparaissent encore dans aucun diagramme : les ajouter depuis Capella. Les exigences utilisent le
+viewpoint Requirements (version 0.14.0, celle de Capella 7.0) : l'add-on Requirements doit être présent
+dans le Capella qui ouvre la copie.
+
 Options utiles :
 - `--llm faux` : démo sans réseau ni clé
+- `--modele cas/modeles/vide/empty.aird` : essai de l'export Capella sur un modèle vide
 - `--llm groq-llama70b` : autre fournisseur
 - `--auto accord` : sans saisie
 - `--max-corrections 3` : borne de la boucle de correction
@@ -72,6 +80,7 @@ Options utiles :
 |---|---|
 | `orchestration/` | graphe LangGraph (SF6), nœuds, prompts des agents (SF2), choix du LLM (SF7) |
 | `sf3/` | état partagé `EtatSRD` et contrôles automatiques |
+| `sf5/` | export de l'état approuvé dans une copie du modèle Capella |
 | `sf8/` | diagnostic d'installation |
 | `cas/` | cas d'usage, extracteur Capella, comparateur face à une référence |
 | `benchmark/` | comparaison des LLM gratuits |

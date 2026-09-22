@@ -127,7 +127,7 @@ def validation_humaine(etat: EtatGraphe) -> dict:
     return maj
 
 
-# SF5 : exporter (état approuvé uniquement). Export Capella via capellambse à brancher ici.
+# SF5 : exporter (état approuvé uniquement) : copie Capella optionnelle, JSON et spécification
 def specification_markdown(srd: EtatSRD) -> str:
     fct = {f.id: f.nom for f in srd.fonctions}
     lignes = [f"# Spécification système\n\nBesoin : {srd.besoin}\n", "## Capacités"]
@@ -140,14 +140,28 @@ def specification_markdown(srd: EtatSRD) -> str:
     return "\n".join(lignes) + "\n"
 
 
-def export(etat: EtatGraphe, dossier: pathlib.Path) -> dict:
+def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None) -> dict:
+    """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>)."""
     srd = EtatSRD.model_validate(etat["etat"])
     if not srd.decisions or srd.decisions[-1].verdict != "accord":
         raise RuntimeError("export interdit sans accord humain")
-    srd.journal = list(etat.get("journal", []))
     dossier.mkdir(parents=True, exist_ok=True)
+    journal, fichiers, statut = [], [], "exporte"
+    if modele is not None:
+        from sf5.export_capella import exporter   # import tardif : capellambse est lourd à charger
+        rap = exporter(srd, modele, dossier)
+        for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
+            e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
+        fichiers.append(rap.modele)
+        journal.append(f"SF5 : copie Capella {rap.crees} créés, {rap.repris} repris, "
+                       f"relecture {'OK' if rap.ok else 'KO'}")
+        journal += [f"SF5 : {err}" for err in rap.erreurs]
+        if not rap.ok:
+            statut = "export_incomplet"
+    srd.journal = list(etat.get("journal", [])) + journal
     json_ = dossier / "etat_approuve.json"
     spec = dossier / "specification.md"
     json_.write_text(srd.model_dump_json(indent=2), encoding="utf-8")
     spec.write_text(specification_markdown(srd), encoding="utf-8")
-    return {"statut": "exporte", "fichiers": [str(json_), str(spec)], "journal": ["SF5 : export"]}
+    return {"statut": statut, "fichiers": [str(json_), str(spec)] + fichiers,
+            "journal": journal + ["SF5 : export"]}

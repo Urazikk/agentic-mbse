@@ -1,0 +1,210 @@
+"""SF5 : écrire l'état approuvé dans une COPIE du modèle Capella via capellambse, puis relire la copie.
+
+Le modèle d'origine n'est jamais modifié. Les éléments qui ont déjà un uuid_capella (S3) sont repris
+tels quels ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
+les éléments créés n'apparaissent dans aucun diagramme (à créer dans Capella).
+Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
+sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
+Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie
+"""
+from __future__ import annotations
+import pathlib
+import shutil
+import sys
+import uuid
+import warnings
+from xml.etree import ElementTree
+from dataclasses import dataclass, field
+import capellambse
+from sf3.etat import EtatSRD
+
+warnings.filterwarnings("ignore")
+
+# viewpoint Exigences requis par Capella pour ouvrir un modèle qui contient des exigences
+VIEWPOINTS_EXIGENCES = {"org.polarsys.kitalpha.vp.requirements": "0.14.0",
+                        "org.polarsys.capella.vp.requirements": "0.14.0"}
+NOM_MODULE = "Exigences système (Agentic MBSE)"
+COUCHES_INTERDITES = ("oa", "la", "pa")   # modules capellambse.metamodel.* hors périmètre SA
+
+
+@dataclass
+class RapportExport:
+    modele: str                                          # .aird de la copie écrite
+    uuids: dict[str, str] = field(default_factory=dict)  # ID EtatSRD -> uuid Capella
+    crees: int = 0
+    repris: int = 0
+    erreurs: list[str] = field(default_factory=list)     # relecture de la copie
+
+    @property
+    def ok(self) -> bool:
+        return not self.erreurs
+
+
+def copier_modele(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
+    """Copie le dossier du projet Capella dans dossier/<nom>. Refuse d'écrire dans l'original."""
+    src = aird.resolve().parent
+    dst = (dossier / src.name).resolve()
+    if dst == src or src in dst.parents:
+        raise ValueError(f"la copie {dst} doit être hors du modèle d'origine {src}")
+    if dst.exists():
+        raise FileExistsError(f"{dst} existe déjà")
+    shutil.copytree(src, dst)
+    return dst / aird.name
+
+
+def activer_viewpoints_exigences(aird: pathlib.Path) -> None:
+    """Déclare le viewpoint Exigences dans le .afm de la copie.
+    MelodyModel.activate_viewpoint échoue (KeyError) dans capellambse 0.8 : on édite le XML nous-mêmes."""
+    afm = aird.with_suffix(".afm")
+    ns = "http://www.polarsys.org/kitalpha/ad/metadata/1.0.0"
+    ElementTree.register_namespace("xmi", "http://www.omg.org/XMI")
+    ElementTree.register_namespace("metadata", ns)
+    arbre = ElementTree.parse(afm)
+    racine = arbre.getroot()
+    presents = {v.get("vpId"): v.get("version") for v in racine.iter("viewpointReferences")}
+    for vp, version in VIEWPOINTS_EXIGENCES.items():
+        if vp in presents:
+            continue
+        ElementTree.SubElement(racine, "viewpointReferences",
+                               {"id": f"_{uuid.uuid4().hex}", "vpId": vp, "version": version})
+    ElementTree.indent(arbre, space="  ")
+    arbre.write(afm, encoding="UTF-8", xml_declaration=True)
+
+
+def _module_exigences(m):
+    for mod in m.sa.requirement_modules:
+        if mod.long_name == NOM_MODULE:
+            return mod
+    return m.sa.requirement_modules.create("CapellaModule", long_name=NOM_MODULE)
+
+
+def _allouer(m, fonction, allouee_a: str) -> None:
+    if allouee_a == "Systeme":
+        m.sa.root_component.allocated_functions.append(fonction)
+        return
+    acteurs = {a.name: a for a in m.sa.all_components if a.is_actor}
+    acteur = acteurs.get(allouee_a) or m.sa.component_pkg.components.create(
+        "SystemComponent", name=allouee_a, is_actor=True)
+    acteur.allocated_functions.append(fonction)
+
+
+def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
+    if srd.exigences:
+        activer_viewpoints_exigences(aird_copie)
+    m = capellambse.MelodyModel(str(aird_copie))
+    rap = RapportExport(modele=str(aird_copie))
+    obj: dict[str, object] = {}
+
+    def reprendre(e) -> bool:
+        if e.uuid_capella:
+            obj[e.id] = m.by_uuid(e.uuid_capella)
+            rap.repris += 1
+            return True
+        rap.crees += 1
+        return False
+
+    # fonctions : parents d'abord, pour que la décomposition existe au moment de créer les enfants
+    restantes = list(srd.fonctions)
+    while restantes:
+        pretes = [f for f in restantes if not f.parent or f.parent in obj]
+        if not pretes:
+            raise ValueError(f"décomposition cyclique : {[f.id for f in restantes]}")
+        for f in pretes:
+            if not reprendre(f):
+                parent = obj[f.parent] if f.parent else m.sa.root_function
+                obj[f.id] = parent.functions.create("SystemFunction", name=f.nom)
+                _allouer(m, obj[f.id], f.allouee_a)
+            restantes.remove(f)
+
+    for x in srd.echanges:
+        if not reprendre(x):
+            src, cib = obj[x.source_fct], obj[x.cible_fct]
+            obj[x.id] = m.sa.root_function.exchanges.create(
+                "FunctionalExchange", name=x.nom,
+                source=src.outputs.create("FunctionOutputPort", name=f"out {x.nom}"),
+                target=cib.inputs.create("FunctionInputPort", name=f"in {x.nom}"))
+
+    for c in srd.capacites:
+        if not reprendre(c):
+            obj[c.id] = m.sa.capability_pkg.capabilities.create("Capability", name=c.nom)
+            for f in c.fonctions:   # involved_functions.append produit un xsi:type invalide (ns0:)
+                obj[c.id].function_involvements.create("AbstractFunctionAbstractCapabilityInvolvement",
+                                                       involved=obj[f])
+
+    echange_entre = {(x.source_fct, x.cible_fct): obj[x.id] for x in srd.echanges}
+    for ch in srd.chaines:
+        if reprendre(ch):
+            continue
+        chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
+        involv = [chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
+                  for f in ch.fonctions]
+        for (a, b), (ia, ib) in zip(zip(ch.fonctions, ch.fonctions[1:]), zip(involv, involv[1:])):
+            if (a, b) in echange_entre:
+                chaine.involvements.create("FunctionalChainInvolvementLink",
+                                           involved=echange_entre[(a, b)], source=ia, target=ib)
+        if ch.capacite:
+            # idem pour involved_chains.append (mal typé dans capellambse 0.8)
+            obj[ch.capacite].chain_involvements.create("FunctionalChainAbstractCapabilityInvolvement",
+                                                       involved=chaine)
+        obj[ch.id] = chaine
+
+    if srd.exigences:
+        module = _module_exigences(m)
+        for r in srd.exigences:
+            if not reprendre(r):
+                obj[r.id] = module.requirements.create("Requirement", identifier=r.id, long_name=r.nom,
+                                                       text=r.texte)
+        for lien in srd.liens:
+            req, fct = obj[lien.exigence], obj[lien.fonction]
+            if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
+                req.owned_relations.create("CapellaIncomingRelation", target=fct)
+
+    m.save()
+    rap.uuids = {k: v.uuid for k, v in obj.items()}
+    rap.erreurs = relire(srd, aird_copie, rap.uuids)
+    return rap
+
+
+def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]:
+    """Recharge la copie et vérifie chaque élément et chaque lien exigence-fonction (critère 2)."""
+    m = capellambse.MelodyModel(str(aird))
+    erreurs = []
+    for id_, uuid in uuids.items():
+        try:
+            o = m.by_uuid(uuid)
+        except KeyError:
+            erreurs.append(f"{id_} ({uuid}) introuvable après relecture")
+            continue
+        couche = type(o).__module__.rsplit(".", 1)[-1]
+        if couche in COUCHES_INTERDITES:
+            erreurs.append(f"{id_} écrit comme {type(o).__name__} ({couche.upper()}) au lieu de la SA")
+    for r in srd.exigences:
+        if r.id not in uuids:
+            continue
+        cibles = {rel.target.uuid for rel in m.by_uuid(uuids[r.id]).relations}
+        for lien in (l for l in srd.liens if l.exigence == r.id):
+            if uuids.get(lien.fonction) not in cibles:
+                erreurs.append(f"lien {r.id} -> {lien.fonction} absent après relecture")
+    for c in srd.capacites:
+        if c.id in uuids:
+            impliquees = {f.uuid for f in m.by_uuid(uuids[c.id]).involved_functions}
+            erreurs += [f"{c.id} n'implique pas {f}" for f in c.fonctions if uuids.get(f) not in impliquees]
+    for ch in srd.chaines:
+        if ch.id in uuids:
+            dans_chaine = {f.uuid for f in m.by_uuid(uuids[ch.id]).involved_functions}
+            erreurs += [f"{ch.id} n'implique pas {f}" for f in ch.fonctions if uuids.get(f) not in dans_chaine]
+            if ch.capacite and uuids[ch.id] not in {x.uuid for x in m.by_uuid(uuids[ch.capacite]).involved_chains}:
+                erreurs.append(f"{ch.capacite} n'implique pas la chaîne {ch.id}")
+    return erreurs
+
+
+def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path) -> RapportExport:
+    return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier)))
+
+
+if __name__ == "__main__":
+    etat = EtatSRD.model_validate_json(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    r = exporter(etat, sys.argv[2], sys.argv[3])
+    print(f"Copie : {r.modele}\n{r.crees} éléments créés, {r.repris} repris")
+    print("\n".join(r.erreurs) or "Relecture OK")
+    sys.exit(0 if r.ok else 1)

@@ -52,9 +52,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant) et niveau 2 traçabilité (correction
   demandée). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
   Le niveau 3 (sens métier) reste une revue humaine.
-- `spikes/spike_capellambse.py` : écriture et relecture validées sur un modèle de test (capacité,
-  fonctions, échange, exigence liée). Limite connue : le `.aird` n'est pas mis à jour, les éléments
-  créés n'apparaissent dans aucun diagramme. Réouverture dans Capella encore à vérifier à la main.
+- `spikes/spike_capellambse.py` : premier essai d'écriture. Corrigé : sans type explicite, `create()`
+  de capellambse 0.8 créait des `LogicalFunction` (LA) dans la SA.
+- `sf5/export_capella.py` (SF5) : écrit l'état approuvé dans une **copie** du modèle (fonctions et
+  décomposition, allocation système ou acteur, échanges, capacités, chaînes, module d'exigences et liens),
+  puis relit la copie (éléments présents, couche SA, liens exigence-fonction). Éléments avec
+  `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
+  toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
+  Exigences déclaré dans le `.afm`. Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
+  (aucun diagramme), réouverture dans Capella encore à vérifier à la main.
+- `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
   (`cas/references/ife_sa.json`). Le modèle drone AIDA (IRT Saint Exupéry) reste à télécharger.
@@ -65,16 +72,17 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
   `graphe.py` (`construire_graphe(llm, dossier, remplacements={...})` pour remplacer un nœud). Boucle de
   correction bornée par `max_corrections` (contrôles SF3 et refus humains) : une anomalie sur une
-  exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ; un refus relance les deux. Export = JSON approuvé +
-  spécification Markdown ; export Capella via capellambse encore à brancher (SF5). S1 et S3 : `non_supporte`.
-  Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]`.
+  exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ; un refus relance les deux. Export = JSON approuvé (avec
+  les uuid Capella) + spécification Markdown + copie Capella si `modele` est donné. S1 et S3 : `non_supporte`.
+  Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]
+  [--modele chemin.aird]` (avec `--modele`, l'export écrit aussi une copie Capella).
 - `orchestration/llm.py` (SF7) : `creer_llm(nom)` renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
   Clés dans `.env` (modèle : `.env.exemple`). Jamais testé sur une vraie API à ce jour.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démo faux LLM.
-- Tests : `python -m pytest tests -q` (47 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (54 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
