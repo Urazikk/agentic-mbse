@@ -67,8 +67,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   correction bornée par `max_corrections` (contrôles SF3 et refus humains) : une anomalie sur une
   exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ; un refus relance les deux. Export = JSON approuvé +
   spécification Markdown ; export Capella via capellambse encore à brancher (SF5). S1 et S3 : `non_supporte`.
-  Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord]`.
-- Tests : `python -m pytest tests -q` (37 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+  Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]`.
+- `orchestration/llm.py` (SF7) : `creer_llm(nom)` renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+  compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
+  Clés dans `.env` (modèle : `.env.exemple`). Jamais testé sur une vraie API à ce jour.
+- Tests : `python -m pytest tests -q` (44 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
