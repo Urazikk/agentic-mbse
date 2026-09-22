@@ -51,8 +51,10 @@ def apres_validation(etat: EtatGraphe) -> str:
 
 
 def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None,
-                      remplacements: dict[str, Callable] | None = None):
-    """llm : modèle chat LangChain (FauxLLM ou vrai). remplacements : {nom_noeud: fonction(etat) -> dict}."""
+                      remplacements: dict[str, Callable] | None = None,
+                      modele: str | pathlib.Path | None = None):
+    """llm : modèle chat LangChain (FauxLLM ou vrai). remplacements : {nom_noeud: fonction(etat) -> dict}.
+    modele : .aird Capella ; s'il est donné, l'export écrit l'état approuvé dans une copie."""
     n: dict[str, Callable] = {
         "qualifier": noeuds.qualifier,
         "non_supporte": noeuds.non_supporte,
@@ -60,7 +62,8 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
         "agent_exigences": functools.partial(noeuds.agent_exigences, llm=llm),
         "controle": noeuds.controle,
         "validation_humaine": noeuds.validation_humaine,
-        "export": functools.partial(noeuds.export, dossier=pathlib.Path(dossier_sortie)),
+        "export": functools.partial(noeuds.export, dossier=pathlib.Path(dossier_sortie),
+                                    modele=pathlib.Path(modele) if modele else None),
         "echec": echec,
     }
     inconnus = set(remplacements or {}) - set(n)

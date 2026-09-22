@@ -1,4 +1,4 @@
-capellambse>=0.8
+capellambse>=0.8,<0.9   # contournements de sf5/export_capella.py propres à la 0.8
 pydantic>=2
 requests
 pytest

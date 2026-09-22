@@ -1,6 +1,8 @@
 """Spike : lever le risque d'écriture Capella (slide 8).
 Usage : python spikes/spike_capellambse.py "chemin/vers/modele.aird"
 Travaille sur une COPIE du modèle, puis relit la copie.
+Types passés explicitement à create() : sans eux capellambse 0.8 crée des LogicalFunction (LA) dans la SA.
+Version complète et intégrée au graphe : sf5/export_capella.py.
 Étape manuelle ensuite : ouvrir la copie dans Capella et vérifier (Project Explorer + diagrammes).
 """
 import hashlib, pathlib, shutil, sys, warnings
@@ -16,12 +18,14 @@ avant = md5(aird)
 
 m = capellambse.MelodyModel(str(aird))
 root = m.sa.root_function
-f1 = root.functions.create(name="SPIKE Acquerir position")
-f2 = root.functions.create(name="SPIKE Calculer trajectoire")
-ex = root.exchanges.create(name="SPIKE Position",
-                           source=f1.outputs.create(name="out"), target=f2.inputs.create(name="in"))
-cap = m.sa.capability_package.capabilities.create(name="SPIKE Naviguer")
-cap.involved_functions.append(f1); cap.involved_functions.append(f2)
+f1 = root.functions.create("SystemFunction", name="SPIKE Acquerir position")
+f2 = root.functions.create("SystemFunction", name="SPIKE Calculer trajectoire")
+ex = root.exchanges.create("FunctionalExchange", name="SPIKE Position",
+                           source=f1.outputs.create("FunctionOutputPort", name="out"),
+                           target=f2.inputs.create("FunctionInputPort", name="in"))
+cap = m.sa.capability_pkg.capabilities.create("Capability", name="SPIKE Naviguer")
+for f in (f1, f2):  # append produit un xsi:type invalide : créer l'implication explicitement
+    cap.function_involvements.create("AbstractFunctionAbstractCapabilityInvolvement", involved=f)
 mods = m.search("CapellaModule")
 req = None
 if mods:
