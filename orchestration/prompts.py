@@ -20,8 +20,15 @@ SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la
   "exigences": [{"id": "REQ-001", "nom": str, "texte": str}],
   "liens":     [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}]
 }
-Règles : reprends le texte des exigences fournies ; chaque exigence est reliée à au moins une fonction
-existante du modèle SA ; n'invente pas d'identifiant de fonction."""
+Règles : reprends le texte des exigences fournies ; si aucune n'est fournie, rédige les exigences système
+à partir des fonctions du modèle SA (« Le système doit ... ») ; chaque exigence est reliée à au moins une
+fonction existante du modèle SA ; n'invente pas d'identifiant de fonction."""
+
+CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles impératives :
+- conserve tous ses éléments avec leurs identifiants et leurs noms, n'en supprime aucun ;
+- ajoute les fonctions, échanges et chaînes manquants avec de nouveaux identifiants (numéros supérieurs
+  aux existants) ;
+- complète les capacités sans fonction et les chaînes de moins de 2 fonctions."""
 
 
 def _exigences(cas: dict) -> str:
@@ -32,8 +39,14 @@ def _retour(retour: str) -> str:
     return f"\n\nCorrections demandées sur la proposition précédente :\n{retour}" if retour else ""
 
 
-def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None) -> str:
-    txt = f"Scénario S2.\nBesoin : {cas.get('besoin', '')}\nExigences système fournies :\n{_exigences(cas)}\n"
+def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None,
+                   existant: dict | None = None) -> str:
+    txt = (f"Scénario {cas.get('scenario', 'S2')}.\nBesoin : {cas.get('besoin', '')}\n"
+           f"Exigences système fournies :\n{_exigences(cas)}\n")
+    if existant and not precedent:
+        txt += f"\n{CONSIGNE_S3}\n" + json.dumps(existant, ensure_ascii=False)
+    elif existant:
+        txt += f"\n{CONSIGNE_S3}\n(le modèle existant est inclus dans la proposition précédente)"
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
     return txt + _retour(retour) + ("\n\nProduis le modèle SA : capacités, fonctions, "

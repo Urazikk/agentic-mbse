@@ -74,6 +74,26 @@ Options utiles :
 - `--auto accord` : sans saisie
 - `--max-corrections 3` : borne de la boucle de correction
 
+## Scénario S3 : compléter un modèle existant
+
+```
+python -m orchestration.run --cas cas/definitions/ife_s3.json
+```
+Le cas fournit un modèle SA incomplet (`modele_entree`, en JSON ou en `.aird`). L'agent le complète sans
+rien supprimer ; les défauts déjà présents dans le modèle d'entrée sont signalés à part. Si le cas a une
+référence, `sorties/<run>/evaluation.json` donne rappel, précision et F1. Pour l'export Capella, passer
+avec `--modele` le modèle d'où vient l'entrée.
+
+## Lancer depuis GitHub, sans PC
+
+1. Ajouter la clé dans *Settings > Secrets and variables > Actions* : `MISTRAL_API_KEY` (ou
+   `GROQ_API_KEY`, `GEMINI_API_KEY`).
+2. Onglet *Actions* > *démo LLM* > *Run workflow* : choisir le cas, le LLM et le modèle Capella.
+3. La page du run affiche le journal, la spécification et, si possible, la comparaison à la référence.
+   Le JSON approuvé et la copie Capella sont dans l'artefact `sorties`.
+
+Dans ce mode, lancer le workflow vaut accord de l'ingénieur (`--auto accord`).
+
 ## Organisation
 
 | Dossier | Rôle |

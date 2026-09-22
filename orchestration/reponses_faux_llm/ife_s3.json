@@ -1,0 +1,1550 @@
+{
+ "SA": [
+  {
+   "capacites": [
+    {
+     "id": "CAP-001",
+     "nom": "Provide Audio and Video Intercommunication Means",
+     "fonctions": [
+      "FCT-022",
+      "FCT-103",
+      "FCT-042",
+      "FCT-005",
+      "FCT-025",
+      "FCT-107",
+      "FCT-008",
+      "FCT-002",
+      "FCT-104",
+      "FCT-009",
+      "FCT-016",
+      "FCT-015"
+     ]
+    },
+    {
+     "id": "CAP-002",
+     "nom": "Provide Video Entertainment Services",
+     "fonctions": [
+      "FCT-007",
+      "FCT-042",
+      "FCT-005",
+      "FCT-107",
+      "FCT-027",
+      "FCT-025",
+      "FCT-008",
+      "FCT-006",
+      "FCT-022",
+      "FCT-103"
+     ]
+    },
+    {
+     "id": "CAP-003",
+     "nom": "Provide Video Gaming Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-004",
+     "nom": "Provide Wi-Fi Connectivity Service",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-005",
+     "nom": "Provide Satellite and Internal Telephony Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-006",
+     "nom": "Provide Moving-Map Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-007",
+     "nom": "Provide Audio Entertainment Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-008",
+     "nom": "Provide Personal Device Connectivity",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-009",
+     "nom": "Provide Testing Interface",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-010",
+     "nom": "Provide Configuration Means",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-011",
+     "nom": "Update Entertainment Offer",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-012",
+     "nom": "Provide Access Management Control",
+     "fonctions": [
+      "FCT-043",
+      "FCT-029",
+      "FCT-102",
+      "FCT-007",
+      "FCT-033"
+     ]
+    },
+    {
+     "id": "CAP-013",
+     "nom": "Integrate Aircraft Constraints",
+     "fonctions": [
+      "FCT-017",
+      "FCT-043",
+      "FCT-102",
+      "FCT-013"
+     ]
+    }
+   ],
+   "fonctions": [
+    {
+     "id": "FCT-001",
+     "nom": "Perform Cabin Management Activities",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-002",
+     "nom": "Play Airline-Imposed Videos",
+     "parent": "FCT-001",
+     "allouee_a": "Cabin Crew"
+    },
+    {
+     "id": "FCT-004",
+     "nom": "Entertain with IFE System",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-005",
+     "nom": "Watch Video on Private Screen",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-006",
+     "nom": "Watch Video on Cabin Screen",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-007",
+     "nom": "Select Passenger Service",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-008",
+     "nom": "Command VOD Service",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-009",
+     "nom": "Listen to Audio Announcement",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-010",
+     "nom": "Provide Aircraft Information, Commands and Means",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-011",
+     "nom": "Provide Satellite Communication Means",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-012",
+     "nom": "Provide Navigation Data",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-013",
+     "nom": "Provide Electrical Power",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-014",
+     "nom": "Provide Exterior-View Videos",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-015",
+     "nom": "Send Audio Announcement",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-016",
+     "nom": "Play Sound in Cabin",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-017",
+     "nom": "Send Decompression Notification",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-018",
+     "nom": "Perform Maintenance, Configuration and Test Operations",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-019",
+     "nom": "Update Media Content",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-020",
+     "nom": "Configure the System",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-021",
+     "nom": "Launch and Analyze Tests",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-022",
+     "nom": "Set Passenger Service Authorization",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-023",
+     "nom": "IFE System",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-024",
+     "nom": "Provide Access to Digital Media",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-025",
+     "nom": "Store Digital Media",
+     "parent": "FCT-024",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-027",
+     "nom": "Manage Passenger Services Lifecycle",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-029",
+     "nom": "Handle Service Activation Requests",
+     "parent": "FCT-027",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-030",
+     "nom": "Run Services",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-031",
+     "nom": "Run Video-On-Demand Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-033",
+     "nom": "Retrieve VOD Movie Data",
+     "parent": "FCT-031",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-034",
+     "nom": "Run Cabin Intercommunication Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-035",
+     "nom": "Handle Imposed Videos Controls",
+     "parent": "FCT-034",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-039",
+     "nom": "Run Airline Channel Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-040",
+     "nom": "Manage Video and Audio Diffusion",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-042",
+     "nom": "Manage Passenger Service Interruptions",
+     "parent": "FCT-040",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-043",
+     "nom": "Determine Operating Profiles",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-101",
+     "nom": "Load Digital Media ",
+     "parent": "FCT-024",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-102",
+     "nom": "Determine Service Availability",
+     "parent": "FCT-027",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-103",
+     "nom": "Handle VOD Movie Controls",
+     "parent": "FCT-031",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-104",
+     "nom": "Manage Imposed Video Selections",
+     "parent": "FCT-034",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-105",
+     "nom": "Run Gaming Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-106",
+     "nom": "Run Any Other Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-107",
+     "nom": "Broadcast Audio Video Streams",
+     "parent": "FCT-040",
+     "allouee_a": "Systeme"
+    }
+   ],
+   "echanges": [
+    {
+     "id": "EXC-005",
+     "nom": "Available VOD Movies List",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-006",
+     "nom": "Displayed VOD Movies List",
+     "source_fct": "FCT-033",
+     "cible_fct": "FCT-008"
+    },
+    {
+     "id": "EXC-007",
+     "nom": "Available Languages",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-008",
+     "nom": "Movie Cover",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-009",
+     "nom": "Displayed Available Languages",
+     "source_fct": "FCT-033",
+     "cible_fct": "FCT-008"
+    },
+    {
+     "id": "EXC-010",
+     "nom": "Displayed Movie Description",
+     "source_fct": "FCT-033",
+     "cible_fct": "FCT-008"
+    },
+    {
+     "id": "EXC-014",
+     "nom": "Passenger VOD Service Selection",
+     "source_fct": "FCT-007",
+     "cible_fct": "FCT-029"
+    },
+    {
+     "id": "EXC-015",
+     "nom": "Pause Command",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-035"
+    },
+    {
+     "id": "EXC-018",
+     "nom": "Audio Signal",
+     "source_fct": "FCT-016",
+     "cible_fct": "FCT-006"
+    },
+    {
+     "id": "EXC-020",
+     "nom": "Movie Description",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-023",
+     "nom": "Stop Command",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-035"
+    },
+    {
+     "id": "EXC-024",
+     "nom": "Play Command",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-035"
+    },
+    {
+     "id": "EXC-029",
+     "nom": "Passenger VOD Service Activation",
+     "source_fct": "FCT-029",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-031",
+     "nom": "Displayed Available Passenger Services List",
+     "source_fct": "FCT-029",
+     "cible_fct": "FCT-007"
+    },
+    {
+     "id": "EXC-032",
+     "nom": "VOD Movie Language Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-033",
+     "nom": "VOD Movie Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-036",
+     "nom": "Decompression Notification",
+     "source_fct": "FCT-017",
+     "cible_fct": "FCT-043"
+    },
+    {
+     "id": "EXC-037",
+     "nom": "Power Consomption Cap",
+     "source_fct": "FCT-013",
+     "cible_fct": "FCT-043"
+    },
+    {
+     "id": "EXC-040",
+     "nom": "Audio Signal",
+     "source_fct": "FCT-016",
+     "cible_fct": "FCT-009"
+    },
+    {
+     "id": "EXC-101",
+     "nom": "Digital Media",
+     "source_fct": "FCT-101",
+     "cible_fct": "FCT-025"
+    },
+    {
+     "id": "EXC-102",
+     "nom": "Service Availability",
+     "source_fct": "FCT-102",
+     "cible_fct": "FCT-029"
+    },
+    {
+     "id": "EXC-103",
+     "nom": "VOD Movie Status",
+     "source_fct": "FCT-042",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-104",
+     "nom": "VOD Movie",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-042"
+    },
+    {
+     "id": "EXC-105",
+     "nom": "Available Airline Video List",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-104"
+    },
+    {
+     "id": "EXC-106",
+     "nom": "Displayed Imposed Videos List",
+     "source_fct": "FCT-104",
+     "cible_fct": "FCT-002"
+    },
+    {
+     "id": "EXC-107",
+     "nom": "Played Audio Video",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-005"
+    },
+    {
+     "id": "EXC-108",
+     "nom": "VOD Movie Play Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-103"
+    },
+    {
+     "id": "EXC-109",
+     "nom": "Audio Video Media",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-110",
+     "nom": "Audio Stream",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-016"
+    },
+    {
+     "id": "EXC-111",
+     "nom": "VOD Movie Pause Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-103"
+    },
+    {
+     "id": "EXC-112",
+     "nom": "VOD Movie Stop Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-103"
+    },
+    {
+     "id": "EXC-113",
+     "nom": "Displayed Video",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-006"
+    },
+    {
+     "id": "EXC-114",
+     "nom": "Imposed Video Playing Status",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-002"
+    },
+    {
+     "id": "EXC-115",
+     "nom": "Imposed Video Control Command",
+     "source_fct": "FCT-035",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-116",
+     "nom": "VOD Movie Control Command",
+     "source_fct": "FCT-103",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-117",
+     "nom": "Passenger Service Authorization Profile",
+     "source_fct": "FCT-022",
+     "cible_fct": "FCT-102"
+    },
+    {
+     "id": "EXC-118",
+     "nom": "Imposed Video Selection",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-104"
+    },
+    {
+     "id": "EXC-119",
+     "nom": "Digital Media",
+     "source_fct": "FCT-019",
+     "cible_fct": "FCT-101"
+    },
+    {
+     "id": "EXC-120",
+     "nom": "IFE Operating Profile",
+     "source_fct": "FCT-043",
+     "cible_fct": "FCT-102"
+    },
+    {
+     "id": "EXC-121",
+     "nom": "Audio Stream",
+     "source_fct": "FCT-015",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-122",
+     "nom": "Audio Signal",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-009"
+    }
+   ],
+   "chaines": [
+    {
+     "id": "CHN-001",
+     "nom": "Watch Imposed Video on Cabin Screen",
+     "fonctions": [
+      "FCT-006",
+      "FCT-002",
+      "FCT-107",
+      "FCT-035",
+      "FCT-025",
+      "FCT-016"
+     ],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-002",
+     "nom": "Watch Imposed Video on Private Screen",
+     "fonctions": [
+      "FCT-035",
+      "FCT-005",
+      "FCT-002",
+      "FCT-042",
+      "FCT-107",
+      "FCT-025"
+     ],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-003",
+     "nom": "Stop Playing Imposed Video [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-004",
+     "nom": "Pause Running Imposed Video [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-005",
+     "nom": "Broadcast Audio Announcement",
+     "fonctions": [
+      "FCT-001",
+      "FCT-015",
+      "FCT-010",
+      "FCT-107",
+      "FCT-042",
+      "FCT-009"
+     ],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-006",
+     "nom": "Start Playing VOD Movie",
+     "fonctions": [
+      "FCT-005",
+      "FCT-042",
+      "FCT-008",
+      "FCT-103",
+      "FCT-107",
+      "FCT-025"
+     ],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-007",
+     "nom": "Resume VOD Movie",
+     "fonctions": [
+      "FCT-008",
+      "FCT-005",
+      "FCT-042",
+      "FCT-107",
+      "FCT-103",
+      "FCT-025"
+     ],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-008",
+     "nom": "VOD Service Activation [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-009",
+     "nom": "VOD Movie Interruption [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-010",
+     "nom": "Stop VOD Movie[NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-002"
+    }
+   ]
+  },
+  {
+   "capacites": [
+    {
+     "id": "CAP-001",
+     "nom": "Provide Audio and Video Intercommunication Means",
+     "fonctions": [
+      "FCT-022",
+      "FCT-103",
+      "FCT-042",
+      "FCT-005",
+      "FCT-025",
+      "FCT-107",
+      "FCT-008",
+      "FCT-002",
+      "FCT-104",
+      "FCT-009",
+      "FCT-016",
+      "FCT-015"
+     ]
+    },
+    {
+     "id": "CAP-002",
+     "nom": "Provide Video Entertainment Services",
+     "fonctions": [
+      "FCT-007",
+      "FCT-042",
+      "FCT-005",
+      "FCT-107",
+      "FCT-027",
+      "FCT-025",
+      "FCT-008",
+      "FCT-006",
+      "FCT-022",
+      "FCT-103"
+     ]
+    },
+    {
+     "id": "CAP-003",
+     "nom": "Provide Video Gaming Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-004",
+     "nom": "Provide Wi-Fi Connectivity Service",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-005",
+     "nom": "Provide Satellite and Internal Telephony Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-006",
+     "nom": "Provide Moving-Map Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-007",
+     "nom": "Provide Audio Entertainment Services",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-008",
+     "nom": "Provide Personal Device Connectivity",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-009",
+     "nom": "Provide Testing Interface",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-010",
+     "nom": "Provide Configuration Means",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-011",
+     "nom": "Update Entertainment Offer",
+     "fonctions": []
+    },
+    {
+     "id": "CAP-012",
+     "nom": "Provide Access Management Control",
+     "fonctions": [
+      "FCT-043",
+      "FCT-029",
+      "FCT-102",
+      "FCT-007",
+      "FCT-033"
+     ]
+    },
+    {
+     "id": "CAP-013",
+     "nom": "Integrate Aircraft Constraints",
+     "fonctions": [
+      "FCT-017",
+      "FCT-043",
+      "FCT-102",
+      "FCT-013"
+     ]
+    }
+   ],
+   "fonctions": [
+    {
+     "id": "FCT-001",
+     "nom": "Perform Cabin Management Activities",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-002",
+     "nom": "Play Airline-Imposed Videos",
+     "parent": "FCT-001",
+     "allouee_a": "Cabin Crew"
+    },
+    {
+     "id": "FCT-003",
+     "nom": "Launch Pre-Flight Tests",
+     "parent": "FCT-001",
+     "allouee_a": "Cabin Crew"
+    },
+    {
+     "id": "FCT-004",
+     "nom": "Entertain with IFE System",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-005",
+     "nom": "Watch Video on Private Screen",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-006",
+     "nom": "Watch Video on Cabin Screen",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-007",
+     "nom": "Select Passenger Service",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-008",
+     "nom": "Command VOD Service",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-009",
+     "nom": "Listen to Audio Announcement",
+     "parent": "FCT-004",
+     "allouee_a": "Passenger"
+    },
+    {
+     "id": "FCT-010",
+     "nom": "Provide Aircraft Information, Commands and Means",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-011",
+     "nom": "Provide Satellite Communication Means",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-012",
+     "nom": "Provide Navigation Data",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-013",
+     "nom": "Provide Electrical Power",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-014",
+     "nom": "Provide Exterior-View Videos",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-015",
+     "nom": "Send Audio Announcement",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-016",
+     "nom": "Play Sound in Cabin",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-017",
+     "nom": "Send Decompression Notification",
+     "parent": "FCT-010",
+     "allouee_a": "Aircraft"
+    },
+    {
+     "id": "FCT-018",
+     "nom": "Perform Maintenance, Configuration and Test Operations",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-019",
+     "nom": "Update Media Content",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-020",
+     "nom": "Configure the System",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-021",
+     "nom": "Launch and Analyze Tests",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-022",
+     "nom": "Set Passenger Service Authorization",
+     "parent": "FCT-018",
+     "allouee_a": "Ground Operator"
+    },
+    {
+     "id": "FCT-023",
+     "nom": "IFE System",
+     "parent": null,
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-024",
+     "nom": "Provide Access to Digital Media",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-025",
+     "nom": "Store Digital Media",
+     "parent": "FCT-024",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-027",
+     "nom": "Manage Passenger Services Lifecycle",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-029",
+     "nom": "Handle Service Activation Requests",
+     "parent": "FCT-027",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-030",
+     "nom": "Run Services",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-031",
+     "nom": "Run Video-On-Demand Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-033",
+     "nom": "Retrieve VOD Movie Data",
+     "parent": "FCT-031",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-034",
+     "nom": "Run Cabin Intercommunication Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-035",
+     "nom": "Handle Imposed Videos Controls",
+     "parent": "FCT-034",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-039",
+     "nom": "Run Airline Channel Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-040",
+     "nom": "Manage Video and Audio Diffusion",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-042",
+     "nom": "Manage Passenger Service Interruptions",
+     "parent": "FCT-040",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-043",
+     "nom": "Determine Operating Profiles",
+     "parent": "FCT-023",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-101",
+     "nom": "Load Digital Media ",
+     "parent": "FCT-024",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-102",
+     "nom": "Determine Service Availability",
+     "parent": "FCT-027",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-103",
+     "nom": "Handle VOD Movie Controls",
+     "parent": "FCT-031",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-104",
+     "nom": "Manage Imposed Video Selections",
+     "parent": "FCT-034",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-105",
+     "nom": "Run Gaming Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-106",
+     "nom": "Run Any Other Service",
+     "parent": "FCT-030",
+     "allouee_a": "Systeme"
+    },
+    {
+     "id": "FCT-107",
+     "nom": "Broadcast Audio Video Streams",
+     "parent": "FCT-040",
+     "allouee_a": "Systeme"
+    }
+   ],
+   "echanges": [
+    {
+     "id": "EXC-005",
+     "nom": "Available VOD Movies List",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-006",
+     "nom": "Displayed VOD Movies List",
+     "source_fct": "FCT-033",
+     "cible_fct": "FCT-008"
+    },
+    {
+     "id": "EXC-007",
+     "nom": "Available Languages",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-008",
+     "nom": "Movie Cover",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-009",
+     "nom": "Displayed Available Languages",
+     "source_fct": "FCT-033",
+     "cible_fct": "FCT-008"
+    },
+    {
+     "id": "EXC-010",
+     "nom": "Displayed Movie Description",
+     "source_fct": "FCT-033",
+     "cible_fct": "FCT-008"
+    },
+    {
+     "id": "EXC-014",
+     "nom": "Passenger VOD Service Selection",
+     "source_fct": "FCT-007",
+     "cible_fct": "FCT-029"
+    },
+    {
+     "id": "EXC-015",
+     "nom": "Pause Command",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-035"
+    },
+    {
+     "id": "EXC-018",
+     "nom": "Audio Signal",
+     "source_fct": "FCT-016",
+     "cible_fct": "FCT-006"
+    },
+    {
+     "id": "EXC-020",
+     "nom": "Movie Description",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-023",
+     "nom": "Stop Command",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-035"
+    },
+    {
+     "id": "EXC-024",
+     "nom": "Play Command",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-035"
+    },
+    {
+     "id": "EXC-029",
+     "nom": "Passenger VOD Service Activation",
+     "source_fct": "FCT-029",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-031",
+     "nom": "Displayed Available Passenger Services List",
+     "source_fct": "FCT-029",
+     "cible_fct": "FCT-007"
+    },
+    {
+     "id": "EXC-032",
+     "nom": "VOD Movie Language Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-033",
+     "nom": "VOD Movie Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-033"
+    },
+    {
+     "id": "EXC-036",
+     "nom": "Decompression Notification",
+     "source_fct": "FCT-017",
+     "cible_fct": "FCT-043"
+    },
+    {
+     "id": "EXC-037",
+     "nom": "Power Consomption Cap",
+     "source_fct": "FCT-013",
+     "cible_fct": "FCT-043"
+    },
+    {
+     "id": "EXC-040",
+     "nom": "Audio Signal",
+     "source_fct": "FCT-016",
+     "cible_fct": "FCT-009"
+    },
+    {
+     "id": "EXC-101",
+     "nom": "Digital Media",
+     "source_fct": "FCT-101",
+     "cible_fct": "FCT-025"
+    },
+    {
+     "id": "EXC-102",
+     "nom": "Service Availability",
+     "source_fct": "FCT-102",
+     "cible_fct": "FCT-029"
+    },
+    {
+     "id": "EXC-103",
+     "nom": "VOD Movie Status",
+     "source_fct": "FCT-042",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-104",
+     "nom": "VOD Movie",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-042"
+    },
+    {
+     "id": "EXC-105",
+     "nom": "Available Airline Video List",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-104"
+    },
+    {
+     "id": "EXC-106",
+     "nom": "Displayed Imposed Videos List",
+     "source_fct": "FCT-104",
+     "cible_fct": "FCT-002"
+    },
+    {
+     "id": "EXC-107",
+     "nom": "Played Audio Video",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-005"
+    },
+    {
+     "id": "EXC-108",
+     "nom": "VOD Movie Play Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-103"
+    },
+    {
+     "id": "EXC-109",
+     "nom": "Audio Video Media",
+     "source_fct": "FCT-025",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-110",
+     "nom": "Audio Stream",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-016"
+    },
+    {
+     "id": "EXC-111",
+     "nom": "VOD Movie Pause Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-103"
+    },
+    {
+     "id": "EXC-112",
+     "nom": "VOD Movie Stop Selection",
+     "source_fct": "FCT-008",
+     "cible_fct": "FCT-103"
+    },
+    {
+     "id": "EXC-113",
+     "nom": "Displayed Video",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-006"
+    },
+    {
+     "id": "EXC-114",
+     "nom": "Imposed Video Playing Status",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-002"
+    },
+    {
+     "id": "EXC-115",
+     "nom": "Imposed Video Control Command",
+     "source_fct": "FCT-035",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-116",
+     "nom": "VOD Movie Control Command",
+     "source_fct": "FCT-103",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-117",
+     "nom": "Passenger Service Authorization Profile",
+     "source_fct": "FCT-022",
+     "cible_fct": "FCT-102"
+    },
+    {
+     "id": "EXC-118",
+     "nom": "Imposed Video Selection",
+     "source_fct": "FCT-002",
+     "cible_fct": "FCT-104"
+    },
+    {
+     "id": "EXC-119",
+     "nom": "Digital Media",
+     "source_fct": "FCT-019",
+     "cible_fct": "FCT-101"
+    },
+    {
+     "id": "EXC-120",
+     "nom": "IFE Operating Profile",
+     "source_fct": "FCT-043",
+     "cible_fct": "FCT-102"
+    },
+    {
+     "id": "EXC-121",
+     "nom": "Audio Stream",
+     "source_fct": "FCT-015",
+     "cible_fct": "FCT-107"
+    },
+    {
+     "id": "EXC-122",
+     "nom": "Audio Signal",
+     "source_fct": "FCT-107",
+     "cible_fct": "FCT-009"
+    }
+   ],
+   "chaines": [
+    {
+     "id": "CHN-001",
+     "nom": "Watch Imposed Video on Cabin Screen",
+     "fonctions": [
+      "FCT-006",
+      "FCT-002",
+      "FCT-107",
+      "FCT-035",
+      "FCT-025",
+      "FCT-016"
+     ],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-002",
+     "nom": "Watch Imposed Video on Private Screen",
+     "fonctions": [
+      "FCT-035",
+      "FCT-005",
+      "FCT-002",
+      "FCT-042",
+      "FCT-107",
+      "FCT-025"
+     ],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-003",
+     "nom": "Stop Playing Imposed Video [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-004",
+     "nom": "Pause Running Imposed Video [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-005",
+     "nom": "Broadcast Audio Announcement",
+     "fonctions": [
+      "FCT-001",
+      "FCT-015",
+      "FCT-010",
+      "FCT-107",
+      "FCT-042",
+      "FCT-009"
+     ],
+     "capacite": "CAP-001"
+    },
+    {
+     "id": "CHN-006",
+     "nom": "Start Playing VOD Movie",
+     "fonctions": [
+      "FCT-005",
+      "FCT-042",
+      "FCT-008",
+      "FCT-103",
+      "FCT-107",
+      "FCT-025"
+     ],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-007",
+     "nom": "Resume VOD Movie",
+     "fonctions": [
+      "FCT-008",
+      "FCT-005",
+      "FCT-042",
+      "FCT-107",
+      "FCT-103",
+      "FCT-025"
+     ],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-008",
+     "nom": "VOD Service Activation [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-009",
+     "nom": "VOD Movie Interruption [NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-010",
+     "nom": "Stop VOD Movie[NOT DONE]",
+     "fonctions": [],
+     "capacite": "CAP-002"
+    }
+   ]
+  }
+ ],
+ "EXIGENCES": [
+  {
+   "exigences": [
+    {
+     "id": "REQ-001",
+     "nom": "Store Digital Media",
+     "texte": "Le système doit assurer la fonction « Store Digital Media »."
+    },
+    {
+     "id": "REQ-002",
+     "nom": "Handle Service Activation Requests",
+     "texte": "Le système doit assurer la fonction « Handle Service Activation Requests »."
+    },
+    {
+     "id": "REQ-003",
+     "nom": "Retrieve VOD Movie Data",
+     "texte": "Le système doit assurer la fonction « Retrieve VOD Movie Data »."
+    },
+    {
+     "id": "REQ-004",
+     "nom": "Handle Imposed Videos Controls",
+     "texte": "Le système doit assurer la fonction « Handle Imposed Videos Controls »."
+    },
+    {
+     "id": "REQ-005",
+     "nom": "Run Airline Channel Service",
+     "texte": "Le système doit assurer la fonction « Run Airline Channel Service »."
+    },
+    {
+     "id": "REQ-006",
+     "nom": "Manage Passenger Service Interruptions",
+     "texte": "Le système doit assurer la fonction « Manage Passenger Service Interruptions »."
+    },
+    {
+     "id": "REQ-007",
+     "nom": "Determine Operating Profiles",
+     "texte": "Le système doit assurer la fonction « Determine Operating Profiles »."
+    },
+    {
+     "id": "REQ-008",
+     "nom": "Load Digital Media ",
+     "texte": "Le système doit assurer la fonction « Load Digital Media  »."
+    },
+    {
+     "id": "REQ-009",
+     "nom": "Determine Service Availability",
+     "texte": "Le système doit assurer la fonction « Determine Service Availability »."
+    },
+    {
+     "id": "REQ-010",
+     "nom": "Handle VOD Movie Controls",
+     "texte": "Le système doit assurer la fonction « Handle VOD Movie Controls »."
+    },
+    {
+     "id": "REQ-011",
+     "nom": "Manage Imposed Video Selections",
+     "texte": "Le système doit assurer la fonction « Manage Imposed Video Selections »."
+    },
+    {
+     "id": "REQ-012",
+     "nom": "Run Gaming Service",
+     "texte": "Le système doit assurer la fonction « Run Gaming Service »."
+    },
+    {
+     "id": "REQ-013",
+     "nom": "Run Any Other Service",
+     "texte": "Le système doit assurer la fonction « Run Any Other Service »."
+    },
+    {
+     "id": "REQ-014",
+     "nom": "Broadcast Audio Video Streams",
+     "texte": "Le système doit assurer la fonction « Broadcast Audio Video Streams »."
+    }
+   ],
+   "liens": [
+    {
+     "exigence": "REQ-001",
+     "fonction": "FCT-025"
+    },
+    {
+     "exigence": "REQ-002",
+     "fonction": "FCT-029"
+    },
+    {
+     "exigence": "REQ-003",
+     "fonction": "FCT-033"
+    },
+    {
+     "exigence": "REQ-004",
+     "fonction": "FCT-035"
+    },
+    {
+     "exigence": "REQ-005",
+     "fonction": "FCT-039"
+    },
+    {
+     "exigence": "REQ-006",
+     "fonction": "FCT-042"
+    },
+    {
+     "exigence": "REQ-007",
+     "fonction": "FCT-043"
+    },
+    {
+     "exigence": "REQ-008",
+     "fonction": "FCT-101"
+    },
+    {
+     "exigence": "REQ-009",
+     "fonction": "FCT-102"
+    },
+    {
+     "exigence": "REQ-010",
+     "fonction": "FCT-103"
+    },
+    {
+     "exigence": "REQ-011",
+     "fonction": "FCT-104"
+    },
+    {
+     "exigence": "REQ-012",
+     "fonction": "FCT-105"
+    },
+    {
+     "exigence": "REQ-013",
+     "fonction": "FCT-106"
+    },
+    {
+     "exigence": "REQ-014",
+     "fonction": "FCT-107"
+    }
+   ]
+  }
+ ]
+}

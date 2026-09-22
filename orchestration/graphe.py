@@ -4,7 +4,7 @@ qualifier -> [S2] agent_sa -> agent_exigences -> controle -> validation_humaine 
                    ^                ^                 |              |
                    |                +-- correction ---+              |   (boucle bornée par max_corrections)
                    +------ correction SA ou refus ----+--------------+
-S1 et S3 : nœud non_supporte en attendant leur branchement.
+S2 et S3 suivent le même chemin (S3 : modèle d'entrée à compléter). S1 : nœud non_supporte.
 """
 from __future__ import annotations
 import functools
@@ -23,7 +23,7 @@ def echec(etat: EtatGraphe) -> dict:
 def apres_qualification(etat: EtatGraphe) -> str:
     if etat.get("statut") == "echec":
         return END
-    return "agent_sa" if etat["cas"]["scenario"] == "S2" else "non_supporte"
+    return "agent_sa" if etat["cas"]["scenario"] in ("S2", "S3") else "non_supporte"
 
 
 def agent_responsable(anomalie: dict) -> str:
@@ -35,7 +35,8 @@ def agent_responsable(anomalie: dict) -> str:
 
 
 def apres_controle(etat: EtatGraphe) -> str:
-    anomalies = etat.get("anomalies", [])
+    # les défauts préexistants du modèle d'entrée (S3) sont montrés à l'ingénieur, pas corrigés en boucle
+    anomalies = [a for a in etat.get("anomalies", []) if not a.get("preexistante")]
     if not anomalies:
         return "validation_humaine"
     if etat["corrections"] <= etat["max_corrections"]:

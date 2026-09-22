@@ -19,6 +19,7 @@ from .llm import extraire_json
 class EtatGraphe(TypedDict, total=False):
     cas: dict                   # définition du cas (format cas/definitions)
     etat: dict | None           # dernier EtatSRD valide, sérialisé
+    importe: dict | None        # modèle d'entrée S3, sérialisé (éléments à conserver)
     sortie_sa: str              # réponse brute de l'agent SA
     sortie_exigences: str       # réponse brute de l'agent Exigences
     anomalies: list[dict]       # dernier rapport SF3
@@ -43,10 +44,33 @@ def qualifier(etat: EtatGraphe) -> dict:
         return {"statut": "echec", "journal": [f"SF1 : scénario inconnu {cas.get('scenario')!r}"]}
     if scenario is Scenario.S2 and not cas.get("exigences_fournies"):
         return {"statut": "echec", "journal": ["SF1 : S2 sans exigence fournie"]}
-    srd = EtatSRD(scenario=scenario, besoin=cas.get("besoin", ""))
-    return {"etat": srd.model_dump(mode="json"), "statut": "en_cours", "corrections": 0, "retour": "",
-            "max_corrections": etat.get("max_corrections", 3),
-            "journal": [f"SF1 : scénario {scenario.value}, {len(cas.get('exigences_fournies', []))} exigences"]}
+    maj = {"statut": "en_cours", "corrections": 0, "retour": "", "importe": None,
+           "max_corrections": etat.get("max_corrections", 3)}
+    if scenario is Scenario.S3:
+        try:
+            srd = importer_modele(cas.get("modele_entree", ""))
+        except (OSError, ValueError) as e:
+            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {e}"]}
+        srd.scenario, srd.besoin = scenario, cas.get("besoin", srd.besoin)
+        maj["importe"] = srd.model_dump(mode="json")
+        resume = (f"{len(srd.capacites)} capacités, {len(srd.fonctions)} fonctions, "
+                  f"{len(srd.echanges)} échanges importés")
+    else:
+        srd = EtatSRD(scenario=scenario, besoin=cas.get("besoin", ""))
+        resume = f"{len(cas.get('exigences_fournies', []))} exigences"
+    return maj | {"etat": srd.model_dump(mode="json"),
+                  "journal": [f"SF1 : scénario {scenario.value}, {resume}"]}
+
+
+def importer_modele(chemin: str) -> EtatSRD:
+    """Entrée S3 : état JSON (EtatSRD) ou modèle Capella (.aird, via l'extracteur)."""
+    p = pathlib.Path(chemin)
+    if not chemin or not p.is_file():
+        raise ValueError(f"fichier introuvable {chemin!r}")
+    if p.suffix == ".aird":
+        from cas.extracteur import extraire   # import tardif : capellambse est lourd à charger
+        return extraire(str(p))
+    return EtatSRD.model_validate_json(p.read_text(encoding="utf-8"))
 
 
 def non_supporte(etat: EtatGraphe) -> dict:
@@ -59,8 +83,9 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
         precedent = {k: etat["etat"][k] for k in CHAMPS_SA}
+    existant = {k: etat["importe"][k] for k in CHAMPS_SA} if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_SA),
-           HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent))]
+           HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
     return {"sortie_sa": extraire_json(llm.invoke(msg).content), "journal": ["SF2 : agent SA"]}
 
 
@@ -86,20 +111,39 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport]:
         if not isinstance(d, dict):
             return None, Rapport([Anomalie("structure", "FORMAT", cle, "objet JSON attendu")])
         base.update({k: d.get(k, []) for k in champs})
+    if etat.get("importe"):
+        reinjecter_import(base, etat["importe"])
     return charger(json.dumps(base))
+
+
+def reinjecter_import(base: dict, importe: dict) -> None:
+    """S3 : les éléments importés gardent leur uuid Capella et leur source, même si le LLM les omet."""
+    for champ in (*CHAMPS_SA, "exigences"):
+        origine = {e["id"]: e for e in importe.get(champ, [])}
+        for e in base.get(champ, []):
+            if isinstance(e, dict) and e.get("id") in origine:
+                e["uuid_capella"] = origine[e["id"]].get("uuid_capella")
+                e["source"] = "import"
 
 
 def controle(etat: EtatGraphe) -> dict:
     srd, rapport = assembler(etat)
+    deja: set[tuple[str, str]] = set()
     if srd is not None:
-        rapport = controler(srd)
-    maj: dict[str, Any] = {"anomalies": [asdict(a) for a in rapport.anomalies],
-                           "retour": rapport.pour_agent(),
-                           "journal": [f"SF3 : {len(rapport.anomalies)} anomalie(s)"
-                                       + (" dont bloquantes" if rapport.bloquant else "")]}
+        importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
+        rapport = controler(srd, importe=importe)
+        if importe is not None:   # S3 : défauts déjà présents dans le modèle d'entrée
+            deja = {(a.code, a.element) for a in controler(importe).anomalies}
+    nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja])
+    maj: dict[str, Any] = {
+        "anomalies": [asdict(a) | {"preexistante": (a.code, a.element) in deja} for a in rapport.anomalies],
+        "retour": nouvelles.pour_agent(),
+        "journal": [f"SF3 : {len(nouvelles.anomalies)} anomalie(s)"
+                    + (" dont bloquantes" if nouvelles.bloquant else "")
+                    + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]}
     if srd is not None:
         maj["etat"] = srd.model_dump(mode="json")
-    if not rapport.ok:
+    if not nouvelles.ok:
         maj["corrections"] = etat["corrections"] + 1
     return maj
 
@@ -149,15 +193,20 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     journal, fichiers, statut = [], [], "exporte"
     if modele is not None:
         from sf5.export_capella import exporter   # import tardif : capellambse est lourd à charger
-        rap = exporter(srd, modele, dossier)
-        for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
-            e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
-        fichiers.append(rap.modele)
-        journal.append(f"SF5 : copie Capella {rap.crees} créés, {rap.repris} repris, "
-                       f"relecture {'OK' if rap.ok else 'KO'}")
-        journal += [f"SF5 : {err}" for err in rap.erreurs]
-        if not rap.ok:
+        try:
+            rap = exporter(srd, modele, dossier)
+        except (ValueError, FileExistsError) as e:
+            journal.append(f"SF5 : copie Capella impossible : {e}")
             statut = "export_incomplet"
+        else:
+            for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
+                e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
+            fichiers.append(rap.modele)
+            journal.append(f"SF5 : copie Capella {rap.crees} créés, {rap.repris} repris, "
+                           f"relecture {'OK' if rap.ok else 'KO'}")
+            journal += [f"SF5 : {err}" for err in rap.erreurs]
+            if not rap.ok:
+                statut = "export_incomplet"
     srd.journal = list(etat.get("journal", [])) + journal
     json_ = dossier / "etat_approuve.json"
     spec = dossier / "specification.md"

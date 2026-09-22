@@ -1,7 +1,8 @@
 """SF5 : écrire l'état approuvé dans une COPIE du modèle Capella via capellambse, puis relire la copie.
 
 Le modèle d'origine n'est jamais modifié. Les éléments qui ont déjà un uuid_capella (S3) sont repris
-tels quels ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
+tels quels (une capacité ou une chaîne reprise reçoit les nouvelles fonctions qui lui sont ajoutées ;
+les liens existants d'une chaîne reprise ne sont pas modifiés) ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
 les éléments créés n'apparaissent dans aucun diagramme (à créer dans Capella).
 Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
 sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
@@ -97,7 +98,11 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
 
     def reprendre(e) -> bool:
         if e.uuid_capella:
-            obj[e.id] = m.by_uuid(e.uuid_capella)
+            try:
+                obj[e.id] = m.by_uuid(e.uuid_capella)
+            except KeyError:
+                raise ValueError(f"{e.id} ({e.nom}) : uuid {e.uuid_capella} absent du modèle cible ; "
+                                 "en S3, exporter vers le modèle d'où vient l'entrée") from None
             rap.repris += 1
             return True
         rap.crees += 1
@@ -127,13 +132,21 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
     for c in srd.capacites:
         if not reprendre(c):
             obj[c.id] = m.sa.capability_pkg.capabilities.create("Capability", name=c.nom)
-            for f in c.fonctions:   # involved_functions.append produit un xsi:type invalide (ns0:)
+        # capacité reprise (S3) : on ajoute seulement les fonctions qu'elle n'implique pas encore
+        deja = {f.uuid for f in obj[c.id].involved_functions}
+        for f in c.fonctions:   # involved_functions.append produit un xsi:type invalide (ns0:)
+            if obj[f].uuid not in deja:
                 obj[c.id].function_involvements.create("AbstractFunctionAbstractCapabilityInvolvement",
                                                        involved=obj[f])
 
     echange_entre = {(x.source_fct, x.cible_fct): obj[x.id] for x in srd.echanges}
     for ch in srd.chaines:
         if reprendre(ch):
+            # chaîne reprise (S3) : ajouter les fonctions manquantes, sans toucher aux liens existants
+            deja = {f.uuid for f in obj[ch.id].involved_functions}
+            for f in ch.fonctions:
+                if obj[f].uuid not in deja:
+                    obj[ch.id].involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
             continue
         chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
         involv = [chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])

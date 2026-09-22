@@ -53,7 +53,9 @@ def charger(json_brut: str) -> tuple[EtatSRD | None, Rapport]:
         return None, Rapport(anos)
 
 
-def controler(etat: EtatSRD, uuids_modele: set[str] | None = None) -> Rapport:
+def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
+              importe: EtatSRD | None = None) -> Rapport:
+    """importe : modèle d'entrée (S3), dont chaque élément doit être conservé par la proposition."""
     anos: list[Anomalie] = []
     tous = etat.capacites + etat.fonctions + etat.echanges + etat.chaines + etat.exigences
 
@@ -115,4 +117,17 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None) -> Rapport:
         if f.id not in fct_utilisees:
             anos.append(Anomalie("tracabilite", "FONCTION_ORPHELINE", f.id,
                                  "ni capacité ni exigence ne la référence"))
+    if importe is not None:
+        anos += controler_conservation(etat, importe)
     return Rapport(anos)
+
+
+def controler_conservation(etat: EtatSRD, importe: EtatSRD) -> list[Anomalie]:
+    """S3 : l'agent complète le modèle, il ne supprime aucun élément existant (niveau traçabilité)."""
+    anos = []
+    for champ in ("capacites", "fonctions", "echanges", "chaines", "exigences"):
+        presents = {e.id for e in getattr(etat, champ)}
+        anos += [Anomalie("tracabilite", "ELEMENT_IMPORTE_SUPPRIME", e.id,
+                          f"élément du modèle d'entrée ({e.nom}) absent de la proposition")
+                 for e in getattr(importe, champ) if e.id not in presents]
+    return anos
