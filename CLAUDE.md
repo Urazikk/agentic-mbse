@@ -71,7 +71,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `orchestration/llm.py` (SF7) : `creer_llm(nom)` renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
   Clés dans `.env` (modèle : `.env.exemple`). Jamais testé sur une vraie API à ce jour.
-- Tests : `python -m pytest tests -q` (44 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small]` vérifie Python, dépendances,
+  clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
+- CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démo faux LLM.
+- Tests : `python -m pytest tests -q` (47 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
