@@ -1,0 +1,75 @@
+# Agentic MBSE : contexte pour Claude Code
+
+## Le projet
+PFE Technique ECE Paris 2026, sujet proposé par Thales. Équipe de 6 : Mathis Leitao, Hugo Bassaget,
+Simon Gallais, Gautier Deplanque, Oscar Schwartz, Nicolas Cottez. Soutenance finale le 16/12/2026.
+
+Objectif : une chaîne d'agents LLM qui produit l'analyse système ARCADIA (couche SA uniquement),
+les exigences système et la spécification système à partir d'une consigne minimale, sous le contrôle
+de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thales travaillant dans Capella.
+
+## Périmètre métier
+- ARCADIA a 4 couches (OA, SA, LA, PA). Le tuteur Thales limite le projet à la **SA (System Analysis)**.
+  Ne jamais générer de LA ou PA.
+- Éléments SA : capacités, fonctions (décomposées) et échanges fonctionnels, chaînes fonctionnelles,
+  allocation d'une fonction au système ou à un acteur.
+- Les exigences système et la spécification sont produites à partir du modèle SA.
+- 3 scénarios d'entrée : S1 consigne seule, S2 exigences seules, S3 modèle SA seul.
+  **S2 est la première tranche à livrer complète**, puis S1 et S3.
+
+## Critères de réussite (soutenance 1)
+1. Modèle SA rouvert sans erreur dans Capella
+2. Chaque exigence reliée à sa fonction source
+3. Aucune écriture dans le modèle sans accord humain
+4. Installation reproduite hors ECE par un tiers
+
+## Architecture technique décidée
+- Orchestration **LangGraph** (graphe explicite, état partagé, pause humaine, reprise), accès LLM via **LangChain**.
+- Flux : qualifier les entrées, aiguiller S1/S2/S3, agent SA, agent Exigences, contrôles automatiques,
+  pause humaine (accord ou refus), boucle de correction bornée, puis export Capella et spécification
+  depuis l'**état approuvé uniquement**.
+- **Le LLM ne touche jamais au XML Capella** : il produit un JSON validé, le code écrit le modèle via
+  `capellambse`, toujours sur une **copie** du modèle.
+- Exécution locale ; seul appel sortant : le LLM. **Mistral en priorité** (consigne du tuteur), budget
+  école nul donc offres gratuites (Mistral free, Groq, Gemini, Ollama) : benchmark en cours.
+- Budget total 200 € TTC.
+
+## Services fonctionnels et responsables
+| SF | Rôle | Responsable | Testeur |
+|---|---|---|---|
+| SF1 | Importer et qualifier les entrées | Mathis | Hugo |
+| SF2 | Proposer fonctions et exigences (agents SA, Exigences) | Hugo | Simon |
+| SF3 | Contrôler liens et incohérences | Simon | Gautier |
+| SF4 | Faire valider les changements (pause humaine) | Gautier | Oscar |
+| SF5 | Exporter modèle et spécification (capellambse, agent documentaire) | Oscar | Nicolas |
+| SF6 | Orchestrer et journaliser (LangGraph) | Nicolas | Mathis |
+| SF7 | Configurer le LLM et suivre le budget | Mathis | Oscar |
+| SF8 | Installer et exécuter hors ECE | Simon | Nicolas |
+
+## État du code
+- `sf3/etat.py` : schéma pydantic de l'état partagé `EtatSRD`. IDs `CAP|FCT|EXC|CHN|REQ-nnn`.
+  C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
+- `sf3/controles.py` : contrôles niveau 1 structure (bloquant) et niveau 2 traçabilité (correction
+  demandée). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
+  Le niveau 3 (sens métier) reste une revue humaine.
+- `spikes/spike_capellambse.py` : écriture et relecture validées sur un modèle de test (capacité,
+  fonctions, échange, exigence liée). Limite connue : le `.aird` n'est pas mis à jour, les éléments
+  créés n'apparaissent dans aucun diagramme. Réouverture dans Capella encore à vérifier à la main.
+- `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
+  rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
+  (`cas/references/ife_sa.json`). Le modèle drone AIDA (IRT Saint Exupéry) reste à télécharger.
+  Aucun modèle officiel ne contient d'exigences liées : la référence d'exigences drone est à rédiger.
+- `benchmark/` : benchmark des LLM gratuits sur les cas de `cas/definitions/`, noté par SF3 et le
+  comparateur. Jamais lancé sur une vraie API à ce jour.
+- Tests : `python -m pytest tests -q` (19 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+
+## Prochaine étape (chemin critique)
+Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
+puis branchement du vrai LLM. Chaque nœud doit rester remplaçable par le responsable de son SF.
+
+## Conventions
+- Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.
+- Tester sans réseau : simuler le LLM (monkeypatch ou faux fournisseur).
+- Ne jamais commiter de clé API (`.env` ignoré). Ne jamais modifier le modèle Capella d'origine.
+- Données envoyées au LLM : uniquement des cas publics (IFE, AIDA, drone de l'équipe).
+- Travailler sur une branche et ouvrir une PR ; ne pas pousser directement sur `main`.

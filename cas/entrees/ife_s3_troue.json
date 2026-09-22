@@ -1,0 +1,679 @@
+{
+  "scenario": "S3",
+  "besoin": "Système de divertissement à bord d'un avion de ligne (vidéo, audio, jeux, annonces) pour les passagers et l'équipage.",
+  "capacites": [
+    {
+      "id": "CAP-001",
+      "nom": "Provide Audio and Video Intercommunication Means",
+      "source": "import",
+      "uuid_capella": "291fb362-9ae5-4779-8405-1281ea3709f6",
+      "fonctions": [
+        "FCT-022",
+        "FCT-042",
+        "FCT-005",
+        "FCT-025",
+        "FCT-008",
+        "FCT-002",
+        "FCT-009",
+        "FCT-016",
+        "FCT-015"
+      ]
+    },
+    {
+      "id": "CAP-002",
+      "nom": "Provide Video Entertainment Services",
+      "source": "import",
+      "uuid_capella": "839ba873-8442-4a01-bd1a-1f4c3cc6ed52",
+      "fonctions": [
+        "FCT-007",
+        "FCT-042",
+        "FCT-005",
+        "FCT-027",
+        "FCT-025",
+        "FCT-008",
+        "FCT-006",
+        "FCT-022"
+      ]
+    },
+    {
+      "id": "CAP-003",
+      "nom": "Provide Video Gaming Services",
+      "source": "import",
+      "uuid_capella": "b3a96943-f9e1-4249-97ce-c974ed889f41",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-004",
+      "nom": "Provide Wi-Fi Connectivity Service",
+      "source": "import",
+      "uuid_capella": "67bacc43-8066-4b96-8101-cf8f3c5f9b35",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-005",
+      "nom": "Provide Satellite and Internal Telephony Services",
+      "source": "import",
+      "uuid_capella": "43207098-1d88-4680-ae14-68f165e74c24",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-006",
+      "nom": "Provide Moving-Map Services",
+      "source": "import",
+      "uuid_capella": "4e6fa11e-933f-4aec-b4c0-621c8fb244e5",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-007",
+      "nom": "Provide Audio Entertainment Services",
+      "source": "import",
+      "uuid_capella": "4cfe1222-e1e6-4af5-bcb7-b6a51b4ae50c",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-008",
+      "nom": "Provide Personal Device Connectivity",
+      "source": "import",
+      "uuid_capella": "9a942752-caaa-4a14-9e18-fca348022a41",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-009",
+      "nom": "Provide Testing Interface",
+      "source": "import",
+      "uuid_capella": "1adec5b0-a145-4a8f-b6c3-35f0fe1ae2d5",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-010",
+      "nom": "Provide Configuration Means",
+      "source": "import",
+      "uuid_capella": "a643f8af-0104-49c8-add7-525806988ccb",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-011",
+      "nom": "Update Entertainment Offer",
+      "source": "import",
+      "uuid_capella": "32ff49c3-04bc-476e-b03e-bb6ecbcfe554",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-012",
+      "nom": "Provide Access Management Control",
+      "source": "import",
+      "uuid_capella": "74e6e35e-b1e7-45c1-bd9f-5d80c0714472",
+      "fonctions": [
+        "FCT-043",
+        "FCT-029",
+        "FCT-007",
+        "FCT-033"
+      ]
+    },
+    {
+      "id": "CAP-013",
+      "nom": "Integrate Aircraft Constraints",
+      "source": "import",
+      "uuid_capella": "5acd248a-3961-4e71-85a4-5bc3b775215f",
+      "fonctions": [
+        "FCT-017",
+        "FCT-043",
+        "FCT-013"
+      ]
+    }
+  ],
+  "fonctions": [
+    {
+      "id": "FCT-001",
+      "nom": "Perform Cabin Management Activities",
+      "source": "import",
+      "uuid_capella": "3398fdbf-3415-4d03-a457-477324d2e091",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-002",
+      "nom": "Play Airline-Imposed Videos",
+      "source": "import",
+      "uuid_capella": "cfde8bb1-4df9-4573-a516-41df984ac753",
+      "parent": "FCT-001",
+      "allouee_a": "Cabin Crew"
+    },
+    {
+      "id": "FCT-003",
+      "nom": "Launch Pre-Flight Tests",
+      "source": "import",
+      "uuid_capella": "64847aed-d627-4812-a2de-a5dd8d7ce573",
+      "parent": "FCT-001",
+      "allouee_a": "Cabin Crew"
+    },
+    {
+      "id": "FCT-004",
+      "nom": "Entertain with IFE System",
+      "source": "import",
+      "uuid_capella": "3688cf59-97ee-4446-8041-7941cee6c767",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-005",
+      "nom": "Watch Video on Private Screen",
+      "source": "import",
+      "uuid_capella": "880520c2-6bd9-4481-b9da-6ccee7b9d665",
+      "parent": "FCT-004",
+      "allouee_a": "Passenger"
+    },
+    {
+      "id": "FCT-006",
+      "nom": "Watch Video on Cabin Screen",
+      "source": "import",
+      "uuid_capella": "1bc70a69-c6ad-4203-abb9-88b644ac0b95",
+      "parent": "FCT-004",
+      "allouee_a": "Passenger"
+    },
+    {
+      "id": "FCT-007",
+      "nom": "Select Passenger Service",
+      "source": "import",
+      "uuid_capella": "65787ee3-ab55-4200-91e3-d772a4ee3f28",
+      "parent": "FCT-004",
+      "allouee_a": "Passenger"
+    },
+    {
+      "id": "FCT-008",
+      "nom": "Command VOD Service",
+      "source": "import",
+      "uuid_capella": "4dbd5747-9662-4378-88cf-270b69ef3827",
+      "parent": "FCT-004",
+      "allouee_a": "Passenger"
+    },
+    {
+      "id": "FCT-009",
+      "nom": "Listen to Audio Announcement",
+      "source": "import",
+      "uuid_capella": "e04025f9-6b52-4377-bac1-78d0bf2f8fed",
+      "parent": "FCT-004",
+      "allouee_a": "Passenger"
+    },
+    {
+      "id": "FCT-010",
+      "nom": "Provide Aircraft Information, Commands and Means",
+      "source": "import",
+      "uuid_capella": "7de3b04b-6291-4098-afbd-2fb72cd25022",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-011",
+      "nom": "Provide Satellite Communication Means",
+      "source": "import",
+      "uuid_capella": "82ab0ab9-2c03-4689-989a-530aae6fcf94",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-012",
+      "nom": "Provide Navigation Data",
+      "source": "import",
+      "uuid_capella": "6ce8f26a-ef90-4420-94e1-acf6b2393720",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-013",
+      "nom": "Provide Electrical Power",
+      "source": "import",
+      "uuid_capella": "135e77a7-79ef-45e8-b138-67e283a14cdd",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-014",
+      "nom": "Provide Exterior-View Videos",
+      "source": "import",
+      "uuid_capella": "dacbebb6-72c7-4d4c-9009-aa95eba16dd3",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-015",
+      "nom": "Send Audio Announcement",
+      "source": "import",
+      "uuid_capella": "8f279b07-26aa-46f6-8c9a-2a132f0b1177",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-016",
+      "nom": "Play Sound in Cabin",
+      "source": "import",
+      "uuid_capella": "6b9e59a9-89f2-497e-a348-3aef80689e61",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-017",
+      "nom": "Send Decompression Notification",
+      "source": "import",
+      "uuid_capella": "9972b7a8-df8a-4626-b298-1dd0d19e451e",
+      "parent": "FCT-010",
+      "allouee_a": "Aircraft"
+    },
+    {
+      "id": "FCT-018",
+      "nom": "Perform Maintenance, Configuration and Test Operations",
+      "source": "import",
+      "uuid_capella": "cd62e8fb-8a89-4f33-bd0f-a2bb935a5e08",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-019",
+      "nom": "Update Media Content",
+      "source": "import",
+      "uuid_capella": "4d0046b4-4865-438d-b09b-fd95671db09b",
+      "parent": "FCT-018",
+      "allouee_a": "Ground Operator"
+    },
+    {
+      "id": "FCT-020",
+      "nom": "Configure the System",
+      "source": "import",
+      "uuid_capella": "88faafec-6848-4494-8dd3-2acda3e53688",
+      "parent": "FCT-018",
+      "allouee_a": "Ground Operator"
+    },
+    {
+      "id": "FCT-021",
+      "nom": "Launch and Analyze Tests",
+      "source": "import",
+      "uuid_capella": "ff70c856-f667-4e61-98d7-00190703d53a",
+      "parent": "FCT-018",
+      "allouee_a": "Ground Operator"
+    },
+    {
+      "id": "FCT-022",
+      "nom": "Set Passenger Service Authorization",
+      "source": "import",
+      "uuid_capella": "5e0fff47-a1a5-4a13-867c-18348bd894af",
+      "parent": "FCT-018",
+      "allouee_a": "Ground Operator"
+    },
+    {
+      "id": "FCT-023",
+      "nom": "IFE System",
+      "source": "import",
+      "uuid_capella": "6d10ccfa-1be8-4ab6-a0d8-74941051595b",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-024",
+      "nom": "Provide Access to Digital Media",
+      "source": "import",
+      "uuid_capella": "6b54b12a-50f8-4ce5-b935-08edbf655d1f",
+      "parent": "FCT-023",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-025",
+      "nom": "Store Digital Media",
+      "source": "import",
+      "uuid_capella": "d683afa5-907e-494d-8f35-e10db839feaf",
+      "parent": "FCT-024",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-027",
+      "nom": "Manage Passenger Services Lifecycle",
+      "source": "import",
+      "uuid_capella": "8a4b7443-4f73-49c2-a175-940a5d8accea",
+      "parent": "FCT-023",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-029",
+      "nom": "Handle Service Activation Requests",
+      "source": "import",
+      "uuid_capella": "2c453928-a098-4f8a-a1e6-fc545a2840d1",
+      "parent": "FCT-027",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-030",
+      "nom": "Run Services",
+      "source": "import",
+      "uuid_capella": "0bfc000c-dd38-40d3-9cd3-2037905a7ab3",
+      "parent": "FCT-023",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-031",
+      "nom": "Run Video-On-Demand Service",
+      "source": "import",
+      "uuid_capella": "26cd71b0-ec92-41a9-b9fb-6878beede810",
+      "parent": "FCT-030",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-033",
+      "nom": "Retrieve VOD Movie Data",
+      "source": "import",
+      "uuid_capella": "0a2099f5-2831-4beb-89ae-996a6f54d032",
+      "parent": "FCT-031",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-034",
+      "nom": "Run Cabin Intercommunication Service",
+      "source": "import",
+      "uuid_capella": "7b7b0d2c-27e8-4ca0-8a5f-2790a37e97b6",
+      "parent": "FCT-030",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-035",
+      "nom": "Handle Imposed Videos Controls",
+      "source": "import",
+      "uuid_capella": "06b8dd9b-2199-4ad1-a9b2-229d1de1bb48",
+      "parent": "FCT-034",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-039",
+      "nom": "Run Airline Channel Service",
+      "source": "import",
+      "uuid_capella": "4d8cc764-6c72-49ca-8b5e-c57104345aac",
+      "parent": "FCT-030",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-040",
+      "nom": "Manage Video and Audio Diffusion",
+      "source": "import",
+      "uuid_capella": "ba4d638d-e6bb-4908-94f4-eb974405c733",
+      "parent": "FCT-023",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-042",
+      "nom": "Manage Passenger Service Interruptions",
+      "source": "import",
+      "uuid_capella": "d8b8c1bd-a2ea-47fd-a7a9-0239408db1a5",
+      "parent": "FCT-040",
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-043",
+      "nom": "Determine Operating Profiles",
+      "source": "import",
+      "uuid_capella": "3f8567f2-5389-42c0-84a9-8a1360dc9572",
+      "parent": "FCT-023",
+      "allouee_a": "Systeme"
+    }
+  ],
+  "echanges": [
+    {
+      "id": "EXC-005",
+      "nom": "Available VOD Movies List",
+      "source": "import",
+      "uuid_capella": "5e30c0be-9342-477c-82a1-c1d1ba0682fa",
+      "source_fct": "FCT-025",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-006",
+      "nom": "Displayed VOD Movies List",
+      "source": "import",
+      "uuid_capella": "8dcadf53-92b7-453c-a4a6-3e3780eabb82",
+      "source_fct": "FCT-033",
+      "cible_fct": "FCT-008"
+    },
+    {
+      "id": "EXC-007",
+      "nom": "Available Languages",
+      "source": "import",
+      "uuid_capella": "13425779-3b59-4d68-8734-cd9717b69d29",
+      "source_fct": "FCT-025",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-008",
+      "nom": "Movie Cover",
+      "source": "import",
+      "uuid_capella": "018a09b4-bb7a-4714-8814-613e3af68bfe",
+      "source_fct": "FCT-025",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-009",
+      "nom": "Displayed Available Languages",
+      "source": "import",
+      "uuid_capella": "c8bfbb5b-865d-4924-902f-b209dbfb3433",
+      "source_fct": "FCT-033",
+      "cible_fct": "FCT-008"
+    },
+    {
+      "id": "EXC-010",
+      "nom": "Displayed Movie Description",
+      "source": "import",
+      "uuid_capella": "728283a8-142b-4afe-b67c-f2f75cf5a3a3",
+      "source_fct": "FCT-033",
+      "cible_fct": "FCT-008"
+    },
+    {
+      "id": "EXC-014",
+      "nom": "Passenger VOD Service Selection",
+      "source": "import",
+      "uuid_capella": "af919966-017f-44fa-856a-f680d604ded8",
+      "source_fct": "FCT-007",
+      "cible_fct": "FCT-029"
+    },
+    {
+      "id": "EXC-015",
+      "nom": "Pause Command",
+      "source": "import",
+      "uuid_capella": "b40bc1cf-4622-41ec-801f-1f37102f7ff9",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-035"
+    },
+    {
+      "id": "EXC-018",
+      "nom": "Audio Signal",
+      "source": "import",
+      "uuid_capella": "5a141688-cd8a-4211-84ad-0d55c85888cd",
+      "source_fct": "FCT-016",
+      "cible_fct": "FCT-006"
+    },
+    {
+      "id": "EXC-020",
+      "nom": "Movie Description",
+      "source": "import",
+      "uuid_capella": "323c5735-2b57-4f13-936f-edabf89c3785",
+      "source_fct": "FCT-025",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-023",
+      "nom": "Stop Command",
+      "source": "import",
+      "uuid_capella": "0bc7709d-62f9-4a1e-af23-b5a8a78ac19c",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-035"
+    },
+    {
+      "id": "EXC-024",
+      "nom": "Play Command",
+      "source": "import",
+      "uuid_capella": "cc3abddf-d289-4461-925d-c4d962230954",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-035"
+    },
+    {
+      "id": "EXC-029",
+      "nom": "Passenger VOD Service Activation",
+      "source": "import",
+      "uuid_capella": "e7ca817a-2207-4beb-b7ee-98a679f3e0fb",
+      "source_fct": "FCT-029",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-031",
+      "nom": "Displayed Available Passenger Services List",
+      "source": "import",
+      "uuid_capella": "604081d7-e597-4441-b2e9-e002a9cb1ccd",
+      "source_fct": "FCT-029",
+      "cible_fct": "FCT-007"
+    },
+    {
+      "id": "EXC-032",
+      "nom": "VOD Movie Language Selection",
+      "source": "import",
+      "uuid_capella": "fa5c887c-feac-438f-ac22-2bd908b30483",
+      "source_fct": "FCT-008",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-033",
+      "nom": "VOD Movie Selection",
+      "source": "import",
+      "uuid_capella": "613d97e8-7adb-4f2b-a3de-359c73087bff",
+      "source_fct": "FCT-008",
+      "cible_fct": "FCT-033"
+    },
+    {
+      "id": "EXC-036",
+      "nom": "Decompression Notification",
+      "source": "import",
+      "uuid_capella": "49328560-baa6-492c-ad89-8166ce70fdad",
+      "source_fct": "FCT-017",
+      "cible_fct": "FCT-043"
+    },
+    {
+      "id": "EXC-037",
+      "nom": "Power Consomption Cap",
+      "source": "import",
+      "uuid_capella": "149f7acb-773d-4960-93a6-df36efee81d0",
+      "source_fct": "FCT-013",
+      "cible_fct": "FCT-043"
+    },
+    {
+      "id": "EXC-040",
+      "nom": "Audio Signal",
+      "source": "import",
+      "uuid_capella": "c4d953c9-05e2-42ca-b110-7014f768d808",
+      "source_fct": "FCT-016",
+      "cible_fct": "FCT-009"
+    }
+  ],
+  "chaines": [
+    {
+      "id": "CHN-001",
+      "nom": "Watch Imposed Video on Cabin Screen",
+      "source": "import",
+      "uuid_capella": "dd56a4c7-8304-4471-bf3f-9ffddaccf544",
+      "fonctions": [
+        "FCT-006",
+        "FCT-002",
+        "FCT-035",
+        "FCT-025",
+        "FCT-016"
+      ],
+      "capacite": "CAP-001"
+    },
+    {
+      "id": "CHN-002",
+      "nom": "Watch Imposed Video on Private Screen",
+      "source": "import",
+      "uuid_capella": "adb3033a-d058-4995-98e9-60aaf85f4328",
+      "fonctions": [
+        "FCT-035",
+        "FCT-005",
+        "FCT-002",
+        "FCT-042",
+        "FCT-025"
+      ],
+      "capacite": "CAP-001"
+    },
+    {
+      "id": "CHN-003",
+      "nom": "Stop Playing Imposed Video [NOT DONE]",
+      "source": "import",
+      "uuid_capella": "7d375159-5cdb-4959-8e5c-98f43941240c",
+      "fonctions": [],
+      "capacite": "CAP-001"
+    },
+    {
+      "id": "CHN-004",
+      "nom": "Pause Running Imposed Video [NOT DONE]",
+      "source": "import",
+      "uuid_capella": "2c6157aa-a353-4db7-9f05-05bb1db08215",
+      "fonctions": [],
+      "capacite": "CAP-001"
+    },
+    {
+      "id": "CHN-005",
+      "nom": "Broadcast Audio Announcement",
+      "source": "import",
+      "uuid_capella": "f5c2a034-4749-41c2-a77e-6ecaae28f5d0",
+      "fonctions": [
+        "FCT-001",
+        "FCT-015",
+        "FCT-010",
+        "FCT-042",
+        "FCT-009"
+      ],
+      "capacite": "CAP-001"
+    },
+    {
+      "id": "CHN-006",
+      "nom": "Start Playing VOD Movie",
+      "source": "import",
+      "uuid_capella": "e00b45ce-330b-4b19-ac67-07095a77f8c0",
+      "fonctions": [
+        "FCT-005",
+        "FCT-042",
+        "FCT-008",
+        "FCT-025"
+      ],
+      "capacite": "CAP-002"
+    },
+    {
+      "id": "CHN-007",
+      "nom": "Resume VOD Movie",
+      "source": "import",
+      "uuid_capella": "5ecacd76-5aa1-4a9f-91f5-e00bad983206",
+      "fonctions": [
+        "FCT-008",
+        "FCT-005",
+        "FCT-042",
+        "FCT-025"
+      ],
+      "capacite": "CAP-002"
+    },
+    {
+      "id": "CHN-008",
+      "nom": "VOD Service Activation [NOT DONE]",
+      "source": "import",
+      "uuid_capella": "0293672b-2202-4438-8ad4-86af57df02c3",
+      "fonctions": [],
+      "capacite": "CAP-002"
+    },
+    {
+      "id": "CHN-009",
+      "nom": "VOD Movie Interruption [NOT DONE]",
+      "source": "import",
+      "uuid_capella": "b69dc23e-97e5-4f8f-b4b4-704fcd851d9e",
+      "fonctions": [],
+      "capacite": "CAP-002"
+    },
+    {
+      "id": "CHN-010",
+      "nom": "Stop VOD Movie[NOT DONE]",
+      "source": "import",
+      "uuid_capella": "10a21953-49e6-4179-8ce8-aafc125e9540",
+      "fonctions": [],
+      "capacite": "CAP-002"
+    }
+  ],
+  "exigences": [],
+  "liens": [],
+  "decisions": [],
+  "journal": [],
+  "iteration": 0
+}

@@ -1,0 +1,118 @@
+"""SF3 : contrôler liens et incohérences.
+
+Niveau 1 Structure  -> bloquant (proposition invalide)
+Niveau 2 Traçabilité -> correction demandée à l'agent
+Niveau 3 Sens métier -> hors code, revue de l'ingénieur (SF4)
+"""
+from __future__ import annotations
+from collections import Counter
+from dataclasses import dataclass
+from typing import Literal
+from pydantic import ValidationError
+from .etat import EtatSRD
+
+Niveau = Literal["structure", "tracabilite"]
+
+
+@dataclass
+class Anomalie:
+    niveau: Niveau
+    code: str
+    element: str
+    message: str
+
+
+@dataclass
+class Rapport:
+    anomalies: list[Anomalie]
+
+    @property
+    def bloquant(self) -> bool:
+        return any(a.niveau == "structure" for a in self.anomalies)
+
+    @property
+    def correction_demandee(self) -> bool:
+        return any(a.niveau == "tracabilite" for a in self.anomalies)
+
+    @property
+    def ok(self) -> bool:
+        return not self.anomalies
+
+    def pour_agent(self) -> str:
+        """Texte renvoyé à l'agent lors de la boucle de correction."""
+        return "\n".join(f"[{a.code}] {a.element}: {a.message}" for a in self.anomalies)
+
+
+def charger(json_brut: str) -> tuple[EtatSRD | None, Rapport]:
+    """Parse la sortie JSON d'un agent. Échec de format = anomalie bloquante."""
+    try:
+        return EtatSRD.model_validate_json(json_brut), Rapport([])
+    except ValidationError as e:
+        anos = [Anomalie("structure", "FORMAT", ".".join(map(str, err["loc"])), err["msg"])
+                for err in e.errors()]
+        return None, Rapport(anos)
+
+
+def controler(etat: EtatSRD, uuids_modele: set[str] | None = None) -> Rapport:
+    anos: list[Anomalie] = []
+    tous = etat.capacites + etat.fonctions + etat.echanges + etat.chaines + etat.exigences
+
+    # Niveau 1 : structure
+    for id_, n in Counter(e.id for e in tous).items():
+        if n > 1:
+            anos.append(Anomalie("structure", "DOUBLON_ID", id_, f"identifiant présent {n} fois"))
+    prefixes = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines": "CHN", "exigences": "REQ"}
+    for champ, pfx in prefixes.items():
+        for e in getattr(etat, champ):
+            if not e.id.startswith(pfx):
+                anos.append(Anomalie("structure", "MAUVAIS_PREFIXE", e.id, f"attendu {pfx}-xxx dans {champ}"))
+    if uuids_modele is not None:
+        for e in tous:
+            if e.uuid_capella and e.uuid_capella not in uuids_modele:
+                anos.append(Anomalie("structure", "UUID_INCONNU", e.id,
+                                     f"uuid {e.uuid_capella} absent du modèle Capella"))
+
+    # Niveau 2 : traçabilité
+    fct_ids = {f.id for f in etat.fonctions}
+    req_ids = {r.id for r in etat.exigences}
+    for c in etat.capacites:
+        if not c.fonctions:
+            anos.append(Anomalie("tracabilite", "CAPACITE_VIDE", c.id, "aucune fonction impliquée"))
+        for f in c.fonctions:
+            if f not in fct_ids:
+                anos.append(Anomalie("tracabilite", "REF_INCONNUE", c.id, f"fonction {f} inexistante"))
+    for x in etat.echanges:
+        for f in (x.source_fct, x.cible_fct):
+            if f not in fct_ids:
+                anos.append(Anomalie("tracabilite", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
+        if x.source_fct == x.cible_fct:
+            anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
+    cap_ids = {c.id for c in etat.capacites}
+    for f in etat.fonctions:
+        if f.parent and f.parent not in fct_ids:
+            anos.append(Anomalie("tracabilite", "REF_INCONNUE", f.id, f"parent {f.parent} inexistant"))
+    for ch in etat.chaines:
+        if len(ch.fonctions) < 2:
+            anos.append(Anomalie("tracabilite", "CHAINE_COURTE", ch.id, "moins de 2 fonctions"))
+        for f in ch.fonctions:
+            if f not in fct_ids:
+                anos.append(Anomalie("tracabilite", "REF_INCONNUE", ch.id, f"fonction {f} inexistante"))
+        if ch.capacite and ch.capacite not in cap_ids:
+            anos.append(Anomalie("tracabilite", "REF_INCONNUE", ch.id, f"capacité {ch.capacite} inexistante"))
+    for l in etat.liens:
+        if l.exigence not in req_ids:
+            anos.append(Anomalie("tracabilite", "REF_INCONNUE", l.exigence, "exigence inexistante"))
+        if l.fonction not in fct_ids:
+            anos.append(Anomalie("tracabilite", "REF_INCONNUE", l.exigence, f"fonction {l.fonction} inexistante"))
+    exig_liees = {l.exigence for l in etat.liens}
+    for r in etat.exigences:
+        if r.id not in exig_liees:
+            anos.append(Anomalie("tracabilite", "EXIGENCE_ORPHELINE", r.id, "aucune fonction source"))
+    fct_utilisees = ({f for c in etat.capacites for f in c.fonctions} | {l.fonction for l in etat.liens}
+                     | {f for ch in etat.chaines for f in ch.fonctions}
+                     | {f.parent for f in etat.fonctions if f.parent})
+    for f in etat.fonctions:
+        if f.id not in fct_utilisees:
+            anos.append(Anomalie("tracabilite", "FONCTION_ORPHELINE", f.id,
+                                 "ni capacité ni exigence ne la référence"))
+    return Rapport(anos)
