@@ -28,3 +28,5 @@ jobs:
         run: python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux --auto accord
       - name: Démo S3 (compléter IFE) avec le faux LLM
         run: python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux --auto accord
+      - name: Benchmark de la chaîne avec le faux LLM
+        run: python -m benchmark.graphe --fournisseurs faux --sortie resultats

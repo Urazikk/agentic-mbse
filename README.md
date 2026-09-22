@@ -104,6 +104,15 @@ avec `--modele` le modèle d'où vient l'entrée.
 
 Dans ce mode, lancer le workflow vaut accord de l'ingénieur (`--auto accord`).
 
+## Comparer les LLM gratuits
+
+```
+python -m benchmark.graphe --fournisseurs mistral-small groq-llama70b gemini-flash --runs 2
+```
+Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien valider ni écrire. Le tableau
+compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
+et F1. Depuis GitHub : onglet *Actions* > *benchmark LLM*. `--fournisseurs faux` vérifie l'outil sans clé.
+
 ## Organisation
 
 | Dossier | Rôle |
