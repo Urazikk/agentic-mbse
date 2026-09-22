@@ -4,7 +4,7 @@ qualifier -> [S2] agent_sa -> agent_exigences -> controle -> validation_humaine 
                    ^                ^                 |              |
                    |                +-- correction ---+              |   (boucle bornée par max_corrections)
                    +------ correction SA ou refus ----+--------------+
-S2 et S3 suivent le même chemin (S3 : modèle d'entrée à compléter). S1 : nœud non_supporte.
+S1, S2 et S3 suivent le même chemin ; seules l'entrée et la consigne de l'agent SA changent.
 """
 from __future__ import annotations
 import functools
@@ -23,7 +23,7 @@ def echec(etat: EtatGraphe) -> dict:
 def apres_qualification(etat: EtatGraphe) -> str:
     if etat.get("statut") == "echec":
         return END
-    return "agent_sa" if etat["cas"]["scenario"] in ("S2", "S3") else "non_supporte"
+    return "agent_sa"
 
 
 def agent_responsable(anomalie: dict) -> str:
@@ -58,7 +58,6 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
     modele : .aird Capella ; s'il est donné, l'export écrit l'état approuvé dans une copie."""
     n: dict[str, Callable] = {
         "qualifier": noeuds.qualifier,
-        "non_supporte": noeuds.non_supporte,
         "agent_sa": functools.partial(noeuds.agent_sa, llm=llm),
         "agent_exigences": functools.partial(noeuds.agent_exigences, llm=llm),
         "controle": noeuds.controle,
@@ -76,12 +75,12 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
     for nom, fn in n.items():
         g.add_node(nom, fn)
     g.add_edge(START, "qualifier")
-    g.add_conditional_edges("qualifier", apres_qualification, ["agent_sa", "non_supporte", END])
+    g.add_conditional_edges("qualifier", apres_qualification, ["agent_sa", END])
     g.add_edge("agent_sa", "agent_exigences")
     g.add_edge("agent_exigences", "controle")
     g.add_conditional_edges("controle", apres_controle,
                             ["agent_sa", "agent_exigences", "validation_humaine", "echec"])
     g.add_conditional_edges("validation_humaine", apres_validation, ["export", "agent_sa", END])
-    for fin in ("non_supporte", "echec", "export"):
+    for fin in ("echec", "export"):
         g.add_edge(fin, END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())

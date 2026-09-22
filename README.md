@@ -74,6 +74,16 @@ Options utiles :
 - `--auto accord` : sans saisie
 - `--max-corrections 3` : borne de la boucle de correction
 
+## Scénario S1 : consigne seule
+
+```
+python -m orchestration.run --cas cas/definitions/ife_s1.json
+```
+Seul le besoin est fourni : l'agent SA en déduit capacités, fonctions, échanges et chaînes, puis
+l'agent Exigences rédige les exigences et les relie aux fonctions.
+
+Chaque run écrit aussi `consommation.json` (appels et tokens par agent) pour suivre les quotas gratuits.
+
 ## Scénario S3 : compléter un modèle existant
 
 ```

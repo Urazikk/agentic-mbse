@@ -24,6 +24,10 @@ Règles : reprends le texte des exigences fournies ; si aucune n'est fournie, r�
 à partir des fonctions du modèle SA (« Le système doit ... ») ; chaque exigence est reliée à au moins une
 fonction existante du modèle SA ; n'invente pas d'identifiant de fonction."""
 
+CONSIGNE_S1 = """Aucune exigence ni modèle n'est fourni : déduis du seul besoin les capacités attendues
+du système, puis les fonctions, échanges et chaînes qui les réalisent. Distingue les fonctions du système
+de celles des acteurs externes (utilisateurs, systèmes voisins)."""
+
 CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles impératives :
 - conserve tous ses éléments avec leurs identifiants et leurs noms, n'en supprime aucun ;
 - ajoute les fonctions, échanges et chaînes manquants avec de nouveaux identifiants (numéros supérieurs
@@ -43,6 +47,8 @@ def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None,
                    existant: dict | None = None) -> str:
     txt = (f"Scénario {cas.get('scenario', 'S2')}.\nBesoin : {cas.get('besoin', '')}\n"
            f"Exigences système fournies :\n{_exigences(cas)}\n")
+    if cas.get("scenario") == "S1":
+        txt += f"\n{CONSIGNE_S1}\n"
     if existant and not precedent:
         txt += f"\n{CONSIGNE_S3}\n" + json.dumps(existant, ensure_ascii=False)
     elif existant:

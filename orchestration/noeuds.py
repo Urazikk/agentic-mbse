@@ -26,9 +26,10 @@ class EtatGraphe(TypedDict, total=False):
     retour: str                 # message de correction renvoyé aux agents
     corrections: int            # tours de correction consommés (contrôles + refus)
     max_corrections: int
-    statut: str                 # en_cours | approuve | refuse | echec | non_supporte | exporte
+    statut: str                 # en_cours | approuve | refuse | echec | exporte | export_incomplet
     fichiers: list[str]
     journal: Annotated[list[str], operator.add]
+    consommation: Annotated[list[dict], operator.add]   # SF7 : tokens par appel au LLM
 
 
 CHAMPS_SA = ("capacites", "fonctions", "echanges", "chaines")
@@ -44,6 +45,8 @@ def qualifier(etat: EtatGraphe) -> dict:
         return {"statut": "echec", "journal": [f"SF1 : scénario inconnu {cas.get('scenario')!r}"]}
     if scenario is Scenario.S2 and not cas.get("exigences_fournies"):
         return {"statut": "echec", "journal": ["SF1 : S2 sans exigence fournie"]}
+    if scenario is Scenario.S1 and not cas.get("besoin", "").strip():
+        return {"statut": "echec", "journal": ["SF1 : S1 sans consigne"]}
     maj = {"statut": "en_cours", "corrections": 0, "retour": "", "importe": None,
            "max_corrections": etat.get("max_corrections", 3)}
     if scenario is Scenario.S3:
@@ -57,7 +60,8 @@ def qualifier(etat: EtatGraphe) -> dict:
                   f"{len(srd.echanges)} échanges importés")
     else:
         srd = EtatSRD(scenario=scenario, besoin=cas.get("besoin", ""))
-        resume = f"{len(cas.get('exigences_fournies', []))} exigences"
+        resume = (f"{len(cas.get('exigences_fournies', []))} exigences" if scenario is Scenario.S2
+                  else "consigne seule")
     return maj | {"etat": srd.model_dump(mode="json"),
                   "journal": [f"SF1 : scénario {scenario.value}, {resume}"]}
 
@@ -73,9 +77,18 @@ def importer_modele(chemin: str) -> EtatSRD:
     return EtatSRD.model_validate_json(p.read_text(encoding="utf-8"))
 
 
-def non_supporte(etat: EtatGraphe) -> dict:
-    return {"statut": "non_supporte",
-            "journal": [f"SF6 : scénario {etat['cas'].get('scenario')} pas encore branché"]}
+# SF7 : appel au LLM et mesure de la consommation
+def appeler(llm, messages: list, agent: str) -> tuple[str, dict]:
+    """Renvoie le JSON extrait et les tokens consommés (mesurés si le fournisseur les donne, sinon estimés)."""
+    reponse = llm.invoke(messages)
+    usage = getattr(reponse, "usage_metadata", None) or {}
+    if usage.get("input_tokens") is not None:
+        conso = {"agent": agent, "entree": usage["input_tokens"], "sortie": usage.get("output_tokens", 0),
+                 "estime": False}
+    else:   # environ 4 caractères par token : ordre de grandeur pour le faux LLM
+        conso = {"agent": agent, "entree": sum(len(m.content) for m in messages) // 4,
+                 "sortie": len(reponse.content) // 4, "estime": True}
+    return extraire_json(reponse.content), conso
 
 
 # SF2 : agents SA et Exigences
@@ -86,7 +99,8 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
     existant = {k: etat["importe"][k] for k in CHAMPS_SA} if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_SA),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
-    return {"sortie_sa": extraire_json(llm.invoke(msg).content), "journal": ["SF2 : agent SA"]}
+    texte, conso = appeler(llm, msg, "SA")
+    return {"sortie_sa": texte, "consommation": [conso], "journal": ["SF2 : agent SA"]}
 
 
 def agent_exigences(etat: EtatGraphe, llm) -> dict:
@@ -96,7 +110,8 @@ def agent_exigences(etat: EtatGraphe, llm) -> dict:
     msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
                                                       precedent))]
-    return {"sortie_exigences": extraire_json(llm.invoke(msg).content), "journal": ["SF2 : agent Exigences"]}
+    texte, conso = appeler(llm, msg, "EXIGENCES")
+    return {"sortie_exigences": texte, "consommation": [conso], "journal": ["SF2 : agent Exigences"]}
 
 
 # SF3 : contrôler liens et incohérences

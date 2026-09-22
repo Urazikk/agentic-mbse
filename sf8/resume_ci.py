@@ -27,6 +27,13 @@ def resume(sorties: pathlib.Path, journal: pathlib.Path) -> str:
                        "|---|---|---|---|"]
             lignes += [f"| {k} | {v['rappel']} | {v['precision']} | {v['f1']} |" for k, v in scores.items()]
             lignes.append("")
+        conso = dernier / "consommation.json"
+        if conso.is_file():
+            c = json.loads(conso.read_text(encoding="utf-8"))
+            lignes += ["### Consommation du LLM" + (" (estimée)" if c["estime"] else ""), "",
+                       "| Agent | Appels | Tokens en entrée | Tokens en sortie |", "|---|---|---|---|"]
+            lignes += [f"| {k} | {v['appels']} | {v['entree']} | {v['sortie']} |" for k, v in c["par_agent"].items()]
+            lignes += [f"| **Total** | {c['appels']} | {c['entree']} | {c['sortie']} |", ""]
         spec = dernier / "specification.md"
         if spec.is_file():
             lignes += ["### Spécification produite", "", spec.read_text(encoding="utf-8")]
