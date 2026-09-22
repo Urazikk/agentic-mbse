@@ -61,7 +61,13 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Aucun modèle officiel ne contient d'exigences liées : la référence d'exigences drone est à rédiger.
 - `benchmark/` : benchmark des LLM gratuits sur les cas de `cas/definitions/`, noté par SF3 et le
   comparateur. Jamais lancé sur une vraie API à ce jour.
-- Tests : `python -m pytest tests -q` (19 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- `orchestration/` (SF6) : squelette LangGraph S2 qui tourne avec un faux LLM. Nœuds dans `noeuds.py`
+  (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
+  `graphe.py` (`construire_graphe(llm, dossier, remplacements={...})` pour remplacer un nœud). Boucle de
+  correction bornée par `max_corrections` (contrôles SF3 et refus humains). Export = JSON approuvé +
+  spécification Markdown ; export Capella via capellambse encore à brancher (SF5). S1 et S3 : `non_supporte`.
+  Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord]`.
+- Tests : `python -m pytest tests -q` (30 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
