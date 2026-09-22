@@ -5,7 +5,7 @@ import pytest
 from langgraph.types import Command
 from orchestration.faux_llm import REPONSES, depuis_fichier
 from orchestration.graphe import construire_graphe
-from sf3.etat import EtatSRD
+from sf3.etat import EtatSRD, Fonction
 from sf5.export_capella import copier_modele, exporter, relire
 
 pytest.importorskip("capellambse")
@@ -69,6 +69,19 @@ def test_reprise_s3_sans_doublon(export_drone, tmp_path):
     assert rap2.ok and rap2.crees == 0 and rap2.repris == rap.crees
     capella = pathlib.Path(rap2.modele).with_suffix(".capella").read_text(encoding="utf-8")
     assert capella.count("CapellaIncomingRelation") == len(srd.liens)
+
+
+def test_reprise_complete_capacite_et_chaine(export_drone, tmp_path):
+    rap, _ = export_drone
+    srd = etat_drone()
+    for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
+        e.uuid_capella = rap.uuids[e.id]
+    srd.fonctions.append(Fonction(id="FCT-010", nom="Enregistrer la mission"))
+    srd.capacites[0].fonctions.append("FCT-010")
+    srd.chaines[0].fonctions.append("FCT-010")
+    rap2 = exporter(srd, rap.modele, tmp_path)
+    assert rap2.ok, rap2.erreurs
+    assert rap2.crees == 1
 
 
 def test_copie_refusee_dans_l_original(tmp_path):
