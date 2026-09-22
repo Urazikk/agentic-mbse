@@ -4,6 +4,7 @@ Usage :
   python -m orchestration.run --cas ... --auto accord      # sans saisie (démo, CI)
   python -m orchestration.run --cas ... --llm faux         # sans réseau ni clé API
   python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux   # S3 : compléter IFE
+  python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux   # S1 : consigne seule
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
 LLM par défaut : mistral-small. Les clés API sont lues dans .env (voir .env.exemple).
 """
@@ -53,7 +54,7 @@ def main() -> None:
 
     cas = json.loads(pathlib.Path(a.cas).read_text(encoding="utf-8"))
     run_id = uuid.uuid4().hex[:8]
-    reponses = a.reponses or REPONSES / ("ife_s3.json" if cas.get("scenario") == "S3" else "drone_s2.json")
+    reponses = a.reponses or reponses_par_defaut(pathlib.Path(a.cas), cas)
     try:
         llm = creer_llm(a.llm, reponses_faux=reponses)
     except (ValueError, RuntimeError) as e:
@@ -70,9 +71,36 @@ def main() -> None:
     print("Statut :", res.get("statut"))
     for f in res.get("fichiers", []):
         print("Fichier :", f)
+    consommation(res.get("consommation", []), pathlib.Path(a.sortie) / run_id)
     if cas.get("reference") and res.get("statut") == "exporte":
         evaluer(cas["reference"], res["etat"], pathlib.Path(a.sortie) / run_id)
     raise SystemExit(0 if res.get("statut") == "exporte" else 1)
+
+
+def reponses_par_defaut(chemin_cas: pathlib.Path, cas: dict) -> pathlib.Path:
+    """Jeu du faux LLM : celui qui porte le nom du cas s'il existe, sinon celui du scénario."""
+    propre = REPONSES / f"{chemin_cas.stem}.json"
+    if propre.is_file():
+        return propre
+    return REPONSES / {"S1": "ife_s1.json", "S3": "ife_s3.json"}.get(cas.get("scenario"), "drone_s2.json")
+
+
+def consommation(appels: list[dict], dossier: pathlib.Path) -> None:
+    """SF7 : tokens consommés par agent, pour suivre les quotas gratuits."""
+    if not appels:
+        return
+    total = {"appels": len(appels), "entree": sum(c["entree"] for c in appels),
+             "sortie": sum(c["sortie"] for c in appels), "estime": any(c["estime"] for c in appels),
+             "par_agent": {}}
+    for c in appels:
+        a = total["par_agent"].setdefault(c["agent"], {"appels": 0, "entree": 0, "sortie": 0})
+        a["appels"] += 1
+        a["entree"] += c["entree"]
+        a["sortie"] += c["sortie"]
+    dossier.mkdir(parents=True, exist_ok=True)
+    (dossier / "consommation.json").write_text(json.dumps(total, indent=2), encoding="utf-8")
+    print(f"Consommation : {total['appels']} appels, {total['entree']} tokens en entrée, "
+          f"{total['sortie']} en sortie" + (" (estimés)" if total["estime"] else ""))
 
 
 def evaluer(reference: str, etat: dict, dossier: pathlib.Path) -> None:

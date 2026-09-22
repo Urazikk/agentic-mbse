@@ -9,7 +9,7 @@ on:
       cas:
         description: Cas d'usage (cas/definitions)
         type: choice
-        options: [drone_s2_provisoire, ife_s3]
+        options: [drone_s2_provisoire, ife_s1, ife_s3]
         default: drone_s2_provisoire
       llm:
         description: Fournisseur (faux = sans clé)

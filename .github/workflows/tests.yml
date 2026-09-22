@@ -24,5 +24,7 @@ jobs:
       - run: python -m pytest tests -q
       - name: Démo S2 avec le faux LLM
         run: python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord
+      - name: Démo S1 (consigne seule) avec le faux LLM
+        run: python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux --auto accord
       - name: Démo S3 (compléter IFE) avec le faux LLM
         run: python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux --auto accord

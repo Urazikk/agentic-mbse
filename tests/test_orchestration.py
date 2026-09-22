@@ -109,7 +109,7 @@ def test_verdict_invalide(tmp_path):
 
 
 @pytest.mark.parametrize("cas, statut", [
-    ({"scenario": "S1", "besoin": "x"}, "non_supporte"),
+    ({"scenario": "S1", "besoin": "  "}, "echec"),
     ({"scenario": "S2", "besoin": "x"}, "echec"),
     ({"scenario": "S9"}, "echec"),
 ])
@@ -126,3 +126,34 @@ def test_noeud_remplacable(tmp_path):
     assert "autre agent" in res["journal"]
     with pytest.raises(KeyError):
         construire_graphe(llm, tmp_path, remplacements={"inconnu": lambda e: {}})
+
+
+def test_s1_consigne_seule(tmp_path):
+    llm = depuis_fichier(REPONSES / "ife_s1.json")
+    cas = json.loads(pathlib.Path("cas/definitions/ife_s1.json").read_text(encoding="utf-8"))
+    g, res = lancer(llm, tmp_path, cas=cas)
+    premier = llm.appels[0]["messages"][1].content
+    assert "Scénario S1" in premier and "déduis du seul besoin" in premier
+    assert res["__interrupt__"][0].value["anomalies"] is not None
+    res = reprendre(g, "accord")
+    assert res["statut"] == "exporte"
+
+
+def test_consommation_par_appel(tmp_path):
+    llm = depuis_fichier(REPONSES / "drone_s2.json")
+    _, res = lancer(llm, tmp_path)
+    conso = res["consommation"]
+    assert [c["agent"] for c in conso] == ["SA", "EXIGENCES", "EXIGENCES"]
+    assert all(c["estime"] and c["entree"] > 0 and c["sortie"] > 0 for c in conso)
+
+
+def test_consommation_mesuree_si_fournie():
+    from langchain_core.messages import AIMessage, HumanMessage
+    from orchestration.noeuds import appeler
+
+    class LLMMesure:
+        def invoke(self, messages):
+            return AIMessage(content='{"a": 1}', usage_metadata={"input_tokens": 120, "output_tokens": 30,
+                                                                 "total_tokens": 150})
+    texte, conso = appeler(LLMMesure(), [HumanMessage("x")], "SA")
+    assert texte == '{"a": 1}' and conso == {"agent": "SA", "entree": 120, "sortie": 30, "estime": False}
