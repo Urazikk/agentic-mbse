@@ -1,0 +1,76 @@
+import json
+import pytest
+from orchestration.faux_llm import FauxLLM
+from orchestration.graphe import construire_graphe
+from sf3.reparation import charger_json, normaliser_id, reparer
+
+CAS = {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["Le système doit voler."]}
+CONFIG = {"configurable": {"thread_id": "t"}}
+
+# erreurs typiques d'un LLM gratuit, toutes sans ambiguïté
+SA_MALADROIT = """Voici l'analyse demandée :
+{"capacites": [{"id": "cap-1", "name": "Voler", "fonctions": ["Décoller", "FCT_2",]}],
+ "fonctions": [{"id": "FCT-1", "name": "Décoller", "allouee_a": "System", "parent": ""},
+               {"id": "FCT_2", "nom": "Atterrir", "allouee_a": "le système"}],
+ "echanges": [{"id": "EXC1", "nom": "Ordre", "source_fct": "FCT-1", "cible_fct": "Atterrir"}],
+ "chaines": null}
+J'espère que cela convient."""
+EXIG_MALADROIT = """{"exigences": [{"id": "REQ-1", "name": "Vol", "text": "Le système doit voler.",
+                   "fonctions": ["FCT-01", "FCT-2"]}]}"""
+
+
+@pytest.mark.parametrize("brut, attendu", [
+    ("FCT-1", "FCT-001"), ("fct_01", "FCT-001"), ("FCT001", "FCT-001"), ("FCT 12", "FCT-012"),
+    ("FCT-1234", "FCT-1234"), ("REQ-1", None), ("F-1", None), (None, None),
+])
+def test_normaliser_id(brut, attendu):
+    assert normaliser_id(brut, "FCT") == attendu
+
+
+def test_charger_json_tolerant():
+    d, notes = charger_json('Réponse : {"a": [1, 2,],} fin')
+    assert d == {"a": [1, 2]} and len(notes) == 2
+
+
+def test_json_tronque_non_repare():
+    with pytest.raises(json.JSONDecodeError):
+        charger_json('{"fonctions": [{"id": "FCT-001", "nom": "Déc')
+
+
+def test_collision_non_reparee():
+    d = {"fonctions": [{"id": "FCT-1", "nom": "a"}, {"id": "FCT-001", "nom": "b"}]}
+    reparer(d)
+    assert [f["id"] for f in d["fonctions"]] == ["FCT-1", "FCT-001"]   # DOUBLON laissé aux contrôles
+
+
+def test_reference_par_nom_ambigue_non_reparee():
+    d = {"fonctions": [{"id": "FCT-001", "nom": "Voler"}, {"id": "FCT-002", "nom": "Voler"}],
+         "capacites": [{"id": "CAP-001", "nom": "c", "fonctions": ["Voler"]}]}
+    reparer(d)
+    assert d["capacites"][0]["fonctions"] == ["Voler"]
+
+
+def test_llm_maladroit_passe_sans_correction(tmp_path):
+    llm = FauxLLM(reponses={"SA": [SA_MALADROIT], "EXIGENCES": [EXIG_MALADROIT]})
+    g = construire_graphe(llm, tmp_path)
+    res = g.invoke({"cas": CAS}, CONFIG)
+    pause = res["__interrupt__"][0].value
+    assert pause["anomalies"] == [] and len(llm.appels) == 2
+    etat = pause["etat"]
+    assert [f["id"] for f in etat["fonctions"]] == ["FCT-001", "FCT-002"]
+    assert etat["capacites"][0] == {**etat["capacites"][0], "id": "CAP-001", "fonctions": ["FCT-001", "FCT-002"]}
+    assert etat["echanges"][0]["cible_fct"] == "FCT-002"
+    assert {f["allouee_a"] for f in etat["fonctions"]} == {"Systeme"}
+    assert etat["liens"] == [{"exigence": "REQ-001", "fonction": "FCT-001"},
+                             {"exigence": "REQ-001", "fonction": "FCT-002"}]
+    assert any(l.startswith("SF3 : réparé automatiquement") for l in res["journal"])
+
+
+def test_json_tronque_relance_agent(tmp_path):
+    bon = SA_MALADROIT
+    llm = FauxLLM(reponses={"SA": ['{"fonctions": [{"id": "FCT-001", "nom": "Déc', bon],
+                            "EXIGENCES": [EXIG_MALADROIT]})
+    g = construire_graphe(llm, tmp_path)
+    res = g.invoke({"cas": CAS}, CONFIG)
+    assert res["__interrupt__"][0].value["anomalies"] == []
+    assert [a["agent"] for a in llm.appels] == ["SA", "EXIGENCES", "SA", "EXIGENCES"]

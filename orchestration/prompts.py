@@ -10,8 +10,11 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, respectant c
   "echanges":  [{"id": "EXC-001", "nom": str, "source_fct": "FCT-xxx", "cible_fct": "FCT-xxx"}],
   "chaines":   [{"id": "CHN-001", "nom": str, "fonctions": ["FCT-xxx", ...], "capacite": "CAP-xxx"}]
 }
-Règles : identifiants uniques au format PREFIXE-nnn ; chaque capacité implique au moins une fonction ;
-les fonctions sont nommées par un verbe à l'infinitif ; ne produis ni LA ni PA."""
+Règles : identifiants uniques au format PREFIXE-nnn avec trois chiffres (FCT-001, jamais FCT-1) ;
+les références (fonctions d'une capacité ou d'une chaîne, source_fct, cible_fct, parent) utilisent les
+identifiants, jamais les noms ; chaque capacité implique au moins une fonction ; les fonctions sont
+nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur ;
+ne produis ni LA ni PA ; n'écris rien en dehors de l'objet JSON."""
 
 SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la méthode ARCADIA.
 À partir des exigences fournies et du modèle SA, tu identifies chaque exigence système et tu la relies
@@ -22,7 +25,8 @@ SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la
 }
 Règles : reprends le texte des exigences fournies ; si aucune n'est fournie, rédige les exigences système
 à partir des fonctions du modèle SA (« Le système doit ... ») ; chaque exigence est reliée à au moins une
-fonction existante du modèle SA ; n'invente pas d'identifiant de fonction."""
+fonction existante du modèle SA ; n'invente pas d'identifiant de fonction ; les liens vont dans la liste
+"liens", pas à l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON."""
 
 CONSIGNE_S1 = """Aucune exigence ni modèle n'est fourni : déduis du seul besoin les capacités attendues
 du système, puis les fonctions, échanges et chaînes qui les réalisent. Distingue les fonctions du système

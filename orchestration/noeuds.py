@@ -11,6 +11,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
+from sf3.reparation import charger_json, reparer
 from sf3.etat import Decision, EtatSRD, Scenario
 from . import prompts
 from .llm import extraire_json
@@ -115,20 +116,25 @@ def agent_exigences(etat: EtatGraphe, llm) -> dict:
 
 
 # SF3 : contrôler liens et incohérences
-def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport]:
-    """Fusionne les sorties des deux agents dans un EtatSRD validé par SF3."""
+def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
+    """Fusionne les sorties des deux agents, répare les écarts de forme sans ambiguïté (notes renvoyées
+    pour le journal), puis valide l'EtatSRD."""
     base = dict(etat["etat"] or {"scenario": etat["cas"]["scenario"]})
+    notes: list[str] = []
     for cle, champs in (("sortie_sa", CHAMPS_SA), ("sortie_exigences", CHAMPS_EXIGENCES)):
         try:
-            d = json.loads(etat.get(cle) or "")
+            d, n = charger_json(etat.get(cle) or "")
         except json.JSONDecodeError as e:
-            return None, Rapport([Anomalie("structure", "FORMAT", cle, f"JSON invalide : {e}")])
+            return None, Rapport([Anomalie("structure", "FORMAT", cle, f"JSON invalide : {e}")]), notes
         if not isinstance(d, dict):
-            return None, Rapport([Anomalie("structure", "FORMAT", cle, "objet JSON attendu")])
+            return None, Rapport([Anomalie("structure", "FORMAT", cle, "objet JSON attendu")]), notes
+        notes += [f"{cle} : {x}" for x in n]
         base.update({k: d.get(k, []) for k in champs})
+    notes += reparer(base)
     if etat.get("importe"):
         reinjecter_import(base, etat["importe"])
-    return charger(json.dumps(base))
+    srd, rapport = charger(json.dumps(base))
+    return srd, rapport, notes
 
 
 def reinjecter_import(base: dict, importe: dict) -> None:
@@ -142,7 +148,7 @@ def reinjecter_import(base: dict, importe: dict) -> None:
 
 
 def controle(etat: EtatGraphe) -> dict:
-    srd, rapport = assembler(etat)
+    srd, rapport, reparations = assembler(etat)
     deja: set[tuple[str, str]] = set()
     if srd is not None:
         importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
@@ -155,7 +161,8 @@ def controle(etat: EtatGraphe) -> dict:
         "retour": nouvelles.pour_agent(),
         "journal": [f"SF3 : {len(nouvelles.anomalies)} anomalie(s)"
                     + (" dont bloquantes" if nouvelles.bloquant else "")
-                    + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]}
+                    + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]
+                   + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else [])}
     if srd is not None:
         maj["etat"] = srd.model_dump(mode="json")
     if not nouvelles.ok:
