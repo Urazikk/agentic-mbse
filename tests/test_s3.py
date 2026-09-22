@@ -66,3 +66,15 @@ def test_cli_s3_evaluation(tmp_path, monkeypatch):
     assert fin.value.code == 0
     scores = json.loads(next(tmp_path.glob("*/evaluation.json")).read_text(encoding="utf-8"))
     assert scores["fonctions"]["f1"] == 1.0
+
+
+def test_s3_export_vers_mauvais_modele(tmp_path):
+    pytest.importorskip("capellambse")
+    from langgraph.types import Command
+    g = construire_graphe(depuis_fichier(REPONSES / "ife_s3.json"), tmp_path / "sortie",
+                          modele="cas/modeles/vide/empty.aird")
+    g.invoke({"cas": CAS}, CONFIG)
+    res = g.invoke(Command(resume={"verdict": "accord"}), CONFIG)
+    assert res["statut"] == "export_incomplet"
+    assert any("absent du modèle cible" in l for l in res["journal"])
+    assert (tmp_path / "sortie" / "etat_approuve.json").is_file()

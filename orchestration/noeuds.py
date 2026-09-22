@@ -193,15 +193,20 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     journal, fichiers, statut = [], [], "exporte"
     if modele is not None:
         from sf5.export_capella import exporter   # import tardif : capellambse est lourd à charger
-        rap = exporter(srd, modele, dossier)
-        for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
-            e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
-        fichiers.append(rap.modele)
-        journal.append(f"SF5 : copie Capella {rap.crees} créés, {rap.repris} repris, "
-                       f"relecture {'OK' if rap.ok else 'KO'}")
-        journal += [f"SF5 : {err}" for err in rap.erreurs]
-        if not rap.ok:
+        try:
+            rap = exporter(srd, modele, dossier)
+        except (ValueError, FileExistsError) as e:
+            journal.append(f"SF5 : copie Capella impossible : {e}")
             statut = "export_incomplet"
+        else:
+            for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
+                e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
+            fichiers.append(rap.modele)
+            journal.append(f"SF5 : copie Capella {rap.crees} créés, {rap.repris} repris, "
+                           f"relecture {'OK' if rap.ok else 'KO'}")
+            journal += [f"SF5 : {err}" for err in rap.erreurs]
+            if not rap.ok:
+                statut = "export_incomplet"
     srd.journal = list(etat.get("journal", [])) + journal
     json_ = dossier / "etat_approuve.json"
     spec = dossier / "specification.md"

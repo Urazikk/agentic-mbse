@@ -98,7 +98,11 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
 
     def reprendre(e) -> bool:
         if e.uuid_capella:
-            obj[e.id] = m.by_uuid(e.uuid_capella)
+            try:
+                obj[e.id] = m.by_uuid(e.uuid_capella)
+            except KeyError:
+                raise ValueError(f"{e.id} ({e.nom}) : uuid {e.uuid_capella} absent du modèle cible ; "
+                                 "en S3, exporter vers le modèle d'où vient l'entrée") from None
             rap.repris += 1
             return True
         rap.crees += 1

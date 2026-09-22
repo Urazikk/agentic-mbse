@@ -73,16 +73,24 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `graphe.py` (`construire_graphe(llm, dossier, remplacements={...})` pour remplacer un nœud). Boucle de
   correction bornée par `max_corrections` (contrôles SF3 et refus humains) : une anomalie sur une
   exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ; un refus relance les deux. Export = JSON approuvé (avec
-  les uuid Capella) + spécification Markdown + copie Capella si `modele` est donné. S1 et S3 : `non_supporte`.
+  les uuid Capella) + spécification Markdown + copie Capella si `modele` est donné. S3 branché (voir ci-dessous). S1 : `non_supporte`.
   Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]
   [--modele chemin.aird]` (avec `--modele`, l'export écrit aussi une copie Capella).
+- S3 : `modele_entree` du cas = état JSON ou `.aird` (extracteur). L'agent SA reçoit le modèle à compléter ;
+  SF3 `controler_conservation` signale tout élément importé supprimé ; les défauts déjà présents dans le
+  modèle d'entrée sont marqués `preexistante` (montrés à l'ingénieur, sans boucle). Les uuid des éléments
+  importés sont réinjectés par le code. Faux LLM : `reponses_faux_llm/ife_s3.json`. `run.py` écrit
+  `evaluation.json` (rappel, précision, F1) quand le cas a une référence.
 - `orchestration/llm.py` (SF7) : `creer_llm(nom)` renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
   Clés dans `.env` (modèle : `.env.exemple`). Jamais testé sur une vraie API à ce jour.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
-- CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démo faux LLM.
-- Tests : `python -m pytest tests -q` (54 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S2 et S3
+  avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
+  avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
+  artefact `sorties`.
+- Tests : `python -m pytest tests -q` (64 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

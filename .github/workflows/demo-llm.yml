@@ -1,0 +1,74 @@
+# Lancement manuel de la chaîne avec un vrai LLM, depuis l'onglet Actions (téléphone compris).
+# Prérequis : secret MISTRAL_API_KEY (et/ou GROQ_API_KEY, GEMINI_API_KEY) dans
+# Settings > Secrets and variables > Actions. Résultats : résumé du run et artefact "sorties".
+name: démo LLM
+
+on:
+  workflow_dispatch:
+    inputs:
+      cas:
+        description: Cas d'usage (cas/definitions)
+        type: choice
+        options: [drone_s2_provisoire, ife_s3]
+        default: drone_s2_provisoire
+      llm:
+        description: Fournisseur (faux = sans clé)
+        type: choice
+        options: [mistral-small, mistral-large, groq-llama70b, gemini-flash, faux]
+        default: mistral-small
+      modele:
+        description: Modèle Capella où écrire une copie
+        type: choice
+        options: [vide, ife, aucun]
+        default: vide
+      max_corrections:
+        description: Borne de la boucle de correction
+        type: choice
+        options: ["3", "1", "0", "5"]
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CAS: ${{ inputs.cas }}
+      LLM: ${{ inputs.llm }}
+      MODELE: ${{ inputs.modele }}
+      MAX_CORRECTIONS: ${{ inputs.max_corrections }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Modèle IFE public
+        if: inputs.modele == 'ife'
+        run: git clone --depth 1 https://github.com/dbinfrago/Capella-IFE-sample.git ife
+      - name: Chaîne d'agents
+        run: |
+          case "$MODELE" in
+            vide) OPT=(--modele cas/modeles/vide/empty.aird) ;;
+            ife)  OPT=(--modele "ife/In-Flight Entertainment System.aird") ;;
+            *)    OPT=() ;;
+          esac
+          python -m orchestration.run --cas "cas/definitions/$CAS.json" --llm "$LLM" --auto accord \
+            --max-corrections "$MAX_CORRECTIONS" --sortie sorties "${OPT[@]}" 2>&1 | tee journal.txt
+      - name: Résumé
+        if: always()
+        run: python -m sf8.resume_ci sorties journal.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sorties-${{ inputs.cas }}-${{ inputs.llm }}
+          path: |
+            sorties/
+            journal.txt
+          if-no-files-found: warn
