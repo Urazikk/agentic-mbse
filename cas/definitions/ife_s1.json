@@ -1,0 +1,6 @@
+{
+  "scenario": "S1",
+  "besoin": "Système de divertissement à bord d'un avion de ligne : vidéo à la demande, vidéos imposées par la compagnie, annonces audio, pour les passagers et l'équipage.",
+  "reference": "cas/references/ife_sa.json",
+  "note": "Consigne seule, comparée au modèle IFE officiel (Capella samples)."
+}

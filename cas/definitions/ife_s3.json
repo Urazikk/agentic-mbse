@@ -1,0 +1,7 @@
+{
+  "scenario": "S3",
+  "besoin": "Système de divertissement à bord d'un avion de ligne : vidéo à la demande, vidéos imposées par la compagnie, annonces audio, pour les passagers et l'équipage.",
+  "modele_entree": "cas/entrees/ife_s3_troue.json",
+  "reference": "cas/references/ife_sa.json",
+  "note": "Modèle IFE privé de 50 % de ses fonctions feuilles système ; l'agent doit compléter."
+}

@@ -1,0 +1,104 @@
+import json
+import pathlib
+import pytest
+from langgraph.types import Command
+from orchestration.faux_llm import REPONSES, FauxLLM, depuis_fichier
+from orchestration.graphe import construire_graphe
+
+CAS = json.loads(pathlib.Path("cas/definitions/drone_s2_provisoire.json").read_text(encoding="utf-8"))
+DRONE = json.loads((REPONSES / "drone_s2.json").read_text(encoding="utf-8"))
+SA_OK = json.dumps(DRONE["SA"][0])
+EXIG_OK = json.dumps(DRONE["EXIGENCES"][1])
+CONFIG = {"configurable": {"thread_id": "t"}}
+
+
+def lancer(llm, tmp_path, cas=CAS, max_corrections=3, **kw):
+    g = construire_graphe(llm, tmp_path / "sortie", **kw)
+    return g, g.invoke({"cas": cas, "max_corrections": max_corrections}, CONFIG)
+
+
+def reprendre(g, verdict, commentaire=""):
+    return g.invoke(Command(resume={"verdict": verdict, "commentaire": commentaire}), CONFIG)
+
+
+def prompts_sa(llm):
+    return [a["messages"][1].content for a in llm.appels if a["agent"] == "SA"]
+
+
+def test_s2_bout_en_bout(tmp_path):
+    llm = depuis_fichier(REPONSES / "drone_s2.json")
+    g, res = lancer(llm, tmp_path)
+    assert "__interrupt__" in res
+    res = reprendre(g, "accord")
+    assert res["statut"] == "exporte"
+    etat = json.loads((tmp_path / "sortie" / "etat_approuve.json").read_text(encoding="utf-8"))
+    assert {l["exigence"] for l in etat["liens"]} == {r["id"] for r in etat["exigences"]}
+    assert etat["decisions"][-1]["verdict"] == "accord"
+    assert "REQ-005" in (tmp_path / "sortie" / "specification.md").read_text(encoding="utf-8")
+
+
+def test_boucle_correction_renvoie_anomalies(tmp_path):
+    llm = depuis_fichier(REPONSES / "drone_s2.json")   # 1re réponse Exigences : REQ-005 orpheline
+    _, res = lancer(llm, tmp_path)
+    sa = prompts_sa(llm)
+    assert len(sa) == 2 and "EXIGENCE_ORPHELINE" in sa[1]
+    assert res["__interrupt__"][0].value["anomalies"] == []
+
+
+def test_aucune_ecriture_sans_accord(tmp_path):
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [EXIG_OK]})
+    g, res = lancer(llm, tmp_path, max_corrections=0)
+    assert "__interrupt__" in res and not (tmp_path / "sortie").exists()
+    res = reprendre(g, "refus", "pas convaincu")
+    assert res["statut"] == "refuse" and not (tmp_path / "sortie").exists()
+
+
+def test_refus_puis_accord(tmp_path):
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [EXIG_OK]})
+    g, _ = lancer(llm, tmp_path)
+    reprendre(g, "refus", "ajouter une fonction de communication")
+    res = reprendre(g, "accord")
+    assert res["statut"] == "exporte"
+    assert "ajouter une fonction de communication" in prompts_sa(llm)[1]
+    etat = json.loads((tmp_path / "sortie" / "etat_approuve.json").read_text(encoding="utf-8"))
+    assert [d["verdict"] for d in etat["decisions"]] == ["refus", "accord"]
+
+
+def test_json_invalide_persistant_echoue(tmp_path):
+    llm = FauxLLM(reponses={"SA": ["pas du json"], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path, max_corrections=2)
+    assert res["statut"] == "echec" and "__interrupt__" not in res
+    assert len(prompts_sa(llm)) == 3 and not (tmp_path / "sortie").exists()
+
+
+def test_tracabilite_restante_soumise_a_l_humain(tmp_path):
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [json.dumps(DRONE["EXIGENCES"][0])]})
+    _, res = lancer(llm, tmp_path, max_corrections=1)
+    codes = {a["code"] for a in res["__interrupt__"][0].value["anomalies"]}
+    assert codes == {"EXIGENCE_ORPHELINE"}
+
+
+def test_verdict_invalide(tmp_path):
+    g, _ = lancer(FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [EXIG_OK]}), tmp_path)
+    with pytest.raises(ValueError):
+        reprendre(g, "peut-être")
+
+
+@pytest.mark.parametrize("cas, statut", [
+    ({"scenario": "S1", "besoin": "x"}, "non_supporte"),
+    ({"scenario": "S2", "besoin": "x"}, "echec"),
+    ({"scenario": "S9"}, "echec"),
+])
+def test_qualification(tmp_path, cas, statut):
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path, cas=cas)
+    assert res["statut"] == statut and llm.appels == []
+
+
+def test_noeud_remplacable(tmp_path):
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [EXIG_OK]})
+    remplace = {"agent_exigences": lambda e: {"sortie_exigences": EXIG_OK, "journal": ["autre agent"]}}
+    _, res = lancer(llm, tmp_path, remplacements=remplace)
+    assert "autre agent" in res["journal"]
+    with pytest.raises(KeyError):
+        construire_graphe(llm, tmp_path, remplacements={"inconnu": lambda e: {}})

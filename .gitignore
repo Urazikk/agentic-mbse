@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+benchmark/resultats/
+*_copie_spike/
+.pytest_cache/
+sorties/

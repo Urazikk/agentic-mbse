@@ -1,0 +1,11 @@
+{
+  "scenario": "S2",
+  "besoin": "Drone de surveillance autonome pour l'inspection de lignes électriques.",
+  "exigences_fournies": [
+    "Le système doit déterminer sa position avec une précision inférieure à 2 m.",
+    "Le système doit suivre une trajectoire planifiée de façon autonome.",
+    "Le système doit détecter un obstacle à plus de 20 m et l'éviter.",
+    "Le système doit transmettre la vidéo à la station sol en temps réel.",
+    "Le système doit revenir à son point de départ si la batterie passe sous 20 %."
+  ]
+}

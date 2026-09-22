@@ -1,0 +1,70 @@
+{
+  "SA": [
+    {
+      "capacites": [
+        {"id": "CAP-001", "nom": "Inspecter une ligne électrique",
+         "fonctions": ["FCT-001", "FCT-002", "FCT-003", "FCT-004", "FCT-005", "FCT-006", "FCT-009"]},
+        {"id": "CAP-002", "nom": "Assurer la sécurité du vol", "fonctions": ["FCT-003", "FCT-004", "FCT-007", "FCT-008"]}
+      ],
+      "fonctions": [
+        {"id": "FCT-001", "nom": "Déterminer la position"},
+        {"id": "FCT-002", "nom": "Suivre la trajectoire planifiée"},
+        {"id": "FCT-003", "nom": "Détecter les obstacles"},
+        {"id": "FCT-004", "nom": "Éviter les obstacles"},
+        {"id": "FCT-005", "nom": "Transmettre la vidéo"},
+        {"id": "FCT-006", "nom": "Afficher la vidéo", "allouee_a": "Opérateur"},
+        {"id": "FCT-007", "nom": "Surveiller la batterie"},
+        {"id": "FCT-008", "nom": "Revenir au point de départ"},
+        {"id": "FCT-009", "nom": "Planifier la mission", "allouee_a": "Opérateur"}
+      ],
+      "echanges": [
+        {"id": "EXC-001", "nom": "Plan de mission", "source_fct": "FCT-009", "cible_fct": "FCT-002"},
+        {"id": "EXC-002", "nom": "Position", "source_fct": "FCT-001", "cible_fct": "FCT-002"},
+        {"id": "EXC-003", "nom": "Obstacle détecté", "source_fct": "FCT-003", "cible_fct": "FCT-004"},
+        {"id": "EXC-004", "nom": "Flux vidéo", "source_fct": "FCT-005", "cible_fct": "FCT-006"},
+        {"id": "EXC-005", "nom": "Niveau batterie", "source_fct": "FCT-007", "cible_fct": "FCT-008"},
+        {"id": "EXC-006", "nom": "Position courante", "source_fct": "FCT-001", "cible_fct": "FCT-008"}
+      ],
+      "chaines": [
+        {"id": "CHN-001", "nom": "Inspection", "fonctions": ["FCT-009", "FCT-002", "FCT-005", "FCT-006"], "capacite": "CAP-001"},
+        {"id": "CHN-002", "nom": "Retour de sécurité", "fonctions": ["FCT-007", "FCT-008"], "capacite": "CAP-002"}
+      ]
+    }
+  ],
+  "EXIGENCES": [
+    {
+      "exigences": [
+        {"id": "REQ-001", "nom": "Précision de position", "texte": "Le système doit déterminer sa position avec une précision inférieure à 2 m."},
+        {"id": "REQ-002", "nom": "Suivi autonome", "texte": "Le système doit suivre une trajectoire planifiée de façon autonome."},
+        {"id": "REQ-003", "nom": "Évitement d'obstacle", "texte": "Le système doit détecter un obstacle à plus de 20 m et l'éviter."},
+        {"id": "REQ-004", "nom": "Vidéo temps réel", "texte": "Le système doit transmettre la vidéo à la station sol en temps réel."},
+        {"id": "REQ-005", "nom": "Retour batterie faible", "texte": "Le système doit revenir à son point de départ si la batterie passe sous 20 %."}
+      ],
+      "liens": [
+        {"exigence": "REQ-001", "fonction": "FCT-001"},
+        {"exigence": "REQ-002", "fonction": "FCT-002"},
+        {"exigence": "REQ-003", "fonction": "FCT-003"},
+        {"exigence": "REQ-003", "fonction": "FCT-004"},
+        {"exigence": "REQ-004", "fonction": "FCT-005"}
+      ]
+    },
+    {
+      "exigences": [
+        {"id": "REQ-001", "nom": "Précision de position", "texte": "Le système doit déterminer sa position avec une précision inférieure à 2 m."},
+        {"id": "REQ-002", "nom": "Suivi autonome", "texte": "Le système doit suivre une trajectoire planifiée de façon autonome."},
+        {"id": "REQ-003", "nom": "Évitement d'obstacle", "texte": "Le système doit détecter un obstacle à plus de 20 m et l'éviter."},
+        {"id": "REQ-004", "nom": "Vidéo temps réel", "texte": "Le système doit transmettre la vidéo à la station sol en temps réel."},
+        {"id": "REQ-005", "nom": "Retour batterie faible", "texte": "Le système doit revenir à son point de départ si la batterie passe sous 20 %."}
+      ],
+      "liens": [
+        {"exigence": "REQ-001", "fonction": "FCT-001"},
+        {"exigence": "REQ-002", "fonction": "FCT-002"},
+        {"exigence": "REQ-003", "fonction": "FCT-003"},
+        {"exigence": "REQ-003", "fonction": "FCT-004"},
+        {"exigence": "REQ-004", "fonction": "FCT-005"},
+        {"exigence": "REQ-005", "fonction": "FCT-007"},
+        {"exigence": "REQ-005", "fonction": "FCT-008"}
+      ]
+    }
+  ]
+}
