@@ -1,0 +1,153 @@
+"""Benchmark de la chaîne complète : chaque LLM passe par le vrai graphe (agents, réparation, contrôles,
+boucle de correction) jusqu'à la pause humaine. Rien n'est validé ni écrit : on mesure ce que
+l'ingénieur recevrait à valider, et ce que cela a coûté.
+
+Complète benchmark.run (une seule réponse brute par modèle).
+Usage :
+  python -m benchmark.graphe                                   # fournisseurs dont la clé est définie
+  python -m benchmark.graphe --fournisseurs mistral-small groq-llama70b --runs 2
+  python -m benchmark.graphe --fournisseurs faux               # sans réseau, pour vérifier l'outil
+Sorties : benchmark/resultats/<date>_graphe.csv et .md (tableau récapitulatif).
+"""
+from __future__ import annotations
+import argparse
+import csv
+import datetime
+import json
+import os
+import pathlib
+import statistics
+import tempfile
+import time
+import uuid
+from cas.comparateur import comparer
+from orchestration.graphe import construire_graphe
+from orchestration.llm import creer_llm
+from orchestration.run import reponses_par_defaut
+from sf3.etat import EtatSRD
+from .fournisseurs import disponibles
+
+CAS_PAR_DEFAUT = ["cas/definitions/drone_s2_provisoire.json", "cas/definitions/ife_s1.json",
+                  "cas/definitions/ife_s3.json"]
+CHAMPS = ["cas", "fournisseur", "run", "statut", "duree_s", "appels", "tokens_entree", "tokens_sortie",
+          "tokens_estimes", "corrections", "reparations", "anomalies_nouvelles", "anomalies_preexistantes",
+          "nb_fonctions", "nb_exigences", "exigences_liees", "f1_capacites", "f1_fonctions", "f1_echanges",
+          "erreur"]
+
+
+def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 2, llm=None) -> dict:
+    """Un passage de la chaîne jusqu'à la pause humaine. llm : pour les tests (sinon créé par nom)."""
+    cas = json.loads(chemin_cas.read_text(encoding="utf-8"))
+    ligne: dict = {"cas": chemin_cas.stem, "fournisseur": fournisseur}
+    t0 = time.perf_counter()
+    try:
+        llm = llm or creer_llm(fournisseur, reponses_faux=reponses_par_defaut(chemin_cas, cas))
+        with tempfile.TemporaryDirectory() as dossier:   # l'export n'est jamais atteint
+            g = construire_graphe(llm, dossier)
+            config = {"configurable": {"thread_id": uuid.uuid4().hex}}
+            res = g.invoke({"cas": cas, "max_corrections": max_corrections}, config)
+    except Exception as e:   # quota, réseau, clé : la ligne est gardée avec l'erreur
+        return ligne | {"statut": "erreur", "duree_s": round(time.perf_counter() - t0, 1),
+                        "erreur": f"{type(e).__name__}: {e}"[:300]}
+    ligne["duree_s"] = round(time.perf_counter() - t0, 1)
+    pause = res.get("__interrupt__")
+    ligne["statut"] = "a_valider" if pause else res.get("statut", "?")
+    etat = pause[0].value["etat"] if pause else res.get("etat")
+    anomalies = pause[0].value["anomalies"] if pause else res.get("anomalies", [])
+    conso = res.get("consommation", [])
+    ligne |= {
+        "appels": len(conso),
+        "tokens_entree": sum(c["entree"] for c in conso),
+        "tokens_sortie": sum(c["sortie"] for c in conso),
+        "tokens_estimes": any(c["estime"] for c in conso),
+        "corrections": res.get("corrections", 0),
+        "reparations": sum(len(l.split(" ; ")) for l in res.get("journal", [])
+                           if l.startswith("SF3 : réparé automatiquement")),
+        "anomalies_nouvelles": sum(not a.get("preexistante") for a in anomalies),
+        "anomalies_preexistantes": sum(bool(a.get("preexistante")) for a in anomalies),
+    }
+    if etat:
+        srd = EtatSRD.model_validate(etat)
+        liees = {l.exigence for l in srd.liens}
+        ligne |= {"nb_fonctions": len(srd.fonctions), "nb_exigences": len(srd.exigences),
+                  "exigences_liees": round(len(liees & {r.id for r in srd.exigences}) / len(srd.exigences), 2)
+                  if srd.exigences else None}
+        if cas.get("reference") and srd.fonctions:
+            ref = EtatSRD.model_validate_json(pathlib.Path(cas["reference"]).read_text(encoding="utf-8"))
+            s = comparer(ref, srd)
+            ligne |= {"f1_capacites": s["capacites"]["f1"], "f1_fonctions": s["fonctions"]["f1"],
+                      "f1_echanges": s["echanges"]["f1"]}
+    return ligne
+
+
+def _moy(lignes: list[dict], cle: str):
+    val = [l[cle] for l in lignes if isinstance(l.get(cle), (int, float)) and not isinstance(l.get(cle), bool)]
+    return round(statistics.mean(val), 2) if val else "-"
+
+
+def resume(lignes: list[dict]) -> str:
+    """Tableau Markdown agrégé par cas et fournisseur."""
+    out = ["| Cas | Fournisseur | Validation atteinte | Appels | Tokens (entrée + sortie) | Corrections | "
+           "Réparations | Anomalies restantes | Exigences liées | F1 fonctions | Durée (s) |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for cle in dict.fromkeys((l["cas"], l["fournisseur"]) for l in lignes):
+        ls = [l for l in lignes if (l["cas"], l["fournisseur"]) == cle]
+        ok = [l for l in ls if l["statut"] == "a_valider"]
+        tokens = [l["tokens_entree"] + l["tokens_sortie"] for l in ok]
+        estime = " (estimés)" if any(l.get("tokens_estimes") for l in ok) else ""
+        out.append(f"| {cle[0]} | {cle[1]} | {len(ok)}/{len(ls)} | {_moy(ok, 'appels')} | "
+                   f"{round(statistics.mean(tokens)) if tokens else '-'}{estime} | {_moy(ok, 'corrections')} | "
+                   f"{_moy(ok, 'reparations')} | {_moy(ok, 'anomalies_nouvelles')} | "
+                   f"{_moy(ok, 'exigences_liees')} | {_moy(ok, 'f1_fonctions')} | {_moy(ls, 'duree_s')} |")
+    erreurs = [l for l in lignes if l["statut"] == "erreur"]
+    if erreurs:
+        out += ["", "Erreurs :"] + [f"- {l['cas']} / {l['fournisseur']} / run {l['run']} : {l['erreur']}"
+                                    for l in erreurs]
+    return "\n".join(out)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--cas", nargs="+", default=CAS_PAR_DEFAUT)
+    p.add_argument("--fournisseurs", nargs="*", help="défaut : ceux dont la clé est définie (Ollama si OLLAMA_URL)")
+    p.add_argument("--runs", type=int, default=1)
+    p.add_argument("--max-corrections", type=int, default=2)
+    p.add_argument("--pause", type=float, default=5.0, help="secondes entre deux passages (quotas gratuits)")
+    p.add_argument("--sortie", default="benchmark/resultats")
+    a = p.parse_args()
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+
+    noms = a.fournisseurs or [n for n in disponibles() if not n.startswith("ollama") or os.getenv("OLLAMA_URL")]
+    if not noms:
+        raise SystemExit("Aucun fournisseur : définir une clé (voir .env.exemple) ou passer --fournisseurs faux")
+    sortie = pathlib.Path(a.sortie)
+    sortie.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
+    lignes = []
+    for chemin in a.cas:
+        for nom in noms:
+            for i in range(1, a.runs + 1):
+                ligne = executer(pathlib.Path(chemin), nom, a.max_corrections) | {"run": i}
+                lignes.append(ligne)
+                print(f"{ligne['cas']:22}{nom:16}run {i}  {ligne['statut']:10}"
+                      f"{ligne.get('appels', '-')} appels  {ligne.get('erreur') or ''}")
+                if a.pause and nom != "faux":
+                    time.sleep(a.pause)
+
+    with open(sortie / f"{stamp}_graphe.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=CHAMPS)
+        w.writeheader()
+        for l in lignes:
+            w.writerow({k: l.get(k, "") for k in CHAMPS})
+    tableau = resume(lignes)
+    (sortie / f"{stamp}_graphe.md").write_text(f"# Benchmark de la chaîne ({stamp})\n\n{tableau}\n",
+                                               encoding="utf-8")
+    print("\n" + tableau)
+
+
+if __name__ == "__main__":
+    main()
