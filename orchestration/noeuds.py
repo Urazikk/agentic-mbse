@@ -13,6 +13,7 @@ from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
 from sf3.etat import Decision, EtatSRD, Scenario
 from . import prompts
+from .llm import extraire_json
 
 
 class EtatGraphe(TypedDict, total=False):
@@ -60,7 +61,7 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
         precedent = {k: etat["etat"][k] for k in CHAMPS_SA}
     msg = [SystemMessage(prompts.SYSTEME_SA),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent))]
-    return {"sortie_sa": llm.invoke(msg).content, "journal": ["SF2 : agent SA"]}
+    return {"sortie_sa": extraire_json(llm.invoke(msg).content), "journal": ["SF2 : agent SA"]}
 
 
 def agent_exigences(etat: EtatGraphe, llm) -> dict:
@@ -70,7 +71,7 @@ def agent_exigences(etat: EtatGraphe, llm) -> dict:
     msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
                                                       precedent))]
-    return {"sortie_exigences": llm.invoke(msg).content, "journal": ["SF2 : agent Exigences"]}
+    return {"sortie_exigences": extraire_json(llm.invoke(msg).content), "journal": ["SF2 : agent Exigences"]}
 
 
 # SF3 : contrôler liens et incohérences

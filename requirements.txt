@@ -4,3 +4,5 @@ requests
 pytest
 langgraph>=1.0
 langchain-core>=1.0
+langchain-openai>=1.0
+python-dotenv
