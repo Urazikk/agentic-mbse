@@ -64,8 +64,12 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
 
 
 def agent_exigences(etat: EtatGraphe, llm) -> dict:
+    precedent = None
+    if etat.get("retour") and etat.get("etat"):
+        precedent = {k: etat["etat"][k] for k in CHAMPS_EXIGENCES}
     msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
-           HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", "")))]
+           HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
+                                                      precedent))]
     return {"sortie_exigences": llm.invoke(msg).content, "journal": ["SF2 : agent Exigences"]}
 
 
