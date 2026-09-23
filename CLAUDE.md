@@ -90,7 +90,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - SF7 consommation : chaque appel au LLM enregistre ses tokens (`consommation` dans l'état ; mesurés via
   `usage_metadata`, sinon estimés à 4 caractères par token) ; `run.py` écrit `consommation.json`, affiché
   aussi dans le résumé du workflow.
-- `orchestration/llm.py` (SF7) : `creer_llm(nom)` renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+- Faux LLM : scénarios S2 dans `orchestration/reponses_faux_llm/scenarios/` (valide, forme, exigence orpheline,
+  refus puis correction) ; `run.py --decisions "refus:...,accord"` rejoue des décisions humaines ; bilan final
+  (corrections, réparations comptées une à une, champ `reparations` de l'état).
+- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `mistral-small`, soit
+  `mistral-small-latest`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
   Clés dans `.env` (modèle : `.env.exemple`). Jamais testé sur une vraie API à ce jour.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small]` vérifie Python, dépendances,
@@ -99,7 +103,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (85 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (94 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

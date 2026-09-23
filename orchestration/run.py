@@ -3,6 +3,8 @@ Usage :
   python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json
   python -m orchestration.run --cas ... --auto accord      # sans saisie (démo, CI)
   python -m orchestration.run --cas ... --llm faux         # sans réseau ni clé API
+  python -m orchestration.run --cas ... --llm faux --reponses orchestration/reponses_faux_llm/scenarios/s2_forme.json
+  python -m orchestration.run --cas ... --llm faux --decisions "refus:ajouter une fonction,accord"
   python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux   # S3 : compléter IFE
   python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux   # S1 : consigne seule
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
@@ -31,7 +33,22 @@ def afficher(pause: dict) -> None:
               + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else ""))
 
 
-def demander(auto: str | None) -> dict:
+def lire_decisions(texte: str | None) -> list[dict]:
+    """'refus:ajouter une fonction,accord' -> décisions à rejouer dans l'ordre aux pauses humaines."""
+    decisions = []
+    for brut in filter(None, (x.strip() for x in (texte or "").split(","))):
+        verdict, _, commentaire = brut.partition(":")
+        if verdict.strip() not in ("accord", "refus"):
+            raise SystemExit(f"Erreur : décision {brut!r}, attendu accord ou refus[:commentaire]")
+        decisions.append({"verdict": verdict.strip(), "commentaire": commentaire.strip()})
+    return decisions
+
+
+def demander(auto: str | None, decisions: list[dict] | None = None) -> dict:
+    if decisions:
+        d = decisions.pop(0)
+        print(f"Décision scriptée : {d['verdict']} {d['commentaire']}".rstrip())
+        return d
     if auto:
         return {"verdict": auto, "commentaire": "mode automatique"}
     verdict = ""
@@ -49,6 +66,8 @@ def main() -> None:
     p.add_argument("--modele", help=".aird Capella : l'état approuvé est écrit dans une copie")
     p.add_argument("--max-corrections", type=int, default=3)
     p.add_argument("--auto", choices=["accord", "refus"])
+    p.add_argument("--decisions", help="décisions rejouées dans l'ordre, ex. 'refus:ajouter X,accord' "
+                                        "(ensuite --auto ou saisie)")
     a = p.parse_args()
     load_dotenv()
 
@@ -62,12 +81,15 @@ def main() -> None:
     graphe = construire_graphe(llm, pathlib.Path(a.sortie) / run_id, modele=a.modele)
     config = {"configurable": {"thread_id": run_id}}
 
+    decisions = lire_decisions(a.decisions)
     res = graphe.invoke({"cas": cas, "max_corrections": a.max_corrections}, config)
     while "__interrupt__" in res:
         afficher(res["__interrupt__"][0].value)
-        res = graphe.invoke(Command(resume=demander(a.auto)), config)
+        res = graphe.invoke(Command(resume=demander(a.auto, decisions)), config)
 
     print("\n".join(res.get("journal", [])))
+    print(f"Bilan : {res.get('corrections', 0)} tour(s) de correction, "
+          f"{res.get('reparations', 0)} réparation(s) automatique(s)")
     print("Statut :", res.get("statut"))
     for f in res.get("fichiers", []):
         print("Fichier :", f)

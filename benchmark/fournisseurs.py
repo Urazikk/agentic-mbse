@@ -2,6 +2,9 @@
 Les noms de modèles évoluent : vérifier sur la doc de chaque fournisseur avant de lancer."""
 import os
 
+# Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales
+PAR_DEFAUT = "mistral-small"
+
 FOURNISSEURS = {
     "mistral-small": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-small-latest"},
     "mistral-large": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-large-latest"},

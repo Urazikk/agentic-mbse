@@ -113,6 +113,31 @@ Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien v
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
 et F1. Depuis GitHub : onglet *Actions* > *benchmark LLM*. `--fournisseurs faux` vérifie l'outil sans clé.
 
+## Tester sans clé API
+
+Le faux LLM rejoue des réponses enregistrées : c'est le chemin de test de l'équipe en attendant les clés.
+Quatre scénarios du cas drone S2 sont prêts dans `orchestration/reponses_faux_llm/scenarios/` (réponse
+valide, erreurs de forme réparées automatiquement, exigence orpheline corrigée par la boucle SF3, refus
+de l'ingénieur puis correction). Commandes et résultats attendus : voir le `README.md` de ce dossier.
+`--decisions "refus:commentaire,accord"` rejoue une suite de décisions humaines sans saisie. Chaque run
+se termine par un bilan : tours de correction et nombre de réparations automatiques.
+
+## Essai d'écriture sur le modèle IFE
+
+Le modèle public In-Flight Entertainment System (19 Mo, Capella 7.0) n'est pas dans le dépôt :
+```
+git clone --depth 1 https://github.com/dbinfrago/Capella-IFE-sample.git ife
+```
+Résultats du 23 septembre 2026 (capellambse 0.8.1, commit IFE `739641d`) :
+
+| Essai | Commande | Résultat |
+|---|---|---|
+| Spike | `python -m spikes.spike_capellambse "ife/In-Flight Entertainment System.aird"` | 2 fonctions, 1 échange, 1 capacité écrits dans une copie et relus ; types SA corrects (`SystemFunction`, `Capability`) ; lien exigence non testé (IFE n'a pas de module d'exigences) ; `.aird` inchangé ; original intact |
+| Export S2 | `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord --modele "ife/In-Flight Entertainment System.aird"` | 24 éléments créés dont 5 exigences et 7 liens (module d'exigences créé), relecture OK |
+| Export S3 | idem avec `cas/definitions/ife_s3.json` | 43 éléments créés, 78 repris sans doublon, relecture OK |
+
+Reste à faire à la main : ouvrir une copie dans Capella 7.0 (critère 1).
+
 ## Organisation
 
 | Dossier | Rôle |

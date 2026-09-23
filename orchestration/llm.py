@@ -4,10 +4,8 @@ from __future__ import annotations
 import os
 import pathlib
 import re
-from benchmark.fournisseurs import FOURNISSEURS
+from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
 from .faux_llm import REPONSES, depuis_fichier
-
-PAR_DEFAUT = "mistral-small"   # Mistral en priorité (consigne du tuteur)
 
 
 def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 180,
