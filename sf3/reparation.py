@@ -35,6 +35,15 @@ def charger_json(texte: str) -> tuple[object, list[str]]:
     return json.loads(sans_virgule), notes
 
 
+def compter(notes: list[str]) -> int:
+    """Nombre de réparations individuelles décrites par les notes ('19 champ(s) renommé(s)' compte 19)."""
+    total = 0
+    for note in notes:
+        m = re.search(r"(?:^|: )(\d+) ", note)
+        total += int(m.group(1)) if m else 1
+    return total
+
+
 def normaliser_id(brut: object, prefixe: str) -> str | None:
     """'FCT-1', 'fct_01', 'FCT001' -> 'FCT-001'. None si la forme ne correspond pas au préfixe."""
     if not isinstance(brut, str):

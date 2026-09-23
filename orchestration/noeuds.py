@@ -11,7 +11,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
-from sf3.reparation import charger_json, reparer
+from sf3.reparation import charger_json, compter, reparer
 from sf3.etat import Decision, EtatSRD, Scenario
 from . import prompts
 from .llm import extraire_json
@@ -31,6 +31,7 @@ class EtatGraphe(TypedDict, total=False):
     fichiers: list[str]
     journal: Annotated[list[str], operator.add]
     consommation: Annotated[list[dict], operator.add]   # SF7 : tokens par appel au LLM
+    reparations: Annotated[int, operator.add]           # SF3 : réparations automatiques cumulées
 
 
 CHAMPS_SA = ("capacites", "fonctions", "echanges", "chaines")
@@ -162,7 +163,8 @@ def controle(etat: EtatGraphe) -> dict:
         "journal": [f"SF3 : {len(nouvelles.anomalies)} anomalie(s)"
                     + (" dont bloquantes" if nouvelles.bloquant else "")
                     + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]
-                   + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else [])}
+                   + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else []),
+        "reparations": compter(reparations)}
     if srd is not None:
         maj["etat"] = srd.model_dump(mode="json")
     if not nouvelles.ok:
