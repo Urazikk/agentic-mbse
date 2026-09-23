@@ -113,6 +113,28 @@ Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien v
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
 et F1. Depuis GitHub : onglet *Actions* > *benchmark LLM*. `--fournisseurs faux` vérifie l'outil sans clé.
 
+## Modèles locaux (Ollama)
+
+```
+ollama pull qwen2.5:7b
+python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm ollama-qwen
+```
+La chaîne parle à Ollama par son API native et fixe la taille de contexte à 16 384 tokens
+(`OLLAMA_NUM_CTX` pour la changer ; `OLLAMA_URL` si Ollama n'est pas sur `localhost:11434`). C'est
+nécessaire : par défaut Ollama coupe sans prévenir les prompts longs (un appel S3 envoie environ
+5 000 tokens et en reçoit près de 3 000). Si un prompt risque malgré tout de dépasser, le journal
+affiche `SF7 : alerte : ... risque de troncature`. Prévoir assez de mémoire pour ce contexte.
+
+## Valider plus tard
+
+`--differer` (ou la réponse « plus tard » à la question accord / refus) arrête le run à la validation
+humaine. L'état est gardé dans `sorties/reprise.sqlite` ; on reprend sans rappeler les agents :
+```
+python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --differer
+python -m orchestration.run --reprendre <identifiant affiché>
+```
+Avec le faux LLM, les réponses repartent du début si un refus relance les agents après la reprise.
+
 ## Tester sans clé API
 
 Le faux LLM rejoue des réponses enregistrées : c'est le chemin de test de l'équipe en attendant les clés.

@@ -17,6 +17,8 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
     if nom not in FOURNISSEURS:
         raise ValueError(f"fournisseur inconnu {nom!r}, choix : faux, {', '.join(FOURNISSEURS)}")
     f = FOURNISSEURS[nom]
+    if f.get("type") == "ollama":
+        return _ollama(f, temperature)
     cle = os.getenv(f["cle"]) if f["cle"] else "ollama"
     if not cle:
         raise RuntimeError(f"variable {f['cle']} absente : la définir dans .env (voir .env.exemple)")
@@ -25,6 +27,16 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
     llm = ChatOpenAI(model=f["modele"], base_url=f["url"], api_key=cle, temperature=temperature,
                      timeout=timeout, max_retries=2, **options)
     return llm.bind(response_format={"type": "json_object"})
+
+
+def _ollama(f: dict, temperature: float):
+    """Modèle local via l'API native d'Ollama : num_ctx fixé explicitement (l'interface compatible OpenAI
+    ne le permet pas) et sortie JSON imposée. La limite est transmise aux agents pour l'alerte de troncature."""
+    from langchain_ollama import ChatOllama
+    base = re.sub(r"/v1/?$", "", f["url"])
+    llm = ChatOllama(model=f["modele"], base_url=base, num_ctx=f["contexte"], format="json",
+                     temperature=temperature)
+    return llm.with_config(metadata={"contexte": f["contexte"]})
 
 
 def extraire_json(texte: str) -> str:

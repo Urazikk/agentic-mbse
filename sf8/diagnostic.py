@@ -12,8 +12,8 @@ import sys
 import time
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
-PAQUETS = ["pydantic", "langgraph", "langchain-core", "langchain-openai", "python-dotenv",
-           "capellambse", "requests", "pytest"]
+PAQUETS = ["pydantic", "langgraph", "langgraph-checkpoint-sqlite", "langchain-core", "langchain-openai",
+           "langchain-ollama", "python-dotenv", "capellambse", "requests", "pytest"]
 PYTHON_MIN = (3, 11)
 AUCUNE_CLE = "aucune clé API"
 
