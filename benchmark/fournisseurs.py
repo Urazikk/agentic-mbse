@@ -7,17 +7,15 @@ import os
 
 # "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde,
 # Gemini : 5 par minute, on en garde 4 par sécurité)
-# "sortie_max" : plafond de tokens de réponse. Mistral compte la réponse maximale possible dans sa limite
-# de 20 000 tokens par minute : sans plafond, le premier appel est refusé (429)
 
 # Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales
 PAR_DEFAUT = "mistral-small"
 
 FOURNISSEURS = {
     "mistral-small": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-small-latest",
-                      "debit": 1, "sortie_max": 6000},
+                      "debit": 1},
     "mistral-large": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-large-latest",
-                      "debit": 1, "sortie_max": 6000},
+                      "debit": 1},
     "groq-gptoss": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
                     "modele": os.getenv("GROQ_MODELE", "openai/gpt-oss-120b")},
     "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",

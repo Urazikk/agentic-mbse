@@ -66,7 +66,6 @@ def test_mistral_espace_les_appels(monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
     llm = creer_llm("mistral-small")
     assert llm.bound.rate_limiter is not None and llm.bound.max_retries == 6
-    assert llm.bound.max_tokens == 6000   # sinon la limite de tokens par minute refuse le premier appel
 
 
 def test_429_reessaye_puis_message_clair(monkeypatch):
