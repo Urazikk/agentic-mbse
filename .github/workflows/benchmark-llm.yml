@@ -53,7 +53,7 @@ jobs:
         run: |
           echo "## Modèles proposés par chaque plateforme" >> "$GITHUB_STEP_SUMMARY"
           for p in mistral groq gemini nvidia openrouter cerebras github; do
-            python -m sf8.diagnostic --modeles "$p" | grep -A1 "^\[..\] $p :" >> "$GITHUB_STEP_SUMMARY" || true
+            python -m sf8.diagnostic --modeles "$p" | grep -A1 "^\[..\] $p :" | tee -a "$GITHUB_STEP_SUMMARY" || true
             echo >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Benchmark
