@@ -51,6 +51,8 @@ def erreur_api(e: Exception) -> str | None:
         return ("limite de débit ou quota du fournisseur atteint (429) malgré les nouvelles tentatives. "
                 "Attendre quelques minutes ; chez Mistral, vérifier que l'offre gratuite Experiment est "
                 "activée dans console.mistral.ai et qu'une clé neuve a eu le temps d'être prise en compte")
+    if code == 503:
+        return "modèle du fournisseur surchargé (503), problème temporaire : relancer plus tard"
     if code == 401:
         return "clé API refusée (401) : vérifier la valeur de la clé dans .env ou dans les secrets GitHub"
     return None

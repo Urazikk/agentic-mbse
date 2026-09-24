@@ -102,8 +102,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `mistral-small`, soit
   `mistral-small-latest`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
+  Modèles remplaçables par `GROQ_MODELE` / `GEMINI_MODELE` ; `sf8.diagnostic --modeles` liste les modèles réels.
   Clés dans `.env` (modèle : `.env.exemple`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
-  tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) : 429 dès le 1er appel.
+  tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) :
+  S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, copie Capella relue OK) ; Mistral bloqué
+  en 429 côté compte (clé valide) ; Gemini 3.8 flash : 5 requêtes par minute et 503 fréquents.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
