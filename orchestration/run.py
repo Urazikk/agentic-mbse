@@ -8,6 +8,8 @@ Usage :
   python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux   # S3 : compléter IFE
   python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux   # S1 : consigne seule
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
+  python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
+  python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
 LLM par défaut : mistral-small. Les clés API sont lues dans .env (voir .env.exemple).
 """
 from __future__ import annotations
@@ -44,22 +46,35 @@ def lire_decisions(texte: str | None) -> list[dict]:
     return decisions
 
 
-def demander(auto: str | None, decisions: list[dict] | None = None) -> dict:
+def demander(auto: str | None, decisions: list[dict] | None = None, differer: bool = False) -> dict | None:
+    """Décision humaine à la pause. None : validation reportée (reprise plus tard avec --reprendre)."""
     if decisions:
         d = decisions.pop(0)
         print(f"Décision scriptée : {d['verdict']} {d['commentaire']}".rstrip())
         return d
     if auto:
         return {"verdict": auto, "commentaire": "mode automatique"}
+    if differer:
+        return None
     verdict = ""
-    while verdict not in ("accord", "refus"):
-        verdict = input("Verdict (accord/refus) : ").strip().lower()
+    while verdict not in ("accord", "refus", "plus tard"):
+        verdict = input("Verdict (accord / refus / plus tard) : ").strip().lower()
+    if verdict == "plus tard":
+        return None
     return {"verdict": verdict, "commentaire": input("Commentaire : ").strip()}
+
+
+def points_de_reprise(sortie: pathlib.Path):
+    """Checkpointer SQLite : l'état du graphe survit à l'arrêt du programme (reprise d'une validation)."""
+    import sqlite3
+    from langgraph.checkpoint.sqlite import SqliteSaver
+    sortie.mkdir(parents=True, exist_ok=True)
+    return SqliteSaver(sqlite3.connect(sortie / "reprise.sqlite", check_same_thread=False))
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--cas", required=True)
+    p.add_argument("--cas", help="définition du cas (obligatoire sauf avec --reprendre)")
     p.add_argument("--llm", default=PAR_DEFAUT, help="faux ou un nom de benchmark/fournisseurs.py")
     p.add_argument("--reponses", help="jeu de réponses du faux LLM (défaut selon le scénario)")
     p.add_argument("--sortie", default="sorties")
@@ -68,24 +83,56 @@ def main() -> None:
     p.add_argument("--auto", choices=["accord", "refus"])
     p.add_argument("--decisions", help="décisions rejouées dans l'ordre, ex. 'refus:ajouter X,accord' "
                                         "(ensuite --auto ou saisie)")
+    p.add_argument("--differer", action="store_true",
+                   help="s'arrêter à la pause humaine (après les --decisions) ; reprendre avec --reprendre")
+    p.add_argument("--reprendre", metavar="RUN_ID", help="reprendre un run arrêté à la pause humaine")
     a = p.parse_args()
     load_dotenv()
 
-    cas = json.loads(pathlib.Path(a.cas).read_text(encoding="utf-8"))
-    run_id = uuid.uuid4().hex[:8]
-    reponses = a.reponses or reponses_par_defaut(pathlib.Path(a.cas), cas)
+    sortie = pathlib.Path(a.sortie)
+    if a.reprendre:
+        run_id = a.reprendre
+        chemin_meta = sortie / "reprise" / f"{run_id}.json"
+        if not chemin_meta.is_file():
+            raise SystemExit(f"Erreur : aucun run {run_id!r} à reprendre dans {sortie}")
+        meta = json.loads(chemin_meta.read_text(encoding="utf-8"))
+    else:
+        if not a.cas:
+            raise SystemExit("Erreur : --cas est obligatoire (sauf avec --reprendre)")
+        run_id = uuid.uuid4().hex[:8]
+        cas_brut = json.loads(pathlib.Path(a.cas).read_text(encoding="utf-8"))
+        meta = {"cas": a.cas, "llm": a.llm, "modele": a.modele, "max_corrections": a.max_corrections,
+                "reponses": str(a.reponses or reponses_par_defaut(pathlib.Path(a.cas), cas_brut))}
+        (sortie / "reprise").mkdir(parents=True, exist_ok=True)
+        (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
     try:
-        llm = creer_llm(a.llm, reponses_faux=reponses)
+        llm = creer_llm(meta["llm"], reponses_faux=meta["reponses"])
     except (ValueError, RuntimeError) as e:
         raise SystemExit(f"Erreur : {e}")
-    graphe = construire_graphe(llm, pathlib.Path(a.sortie) / run_id, modele=a.modele)
+    graphe = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie),
+                               modele=meta["modele"])
     config = {"configurable": {"thread_id": run_id}}
 
     decisions = lire_decisions(a.decisions)
-    res = graphe.invoke({"cas": cas, "max_corrections": a.max_corrections}, config)
+    if a.reprendre:
+        instantane = graphe.get_state(config)
+        if not instantane.next:
+            raise SystemExit(f"Rien à reprendre : le run {run_id} est terminé "
+                             f"(statut {instantane.values.get('statut')})")
+        pauses = [i for t in instantane.tasks for i in t.interrupts]
+        print(f"Reprise du run {run_id} ({meta['cas']}, LLM {meta['llm']})")
+        res = {"__interrupt__": pauses} if pauses else graphe.invoke(None, config)
+    else:
+        res = graphe.invoke({"cas": cas, "max_corrections": meta["max_corrections"]}, config)
     while "__interrupt__" in res:
         afficher(res["__interrupt__"][0].value)
-        res = graphe.invoke(Command(resume=demander(a.auto, decisions)), config)
+        decision = demander(a.auto, decisions, a.differer)
+        if decision is None:
+            option = f" --sortie {a.sortie}" if a.sortie != "sorties" else ""
+            print(f"Validation reportée. Reprendre avec : python -m orchestration.run --reprendre {run_id}{option}")
+            raise SystemExit(0)
+        res = graphe.invoke(Command(resume=decision), config)
 
     print("\n".join(res.get("journal", [])))
     print(f"Bilan : {res.get('corrections', 0)} tour(s) de correction, "
@@ -93,9 +140,9 @@ def main() -> None:
     print("Statut :", res.get("statut"))
     for f in res.get("fichiers", []):
         print("Fichier :", f)
-    consommation(res.get("consommation", []), pathlib.Path(a.sortie) / run_id)
+    consommation(res.get("consommation", []), sortie / run_id)
     if cas.get("reference") and res.get("statut") == "exporte":
-        evaluer(cas["reference"], res["etat"], pathlib.Path(a.sortie) / run_id)
+        evaluer(cas["reference"], res["etat"], sortie / run_id)
     raise SystemExit(0 if res.get("statut") == "exporte" else 1)
 
 

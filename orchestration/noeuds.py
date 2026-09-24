@@ -80,8 +80,19 @@ def importer_modele(chemin: str) -> EtatSRD:
 
 
 # SF7 : appel au LLM et mesure de la consommation
+MARGE_SORTIE = 4000   # tokens réservés à la réponse (une SA complète en fait 2 000 à 3 000)
+
+
+def limite_contexte(llm) -> int | None:
+    """Taille de contexte déclarée par creer_llm (modèles locaux), None si inconnue ou large."""
+    return (getattr(llm, "config", None) or {}).get("metadata", {}).get("contexte")
+
+
 def appeler(llm, messages: list, agent: str) -> tuple[str, dict]:
-    """Renvoie le JSON extrait et les tokens consommés (mesurés si le fournisseur les donne, sinon estimés)."""
+    """Renvoie le JSON extrait et les tokens consommés (mesurés si le fournisseur les donne, sinon estimés).
+    Si le modèle a une petite fenêtre de contexte, 'alerte' signale un risque de prompt coupé."""
+    limite = limite_contexte(llm)
+    estime_entree = sum(len(m.content) for m in messages) // 4
     reponse = llm.invoke(messages)
     usage = getattr(reponse, "usage_metadata", None) or {}
     if usage.get("input_tokens") is not None:
@@ -90,6 +101,9 @@ def appeler(llm, messages: list, agent: str) -> tuple[str, dict]:
     else:   # environ 4 caractères par token : ordre de grandeur pour le faux LLM
         conso = {"agent": agent, "entree": sum(len(m.content) for m in messages) // 4,
                  "sortie": len(reponse.content) // 4, "estime": True}
+    if limite and estime_entree + MARGE_SORTIE > limite:
+        conso["alerte"] = (f"prompt d'environ {estime_entree} tokens pour un contexte de {limite} : "
+                           "risque de troncature, augmenter OLLAMA_NUM_CTX")
     return extraire_json(reponse.content), conso
 
 
@@ -102,7 +116,8 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
     msg = [SystemMessage(prompts.SYSTEME_SA),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
     texte, conso = appeler(llm, msg, "SA")
-    return {"sortie_sa": texte, "consommation": [conso], "journal": ["SF2 : agent SA"]}
+    return {"sortie_sa": texte, "consommation": [conso],
+            "journal": ["SF2 : agent SA"] + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
 
 
 def agent_exigences(etat: EtatGraphe, llm) -> dict:
@@ -113,7 +128,8 @@ def agent_exigences(etat: EtatGraphe, llm) -> dict:
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
                                                       precedent))]
     texte, conso = appeler(llm, msg, "EXIGENCES")
-    return {"sortie_exigences": texte, "consommation": [conso], "journal": ["SF2 : agent Exigences"]}
+    return {"sortie_exigences": texte, "consommation": [conso],
+            "journal": ["SF2 : agent Exigences"] + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
 
 
 # SF3 : contrôler liens et incohérences
