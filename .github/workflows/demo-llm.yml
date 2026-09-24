@@ -54,6 +54,7 @@ jobs:
         run: git clone --depth 1 https://github.com/dbinfrago/Capella-IFE-sample.git ife
       - name: Chaîne d'agents
         run: |
+          set -o pipefail   # sans quoi tee masque l'échec de la chaîne et le run reste vert
           case "$MODELE" in
             vide) OPT=(--modele cas/modeles/vide/empty.aird) ;;
             ife)  OPT=(--modele "ife/In-Flight Entertainment System.aird") ;;

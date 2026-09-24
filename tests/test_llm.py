@@ -4,7 +4,7 @@ import pytest
 from langgraph.types import Command
 from orchestration.faux_llm import REPONSES, FauxLLM
 from orchestration.graphe import construire_graphe
-from orchestration.llm import creer_llm, extraire_json
+from orchestration.llm import creer_llm, erreur_api, extraire_json
 
 DRONE = json.loads((REPONSES / "drone_s2.json").read_text(encoding="utf-8"))
 CAS = json.loads(open("cas/definitions/drone_s2_provisoire.json", encoding="utf-8").read())
@@ -59,3 +59,27 @@ def test_s2_avec_mistral_simule(monkeypatch, tmp_path):
     assert url == "https://api.mistral.ai/v1/chat/completions" and auth == "Bearer cle-test"
     assert corps["model"] == "mistral-small-latest"
     assert corps["response_format"] == {"type": "json_object"}
+
+
+def test_mistral_espace_les_appels(monkeypatch):
+    """Offre gratuite Mistral : 1 requête par seconde, appels espacés et nouvelles tentatives sur 429."""
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
+    llm = creer_llm("mistral-small")
+    assert llm.bound.rate_limiter is not None and llm.bound.max_retries == 6
+
+
+def test_429_reessaye_puis_message_clair(monkeypatch):
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
+    appels = []
+
+    def refuser(req):
+        appels.append(req)
+        return httpx.Response(429, headers={"retry-after-ms": "1"},
+                              json={"message": "Rate limit exceeded", "type": "rate_limited", "code": "1300"})
+    llm = creer_llm("mistral-small", http_client=httpx.Client(transport=httpx.MockTransport(refuser)),
+                    rate_limiter=None)
+    with pytest.raises(Exception) as e:
+        llm.invoke("bonjour")
+    assert len(appels) == 7   # 1 appel + 6 nouvelles tentatives
+    assert "429" in erreur_api(e.value)
+    assert erreur_api(ValueError("autre")) is None

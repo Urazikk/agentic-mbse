@@ -24,8 +24,13 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
         raise RuntimeError(f"variable {f['cle']} absente : la définir dans .env (voir .env.exemple)")
     from langchain_openai import ChatOpenAI
     options.setdefault("http_socket_options", ())   # garder la détection du proxy (HTTPS_PROXY)
+    if f.get("debit"):   # espacer les appels plutôt que de subir des erreurs 429
+        from langchain_core.rate_limiters import InMemoryRateLimiter
+        options.setdefault("rate_limiter", InMemoryRateLimiter(requests_per_second=f["debit"],
+                                                               check_every_n_seconds=0.1))
+    # 6 nouvelles tentatives espacées (Retry-After respecté) : les offres gratuites renvoient souvent 429
     llm = ChatOpenAI(model=f["modele"], base_url=f["url"], api_key=cle, temperature=temperature,
-                     timeout=timeout, max_retries=2, **options)
+                     timeout=timeout, max_retries=6, **options)
     return llm.bind(response_format={"type": "json_object"})
 
 
@@ -37,6 +42,18 @@ def _ollama(f: dict, temperature: float):
     llm = ChatOllama(model=f["modele"], base_url=base, num_ctx=f["contexte"], format="json",
                      temperature=temperature)
     return llm.with_config(metadata={"contexte": f["contexte"]})
+
+
+def erreur_api(e: Exception) -> str | None:
+    """Message clair pour les erreurs du fournisseur les plus fréquentes, None pour les autres."""
+    code = getattr(e, "status_code", None)
+    if code == 429:
+        return ("limite de débit ou quota du fournisseur atteint (429) malgré les nouvelles tentatives. "
+                "Attendre quelques minutes ; chez Mistral, vérifier que l'offre gratuite Experiment est "
+                "activée dans console.mistral.ai et qu'une clé neuve a eu le temps d'être prise en compte")
+    if code == 401:
+        return "clé API refusée (401) : vérifier la valeur de la clé dans .env ou dans les secrets GitHub"
+    return None
 
 
 def extraire_json(texte: str) -> str:
