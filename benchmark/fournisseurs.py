@@ -7,6 +7,8 @@ import os
 
 # "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde,
 # Gemini : 5 par minute, on en garde 4 par sécurité)
+# "sortie_max" : tokens de réponse autorisés. Groq coupe sinon à 3 072 tokens, raisonnement compris : la SA d'IFE (S3)
+# était tronquée (benchmark du 24/09)
 
 # Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales. ministral-14b est le meilleur
 # modèle Mistral disponible sur l'offre gratuite (S2 exporté le 24/09, 3 corrections)
@@ -24,7 +26,7 @@ FOURNISSEURS = {
     "ministral-8b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-8b-latest",
                      "debit": 1},
     "groq-gptoss": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
-                    "modele": os.getenv("GROQ_MODELE", "openai/gpt-oss-120b")},
+                    "modele": os.getenv("GROQ_MODELE", "openai/gpt-oss-120b"), "sortie_max": 12000},
     "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
                      "modele": os.getenv("GEMINI_MODELE", "gemini-3.8-flash"), "debit": 4 / 60},
     "ollama-qwen": {"url": os.getenv("OLLAMA_URL", "http://localhost:11434/v1"), "cle": None, "modele": "qwen2.5:7b",
@@ -36,7 +38,7 @@ FOURNISSEURS = {
 # fichier, ex. groq:qwen/qwen3.8-27b ou mistral:magistral-small-latest (liste : sf8.diagnostic --modeles groq)
 PLATEFORMES = {
     "mistral": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "debit": 0.5},
-    "groq": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY"},
+    "groq": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY", "sortie_max": 12000},
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
                "debit": 4 / 60},
     # Autres offres gratuites, à activer en créant la clé (build.nvidia.com, openrouter.ai, cloud.cerebras.ai).

@@ -95,3 +95,10 @@ def test_plateforme_modele(monkeypatch):
         creer_llm("inconnue:modele")
     with pytest.raises(ValueError):
         creer_llm("groq:")
+
+
+def test_groq_reponse_non_tronquee(monkeypatch):
+    """Groq coupe à 3 072 tokens par défaut : la SA d'IFE (S3) était tronquée."""
+    monkeypatch.setenv("GROQ_API_KEY", "cle-test")
+    assert creer_llm("groq-gptoss").bound.max_tokens == 12000
+    assert creer_llm("groq:openai/gpt-oss-20b").bound.max_tokens == 12000
