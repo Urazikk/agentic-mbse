@@ -59,7 +59,7 @@ jobs:
       - name: Benchmark
         run: |
           read -r -a LISTE <<< "$FOURNISSEURS"
-          python -m benchmark.graphe --fournisseurs "${LISTE[@]}" --runs "$RUNS" \
+          python -u -m benchmark.graphe --fournisseurs "${LISTE[@]}" --runs "$RUNS" \
             --max-corrections "$MAX_CORRECTIONS" --sortie resultats
       - name: Résumé
         if: always()

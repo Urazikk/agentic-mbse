@@ -69,7 +69,7 @@ jobs:
             ife)  OPT=(--modele "ife/In-Flight Entertainment System.aird") ;;
             *)    OPT=() ;;
           esac
-          python -m orchestration.run --cas "cas/definitions/$CAS.json" --llm "$LLM" --auto accord \
+          python -u -m orchestration.run --cas "cas/definitions/$CAS.json" --llm "$LLM" --auto accord \
             --max-corrections "$MAX_CORRECTIONS" --sortie sorties "${OPT[@]}" 2>&1 | tee journal.txt
       - name: Résumé
         if: always()
