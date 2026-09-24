@@ -28,6 +28,8 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
         from langchain_core.rate_limiters import InMemoryRateLimiter
         options.setdefault("rate_limiter", InMemoryRateLimiter(requests_per_second=f["debit"],
                                                                check_every_n_seconds=0.1))
+    if f.get("sortie_max"):
+        options.setdefault("max_tokens", f["sortie_max"])
     # 6 nouvelles tentatives espacées (Retry-After respecté) : les offres gratuites renvoient souvent 429
     llm = ChatOpenAI(model=f["modele"], base_url=f["url"], api_key=cle, temperature=temperature,
                      timeout=timeout, max_retries=6, **options)
