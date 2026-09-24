@@ -7,7 +7,8 @@ Usage :
   python -m benchmark.graphe                                   # fournisseurs dont la clé est définie
   python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss --runs 2
   python -m benchmark.graphe --fournisseurs faux               # sans réseau, pour vérifier l'outil
-Sorties : benchmark/resultats/<date>_graphe.csv et .md (tableau récapitulatif).
+  python -m benchmark.graphe --fusionner resultats             # tableau unique à partir de plusieurs CSV
+Sorties : benchmark/resultats/<date>_graphe.csv (écrit ligne à ligne) et .md (tableau récapitulatif).
 """
 from __future__ import annotations
 import argparse
@@ -106,6 +107,24 @@ def resume(lignes: list[dict]) -> str:
     return "\n".join(out)
 
 
+def lire_csv(fichiers: list[pathlib.Path]) -> list[dict]:
+    """Relit des CSV de benchmark (jobs parallèles de la CI) avec les types d'origine."""
+    lignes = []
+    for f in fichiers:
+        with open(f, newline="", encoding="utf-8") as fh:
+            for brut in csv.DictReader(fh):
+                l: dict = {}
+                for k, v in brut.items():
+                    if k == "tokens_estimes":
+                        l[k] = v == "True"
+                    elif v == "" or k in ("cas", "fournisseur", "statut", "erreur"):
+                        l[k] = v or None
+                    else:
+                        l[k] = float(v) if "." in v else int(v)
+                lignes.append(l)
+    return lignes
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--cas", nargs="+", default=CAS_PAR_DEFAUT)
@@ -114,7 +133,12 @@ def main() -> None:
     p.add_argument("--max-corrections", type=int, default=2)
     p.add_argument("--pause", type=float, default=5.0, help="secondes entre deux passages (quotas gratuits)")
     p.add_argument("--sortie", default="benchmark/resultats")
+    p.add_argument("--fusionner", metavar="DOSSIER", help="assembler les CSV d'un dossier en un seul tableau")
     a = p.parse_args()
+    if a.fusionner:
+        lignes = lire_csv(sorted(pathlib.Path(a.fusionner).rglob("*_graphe.csv")))
+        print(resume(lignes) if lignes else "Aucun résultat.")
+        return
     try:
         from dotenv import load_dotenv
         load_dotenv()
@@ -128,21 +152,21 @@ def main() -> None:
     sortie.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
     lignes = []
-    for chemin in a.cas:
-        for nom in noms:
-            for i in range(1, a.runs + 1):
-                ligne = executer(pathlib.Path(chemin), nom, a.max_corrections) | {"run": i}
-                lignes.append(ligne)
-                print(f"{ligne['cas']:22}{nom:16}run {i}  {ligne['statut']:10}"
-                      f"{ligne.get('appels', '-')} appels  {ligne.get('erreur') or ''}")
-                if a.pause and nom != "faux":
-                    time.sleep(a.pause)
-
+    # CSV écrit ligne à ligne : un run interrompu (délai de la CI) garde ses résultats
     with open(sortie / f"{stamp}_graphe.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=CHAMPS)
         w.writeheader()
-        for l in lignes:
-            w.writerow({k: l.get(k, "") for k in CHAMPS})
+        for chemin in a.cas:
+            for nom in noms:
+                for i in range(1, a.runs + 1):
+                    ligne = executer(pathlib.Path(chemin), nom, a.max_corrections) | {"run": i}
+                    lignes.append(ligne)
+                    w.writerow({k: ligne.get(k, "") for k in CHAMPS})
+                    fh.flush()
+                    print(f"{ligne['cas']:22}{nom:16}run {i}  {ligne['statut']:10}"
+                          f"{ligne.get('appels', '-')} appels  {ligne.get('erreur') or ''}", flush=True)
+                    if a.pause and nom != "faux":
+                        time.sleep(a.pause)
     tableau = resume(lignes)
     (sortie / f"{stamp}_graphe.md").write_text(f"# Benchmark de la chaîne ({stamp})\n\n{tableau}\n",
                                                encoding="utf-8")
