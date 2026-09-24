@@ -95,6 +95,17 @@ def test_json_invalide_persistant_echoue(tmp_path):
     assert len(prompts_sa(llm)) == 3 and not (tmp_path / "sortie").exists()
 
 
+def test_reference_inconnue_persistante_echoue_sans_export(tmp_path):
+    """Cas réel ministral-8b (24/09) : échange vers une fonction inexistante jamais corrigé. Avant, l'humain
+    pouvait l'approuver et l'export Capella plantait ; désormais la chaîne s'arrête en échec."""
+    sa = json.loads(SA_OK)
+    sa["echanges"][0]["cible_fct"] = "FCT-999"
+    llm = FauxLLM(reponses={"SA": [json.dumps(sa)], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path, max_corrections=1)
+    assert res["statut"] == "echec" and "__interrupt__" not in res
+    assert not (tmp_path / "sortie").exists()
+
+
 def test_tracabilite_restante_soumise_a_l_humain(tmp_path):
     llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [json.dumps(DRONE["EXIGENCES"][0])]})
     _, res = lancer(llm, tmp_path, max_corrections=1)
