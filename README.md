@@ -46,7 +46,7 @@ Renseigner au moins `MISTRAL_API_KEY` (clé gratuite sur console.mistral.ai). Gr
 (local, sans clé) sont aussi disponibles, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est
 jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel mistral-small`
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel ministral-14b`
 
 Derrière un proxy d'entreprise, définir `HTTPS_PROXY` avant de lancer : il est pris en compte.
 
@@ -107,7 +107,7 @@ Dans ce mode, lancer le workflow vaut accord de l'ingénieur (`--auto accord`).
 ## Comparer les LLM gratuits
 
 ```
-python -m benchmark.graphe --fournisseurs mistral-small groq-gptoss gemini-flash --runs 2
+python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss gemini-flash --runs 2
 ```
 Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien valider ni écrire. Le tableau
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées

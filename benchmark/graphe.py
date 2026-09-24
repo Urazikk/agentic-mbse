@@ -5,7 +5,7 @@ l'ingénieur recevrait à valider, et ce que cela a coûté.
 Complète benchmark.run (une seule réponse brute par modèle).
 Usage :
   python -m benchmark.graphe                                   # fournisseurs dont la clé est définie
-  python -m benchmark.graphe --fournisseurs mistral-small groq-gptoss --runs 2
+  python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss --runs 2
   python -m benchmark.graphe --fournisseurs faux               # sans réseau, pour vérifier l'outil
 Sorties : benchmark/resultats/<date>_graphe.csv et .md (tableau récapitulatif).
 """

@@ -15,7 +15,7 @@ on:
         description: Fournisseur (faux = sans clé)
         type: choice
         options: [mistral-small, mistral-large, ministral-14b, ministral-8b, groq-gptoss, gemini-flash, faux]
-        default: mistral-small
+        default: ministral-14b
       modele:
         description: Modèle Capella où écrire une copie
         type: choice

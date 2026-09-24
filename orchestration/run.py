@@ -10,7 +10,7 @@ Usage :
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
-LLM par défaut : mistral-small. Les clés API sont lues dans .env (voir .env.exemple).
+LLM par défaut : ministral-14b (Mistral, offre gratuite). Les clés API sont lues dans .env (voir .env.exemple).
 """
 from __future__ import annotations
 import argparse

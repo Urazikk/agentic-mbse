@@ -8,8 +8,9 @@ import os
 # "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde,
 # Gemini : 5 par minute, on en garde 4 par sécurité)
 
-# Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales
-PAR_DEFAUT = "mistral-small"
+# Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales. ministral-14b est le meilleur
+# modèle Mistral disponible sur l'offre gratuite (S2 exporté le 24/09, 3 corrections)
+PAR_DEFAUT = "ministral-14b"
 
 FOURNISSEURS = {
     "mistral-small": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-small-latest",
