@@ -52,6 +52,10 @@ jobs:
       - name: Modèle IFE public
         if: inputs.modele == 'ife'
         run: git clone --depth 1 https://github.com/dbinfrago/Capella-IFE-sample.git ife
+      - name: Modèles du fournisseur
+        if: inputs.llm != 'faux'
+        continue-on-error: true
+        run: python -m sf8.diagnostic --modeles "$LLM"
       - name: Chaîne d'agents
         run: |
           set -o pipefail   # sans quoi tee masque l'échec de la chaîne et le run reste vert

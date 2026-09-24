@@ -37,3 +37,22 @@ def test_resume_ci(tmp_path, monkeypatch):
     texte = resume(tmp_path / "sorties", journal)
     assert "**Statut : exporte**" in texte and "| fonctions | 1.0 | 0.5 | 0.67 |" in texte
     assert "# Spécification système" in texte
+
+
+def test_lister_modeles(monkeypatch):
+    """--modeles : signale si le modèle configuré a disparu chez le fournisseur."""
+    class Reponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [{"id": "models/gemini-3.8-flash"}, {"id": "gemini-autre"}]}
+    monkeypatch.setenv("GEMINI_API_KEY", "cle-test")
+    monkeypatch.setattr("requests.get", lambda *a, **k: Reponse())
+    ok, msg = diagnostic.lister_modeles("gemini-flash")
+    assert ok and "gemini-autre" in msg
+    from benchmark.fournisseurs import FOURNISSEURS
+    monkeypatch.setitem(FOURNISSEURS, "gemini-flash",
+                        {"url": "u", "cle": "GEMINI_API_KEY", "modele": "gemini-2.5-flash"})
+    ok, msg = diagnostic.lister_modeles("gemini-flash")
+    assert not ok and "ABSENT" in msg

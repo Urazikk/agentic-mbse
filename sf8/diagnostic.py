@@ -2,6 +2,7 @@
 Usage :
   python -m sf8.diagnostic                       # Python, dépendances, clés API
   python -m sf8.diagnostic --appel mistral-small # + un petit appel réel au LLM
+  python -m sf8.diagnostic --modeles groq-llama70b # modèles proposés par le fournisseur
 Code de sortie 0 si tout est prêt, 1 sinon.
 """
 from __future__ import annotations
@@ -59,9 +60,29 @@ def appel_test(nom: str) -> tuple[bool, str]:
         return False, f"{nom} : {type(e).__name__} : {e}"
 
 
+def lister_modeles(nom: str) -> tuple[bool, str]:
+    """Modèles proposés par le fournisseur (GET /models) : les noms changent souvent chez les offres gratuites."""
+    import os
+    import requests
+    from benchmark.fournisseurs import FOURNISSEURS
+    f = FOURNISSEURS.get(nom)
+    if f is None or not f["cle"]:
+        return False, f"{nom} : fournisseur distant inconnu"
+    try:
+        r = requests.get(f"{f['url']}/models", headers={"Authorization": f"Bearer {os.getenv(f['cle'], '')}"},
+                         timeout=30)
+        r.raise_for_status()
+        ids = sorted(m["id"].removeprefix("models/") for m in r.json().get("data", []))
+    except Exception as e:
+        return False, f"{nom} : liste des modèles indisponible ({type(e).__name__} : {e})"
+    present = "présent" if f["modele"] in ids else "ABSENT, choisir un modèle ci-dessous"
+    return f["modele"] in ids, f"{nom} : modèle configuré {f['modele']} {present}\n     " + ", ".join(ids)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--appel", metavar="FOURNISSEUR", help="faire un appel réel, ex. mistral-small")
+    p.add_argument("--modeles", metavar="FOURNISSEUR", help="lister les modèles proposés par le fournisseur")
     a = p.parse_args()
 
     ok_py, msg_py = verifier_python()
@@ -70,6 +91,8 @@ def main() -> None:
     lignes += paquets
     if all(ok for ok, _ in paquets):
         lignes.append(verifier_cles())
+        if a.modeles:
+            lignes.append(lister_modeles(a.modeles))
         if a.appel:
             lignes.append(appel_test(a.appel))
     for ok, msg in lignes:

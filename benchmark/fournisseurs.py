@@ -1,7 +1,8 @@
 """Fournisseurs de LLM gratuits. Les API distantes passent par l'interface compatible OpenAI
 (/chat/completions). Ollama (local) passe par son API native dans la chaîne, pour pouvoir fixer la
 taille de contexte ("contexte", en tokens) : par défaut Ollama coupe les prompts longs sans prévenir.
-Les noms de modèles évoluent : vérifier sur la doc de chaque fournisseur avant de lancer."""
+Les noms de modèles évoluent : `python -m sf8.diagnostic --modeles <fournisseur>` liste ceux qui sont
+disponibles ; GROQ_MODELE et GEMINI_MODELE (dans .env) remplacent le modèle par défaut sans toucher au code."""
 import os
 
 # "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde)
@@ -14,8 +15,10 @@ FOURNISSEURS = {
                       "debit": 1},
     "mistral-large": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-large-latest",
                       "debit": 1},
-    "groq-llama70b": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY", "modele": "llama-3.3-70b-versatile"},
-    "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY", "modele": "gemini-2.5-flash"},
+    "groq-llama70b": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
+                      "modele": os.getenv("GROQ_MODELE", "llama-3.3-70b-versatile")},
+    "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
+                     "modele": os.getenv("GEMINI_MODELE", "gemini-3.8-flash")},
     "ollama-qwen": {"url": os.getenv("OLLAMA_URL", "http://localhost:11434/v1"), "cle": None, "modele": "qwen2.5:7b",
                     "type": "ollama", "contexte": int(os.getenv("OLLAMA_NUM_CTX", "16384"))},
 }
