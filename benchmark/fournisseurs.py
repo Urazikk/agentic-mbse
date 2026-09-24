@@ -5,7 +5,8 @@ Les noms de modèles évoluent : `python -m sf8.diagnostic --modeles <fournisseu
 disponibles ; GROQ_MODELE et GEMINI_MODELE (dans .env) remplacent le modèle par défaut sans toucher au code."""
 import os
 
-# "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde)
+# "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde,
+# Gemini : 5 par minute, on en garde 4 par sécurité)
 
 # Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales
 PAR_DEFAUT = "mistral-small"
@@ -15,10 +16,10 @@ FOURNISSEURS = {
                       "debit": 1},
     "mistral-large": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-large-latest",
                       "debit": 1},
-    "groq-llama70b": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
-                      "modele": os.getenv("GROQ_MODELE", "llama-3.3-70b-versatile")},
+    "groq-gptoss": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
+                    "modele": os.getenv("GROQ_MODELE", "openai/gpt-oss-120b")},
     "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
-                     "modele": os.getenv("GEMINI_MODELE", "gemini-3.8-flash")},
+                     "modele": os.getenv("GEMINI_MODELE", "gemini-3.8-flash"), "debit": 4 / 60},
     "ollama-qwen": {"url": os.getenv("OLLAMA_URL", "http://localhost:11434/v1"), "cle": None, "modele": "qwen2.5:7b",
                     "type": "ollama", "contexte": int(os.getenv("OLLAMA_NUM_CTX", "16384"))},
 }

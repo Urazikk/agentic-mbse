@@ -8,7 +8,7 @@ on:
       fournisseurs:
         description: Fournisseurs séparés par des espaces (voir benchmark/fournisseurs.py ; faux = sans clé)
         type: string
-        default: mistral-small groq-llama70b gemini-flash
+        default: mistral-small groq-gptoss gemini-flash
       runs:
         description: Passages par cas et par fournisseur
         type: choice

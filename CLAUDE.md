@@ -104,7 +104,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
   Clés dans `.env` (modèle : `.env.exemple`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
   tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) : 429 dès le 1er appel.
-- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small] [--modeles groq-llama70b]` vérifie Python, dépendances,
+- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)

@@ -14,7 +14,7 @@ on:
       llm:
         description: Fournisseur (faux = sans clé)
         type: choice
-        options: [mistral-small, mistral-large, groq-llama70b, gemini-flash, faux]
+        options: [mistral-small, mistral-large, groq-gptoss, gemini-flash, faux]
         default: mistral-small
       modele:
         description: Modèle Capella où écrire une copie

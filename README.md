@@ -70,7 +70,7 @@ dans le Capella qui ouvre la copie.
 Options utiles :
 - `--llm faux` : démo sans réseau ni clé
 - `--modele cas/modeles/vide/empty.aird` : essai de l'export Capella sur un modèle vide
-- `--llm groq-llama70b` : autre fournisseur
+- `--llm groq-gptoss` : autre fournisseur
 - `--auto accord` : sans saisie
 - `--max-corrections 3` : borne de la boucle de correction
 
@@ -107,7 +107,7 @@ Dans ce mode, lancer le workflow vaut accord de l'ingénieur (`--auto accord`).
 ## Comparer les LLM gratuits
 
 ```
-python -m benchmark.graphe --fournisseurs mistral-small groq-llama70b gemini-flash --runs 2
+python -m benchmark.graphe --fournisseurs mistral-small groq-gptoss gemini-flash --runs 2
 ```
 Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien valider ni écrire. Le tableau
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées

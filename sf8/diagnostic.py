@@ -2,7 +2,7 @@
 Usage :
   python -m sf8.diagnostic                       # Python, dépendances, clés API
   python -m sf8.diagnostic --appel mistral-small # + un petit appel réel au LLM
-  python -m sf8.diagnostic --modeles groq-llama70b # modèles proposés par le fournisseur
+  python -m sf8.diagnostic --modeles groq-gptoss # modèles proposés par le fournisseur
 Code de sortie 0 si tout est prêt, 1 sinon.
 """
 from __future__ import annotations
