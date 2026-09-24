@@ -16,6 +16,12 @@ FOURNISSEURS = {
                       "debit": 1},
     "mistral-large": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-large-latest",
                       "debit": 1},
+    # Offre gratuite Mistral (compte testé le 24/09) : mistral-small refusé (429), mistral-large hors offre (403),
+    # les ministral répondent
+    "ministral-14b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-14b-latest",
+                      "debit": 0.5},
+    "ministral-8b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-8b-latest",
+                     "debit": 1},
     "groq-gptoss": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
                     "modele": os.getenv("GROQ_MODELE", "openai/gpt-oss-120b")},
     "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
