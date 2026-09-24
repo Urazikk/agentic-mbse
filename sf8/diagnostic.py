@@ -72,10 +72,12 @@ def lister_modeles(nom: str) -> tuple[bool, str]:
     if not f["cle"]:
         return False, f"{nom} : modèle local, pas de liste distante"
     try:
-        r = requests.get(f"{f['url']}/models", headers={"Authorization": f"Bearer {os.getenv(f['cle'], '')}"},
-                         timeout=30)
+        r = requests.get(f.get("liste", f"{f['url']}/models"),
+                         headers={"Authorization": f"Bearer {os.getenv(f['cle'], '')}"}, timeout=30)
         r.raise_for_status()
-        ids = sorted(m["id"].removeprefix("models/") for m in r.json().get("data", []))
+        donnees = r.json()   # liste directe (catalogue GitHub Models) ou {"data": [...]} (API OpenAI)
+        ids = sorted(m["id"].removeprefix("models/") for m in (donnees if isinstance(donnees, list)
+                                                               else donnees.get("data", [])))
     except Exception as e:
         return False, f"{nom} : liste des modèles indisponible ({type(e).__name__} : {e})"
     if f["modele"] is None:

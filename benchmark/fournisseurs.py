@@ -39,6 +39,13 @@ PLATEFORMES = {
     "groq": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY"},
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
                "debit": 4 / 60},
+    # Autres offres gratuites, à activer en créant la clé (build.nvidia.com, openrouter.ai, cloud.cerebras.ai).
+    # GitHub Models utilise le jeton GitHub : aucune clé à créer en CI (permission models: read)
+    "nvidia": {"url": "https://integrate.api.nvidia.com/v1", "cle": "NVIDIA_API_KEY", "debit": 0.5},
+    "openrouter": {"url": "https://openrouter.ai/api/v1", "cle": "OPENROUTER_API_KEY", "debit": 0.3},
+    "cerebras": {"url": "https://api.cerebras.ai/v1", "cle": "CEREBRAS_API_KEY", "debit": 0.5},
+    "github": {"url": "https://models.github.ai/inference", "cle": "GITHUB_TOKEN", "debit": 0.2,
+               "liste": "https://models.github.ai/catalog/models"},
 }
 
 

@@ -104,7 +104,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `ministral-14b-latest`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé.
   Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
-  `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; `sf8.diagnostic --modeles groq` liste les modèles réels.
+  `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
+  cerebras, github (GitHub Models, jeton GitHub en CI) ; `sf8.diagnostic --modeles groq` liste les modèles réels.
   Clés dans `.env` (modèle : `.env.exemple`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
   tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) :
   S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, 2 appels) et `ministral-14b` (3 corrections,
@@ -116,7 +117,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (106 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (107 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
