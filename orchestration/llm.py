@@ -4,19 +4,17 @@ from __future__ import annotations
 import os
 import pathlib
 import re
-from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
+from benchmark.fournisseurs import PAR_DEFAUT, resoudre
 from .faux_llm import REPONSES, depuis_fichier
 
 
 def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 180,
               reponses_faux: str | pathlib.Path = REPONSES / "drone_s2.json", **options):
-    """nom : "faux" ou une clé de FOURNISSEURS. Lève une erreur claire si la clé API manque.
+    """nom : "faux", une clé de FOURNISSEURS ou "plateforme:modele". Erreur claire si la clé API manque.
     options : transmises à ChatOpenAI (ex. http_client pour les tests)."""
     if nom == "faux":
         return depuis_fichier(reponses_faux)
-    if nom not in FOURNISSEURS:
-        raise ValueError(f"fournisseur inconnu {nom!r}, choix : faux, {', '.join(FOURNISSEURS)}")
-    f = FOURNISSEURS[nom]
+    f = resoudre(nom)
     if f.get("type") == "ollama":
         return _ollama(f, temperature)
     cle = os.getenv(f["cle"]) if f["cle"] else "ollama"

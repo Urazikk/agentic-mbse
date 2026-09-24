@@ -83,3 +83,15 @@ def test_429_reessaye_puis_message_clair(monkeypatch):
     assert len(appels) == 7   # 1 appel + 6 nouvelles tentatives
     assert "429" in erreur_api(e.value)
     assert erreur_api(ValueError("autre")) is None
+
+
+def test_plateforme_modele(monkeypatch):
+    """N'importe quel modèle d'une plateforme se teste sans modifier fournisseurs.py."""
+    monkeypatch.setenv("GROQ_API_KEY", "cle-test")
+    llm = creer_llm("groq:qwen/qwen3.8-27b")
+    assert llm.bound.model_name == "qwen/qwen3.8-27b"
+    assert str(llm.bound.openai_api_base).startswith("https://api.groq.com")
+    with pytest.raises(ValueError, match="plateforme"):
+        creer_llm("inconnue:modele")
+    with pytest.raises(ValueError):
+        creer_llm("groq:")

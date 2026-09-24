@@ -113,6 +113,12 @@ Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien v
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
 et F1. Depuis GitHub : onglet *Actions* > *benchmark LLM*. `--fournisseurs faux` vérifie l'outil sans clé.
 
+Tout modèle proposé par une plateforme se teste sans modifier le code, avec `plateforme:modele` :
+```
+python -m sf8.diagnostic --modeles groq          # liste des modèles (mistral, groq, gemini)
+python -m benchmark.graphe --fournisseurs groq:qwen/qwen3.8-27b mistral:magistral-small-latest
+```
+
 ## Modèles locaux (Ollama)
 
 ```

@@ -64,10 +64,13 @@ def lister_modeles(nom: str) -> tuple[bool, str]:
     """Modèles proposés par le fournisseur (GET /models) : les noms changent souvent chez les offres gratuites."""
     import os
     import requests
-    from benchmark.fournisseurs import FOURNISSEURS
-    f = FOURNISSEURS.get(nom)
-    if f is None or not f["cle"]:
-        return False, f"{nom} : fournisseur distant inconnu"
+    from benchmark.fournisseurs import PLATEFORMES, resoudre
+    try:   # "groq" seul : liste sans vérifier de modèle configuré
+        f = PLATEFORMES[nom] | {"modele": None} if nom in PLATEFORMES else resoudre(nom)
+    except ValueError as e:
+        return False, str(e)
+    if not f["cle"]:
+        return False, f"{nom} : modèle local, pas de liste distante"
     try:
         r = requests.get(f"{f['url']}/models", headers={"Authorization": f"Bearer {os.getenv(f['cle'], '')}"},
                          timeout=30)
@@ -75,6 +78,8 @@ def lister_modeles(nom: str) -> tuple[bool, str]:
         ids = sorted(m["id"].removeprefix("models/") for m in r.json().get("data", []))
     except Exception as e:
         return False, f"{nom} : liste des modèles indisponible ({type(e).__name__} : {e})"
+    if f["modele"] is None:
+        return True, f"{nom} : {len(ids)} modèles\n     " + ", ".join(ids)
     present = "présent" if f["modele"] in ids else "ABSENT, choisir un modèle ci-dessous"
     return f["modele"] in ids, f"{nom} : modèle configuré {f['modele']} {present}\n     " + ", ".join(ids)
 

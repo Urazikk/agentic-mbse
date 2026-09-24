@@ -56,3 +56,16 @@ def test_lister_modeles(monkeypatch):
                         {"url": "u", "cle": "GEMINI_API_KEY", "modele": "gemini-2.5-flash"})
     ok, msg = diagnostic.lister_modeles("gemini-flash")
     assert not ok and "ABSENT" in msg
+
+
+def test_lister_modeles_plateforme_seule(monkeypatch):
+    class Reponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]}
+    monkeypatch.setenv("GROQ_API_KEY", "cle-test")
+    monkeypatch.setattr("requests.get", lambda *a, **k: Reponse())
+    ok, msg = diagnostic.lister_modeles("groq")
+    assert ok and "2 modèles" in msg and "qwen/qwen3.8-27b" in msg

@@ -32,5 +32,26 @@ FOURNISSEURS = {
 }
 
 
+# Plateformes : n'importe quel modèle qu'elles proposent se teste avec "plateforme:modele", sans modifier ce
+# fichier, ex. groq:qwen/qwen3.8-27b ou mistral:magistral-small-latest (liste : sf8.diagnostic --modeles groq)
+PLATEFORMES = {
+    "mistral": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "debit": 0.5},
+    "groq": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY"},
+    "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
+               "debit": 4 / 60},
+}
+
+
+def resoudre(nom: str) -> dict:
+    """Configuration d'un fournisseur : nom court de FOURNISSEURS ou "plateforme:modele"."""
+    if nom in FOURNISSEURS:
+        return FOURNISSEURS[nom]
+    plateforme, _, modele = nom.partition(":")
+    if plateforme in PLATEFORMES and modele:
+        return PLATEFORMES[plateforme] | {"modele": modele}
+    raise ValueError(f"fournisseur inconnu {nom!r}, choix : faux, {', '.join(FOURNISSEURS)} "
+                     f"ou plateforme:modele avec plateforme parmi {', '.join(PLATEFORMES)}")
+
+
 def disponibles() -> list[str]:
     return [n for n, f in FOURNISSEURS.items() if f["cle"] is None or os.getenv(f["cle"])]
