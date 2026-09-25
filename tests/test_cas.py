@@ -107,3 +107,16 @@ def test_cas_aida_liens():
     entree = EtatSRD.model_validate_json(pathlib.Path(cas["modele_entree"]).read_text(encoding="utf-8"))
     ref = EtatSRD.model_validate_json(pathlib.Path(cas["reference"]).read_text(encoding="utf-8"))
     assert {f.id for f in entree.fonctions} >= {l.fonction for l in ref.liens}   # mêmes identifiants
+
+
+def test_reference_a_plat_comparee_aux_fonctions_principales():
+    """AIDA n'a pas de décomposition : les sous-fonctions générées ne pénalisent pas la précision."""
+    from sf3.etat import Fonction
+    ref = EtatSRD(scenario="S2", fonctions=[Fonction(id="FCT-001", nom="Acquérir des images")])
+    gen = EtatSRD(scenario="S2", fonctions=[Fonction(id="FCT-001", nom="Acquérir des images"),
+                                            Fonction(id="FCT-002", nom="Régler la caméra", parent="FCT-001")])
+    assert comparer(ref, gen)["fonctions"]["f1"] == 1.0
+    # une référence décomposée (IFE) reste comparée à toutes les fonctions système générées
+    ref.fonctions.append(Fonction(id="FCT-002", nom="Stabiliser l'image", parent="FCT-001"))
+    assert comparer(ref, gen)["fonctions"]["gen"] == 2
+
