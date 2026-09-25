@@ -118,7 +118,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces ou
   « doit » -> S2, sinon S1 ; « ok » = accord, tout autre message = refus commenté) ; même stockage de reprise que
-  `run.py --reprendre`. `app.py` = affichage (st.chat_message). Tests : `tests/test_interface.py` (AppTest).
+  `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; habillage d'après la maquette Claude Design
+  (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3

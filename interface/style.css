@@ -1,0 +1,98 @@
+/* Habillage de l'interface, d'après la maquette Claude Design (palette inspirée de Thales).
+   Couleurs de base dans .streamlit/config.toml ; ici, ce que le thème Streamlit ne couvre pas. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --marine: #242A75;
+  --marine-clair: #2F3689;
+  --marine-bord: #4C54A0;
+  --action: #1B6FB3;
+  --fond: #F3F5F9;
+  --bord: #D6DBE8;
+  --texte: #1C2140;
+  --texte-doux: #4A5078;
+}
+
+/* Police sur le texte seulement : les icônes Material gardent leur propre police */
+.stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp label, .stApp li, .stApp input, .stApp textarea,
+.stApp button p, .stApp [data-baseweb="select"] div, .stApp [data-baseweb="tab"] p, .accueil, .scenario, .marque {
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+code, .stCode, [data-testid="stCaptionContainer"] code { font-family: 'IBM Plex Mono', monospace; }
+
+/* Barre latérale bleu marine */
+[data-testid="stSidebar"] { background: var(--marine); }
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] b,
+[data-testid="stSidebar"] input, [data-testid="stSidebar"] svg { color: #FFFFFF; }
+[data-testid="stSidebar"] [data-baseweb="select"] svg { fill: #FFFFFF; }
+[data-testid="stSidebar"] [data-baseweb="select"] div { background: #1B205E; }
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {
+  font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: #9AA3DD;
+}
+[data-testid="stSidebar"] label p { color: #D5D9F3; font-size: 13px; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-baseweb="input"] > div,
+[data-testid="stSidebar"] input {
+  background: #1B205E; border-color: var(--marine-bord); color: #FFFFFF;
+}
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] button { background: #1B205E; }
+[data-testid="stSidebar"] .stButton button {
+  background: var(--marine-clair); border: 1px solid var(--marine-bord); border-radius: 10px; width: 100%;
+}
+[data-testid="stSidebar"] .stButton button:hover { border-color: #7FC4EE; }
+[data-testid="stSidebar"] hr { border-color: var(--marine-bord); }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: #9AA3DD; }
+[data-testid="stSidebar"] code { background: #1B205E; color: #D5D9F3; }
+
+/* Zone de conversation centrée */
+.block-container { max-width: 960px; padding-top: 2.5rem; }
+h1 { color: var(--marine); font-weight: 600; letter-spacing: -0.4px; }
+
+/* Bulles : ingénieur en bleu marine à droite, assistant sur fond clair */
+[data-testid="stChatMessage"] { background: transparent; padding: 0.5rem 0; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+  flex-direction: row-reverse; justify-content: flex-start;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+  background: var(--marine); color: #FFFFFF; border-radius: 16px 16px 4px 16px;
+  padding: 12px 18px; max-width: 70%; flex-grow: 0; margin: 0 0 0 auto !important;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] * {
+  color: #FFFFFF;
+}
+[data-testid="stChatMessageAvatarAssistant"] { background: var(--action); border-radius: 10px; }
+[data-testid="stChatMessageAvatarAssistant"] * { color: #FFFFFF; }
+[data-testid="stChatMessageAvatarUser"] { display: none; }
+
+/* Chiffres de la proposition en cartes */
+[data-testid="stMetric"] {
+  background: #FFFFFF; border: 1px solid var(--bord); border-radius: 12px; padding: 12px 16px;
+}
+[data-testid="stMetricLabel"] p { color: var(--texte-doux); font-size: 13px; }
+[data-testid="stMetricValue"] { color: var(--marine); font-weight: 600; }
+
+/* Onglets et tableaux */
+.stTabs [data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid var(--bord); }
+.stTabs [aria-selected="true"] { color: var(--marine); font-weight: 600; }
+.stTabs [data-baseweb="tab-highlight"] { background: var(--action); height: 3px; }
+[data-testid="stDataFrame"] { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; }
+
+/* Boutons de téléchargement et saisie */
+.stDownloadButton button { border-radius: 10px; border: 1px solid var(--marine); color: var(--marine); }
+.stDownloadButton button:hover { background: var(--action); border-color: var(--action); color: #FFFFFF; }
+[data-testid="stChatInput"] > div { border-radius: 16px; border: 1px solid var(--bord); background: #FFFFFF; }
+[data-testid="stChatInputSubmitButton"] { background: var(--action); border-radius: 10px; color: #FFFFFF; }
+
+/* Accueil */
+.accueil { text-align: center; margin: 3rem 0 1.5rem; }
+.accueil h1 { font-size: 40px; margin: 0 0 .5rem; }
+.accueil p { color: var(--texte-doux); font-size: 17px; line-height: 1.55; max-width: 640px; margin: 0 auto; }
+.scenarios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 1.5rem 0; }
+.scenario { background: #FFFFFF; border: 1px solid var(--bord); border-radius: 14px; padding: 18px; }
+.scenario b { display: block; color: var(--marine); font-size: 16px; margin: 6px 0; }
+.scenario span { color: var(--texte-doux); font-size: 14px; line-height: 1.45; }
+.scenario code { color: var(--action); background: none; font-size: 12px; padding: 0; }
+.marque { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; }
+.marque b { font-size: 18px; font-weight: 600; display: block; }
+.marque small { font-size: 12px; color: #B9C0E8 !important; }
+@media (max-width: 720px) { .scenarios { grid-template-columns: 1fr; } }

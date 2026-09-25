@@ -6,6 +6,7 @@ déclenche l'export ; tout autre message est un refus, transmis aux agents comme
 Rien n'est écrit sans accord.
 """
 from __future__ import annotations
+import base64
 import pathlib
 import sys
 
@@ -22,6 +23,14 @@ ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénari
            "une par ligne (« - Le système doit ... », scénario S2). Vous pouvez aussi partir d'un cas prêt "
            "dans le panneau de gauche. Je propose l'analyse système (SA) et les exigences reliées à leurs "
            "fonctions ; rien n'est écrit sans votre accord.")
+STYLE = pathlib.Path(__file__).with_name("style.css")
+LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#7FC4EE" stroke-width="2">'
+        '<rect x="3" y="3" width="10" height="8" rx="2"/><rect x="19" y="3" width="10" height="8" rx="2"/>'
+        '<rect x="11" y="21" width="10" height="8" rx="2"/><path d="M8 11v5h16v-5M16 16v5"/></svg>')
+SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je déduis la SA."),
+             ("S2", "Partir des exigences", "Collez-les, une par ligne : « - Le système doit ... »."),
+             ("S3", "Compléter un modèle", "Cas prêts aida_s3 et ife_s3 dans le panneau de gauche.")]
+st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "texte": ACCUEIL}]
@@ -79,6 +88,8 @@ def executer(action, attente: str) -> None:
 
 
 with st.sidebar:
+    logo = base64.b64encode(LOGO.encode()).decode()
+    st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div><b>Agentic MBSE</b><small>Analyse système ARCADIA</small></div></div>')
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
     llm = st.selectbox("LLM", choix_llm, index=choix_llm.index(PAR_DEFAUT), key="llm",
@@ -86,7 +97,7 @@ with st.sidebar:
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
-    st.divider()
+    st.header("Cas prêts")
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
         dire("user", f"Cas prêt : {cas_pret}")
@@ -102,8 +113,14 @@ with st.sidebar:
         st.caption(f"Run {st.session_state.run_id} ; reprise en ligne de commande : "
                    f"`python -m orchestration.run --reprendre {st.session_state.run_id}`")
 
-st.title("Agentic MBSE")
-for i, m in enumerate(st.session_state.messages):
+accueil = len(st.session_state.messages) == 1   # rien n'a encore été demandé : écran d'accueil
+if accueil:
+    st.html('<div class="accueil"><h1>Quel système analysons-nous ?</h1><p>Décrivez le besoin ou collez vos '
+            'exigences. Je propose les capacités, les fonctions et leurs échanges, et je relie chaque exigence '
+            'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
+            '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span></div>'
+                                                for c, t, d in SCENARIOS) + '</div>')
+for m in [] if accueil else st.session_state.messages:
     with st.chat_message(m["role"]):
         if m["texte"]:
             st.markdown(m["texte"])
