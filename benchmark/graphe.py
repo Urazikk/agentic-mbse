@@ -29,7 +29,8 @@ from sf3.etat import EtatSRD
 from .fournisseurs import disponibles
 
 CAS_PAR_DEFAUT = ["cas/definitions/drone_s2_provisoire.json", "cas/definitions/ife_s1.json",
-                  "cas/definitions/ife_s3.json"]
+                  "cas/definitions/ife_s3.json", "cas/definitions/aida_s1.json", "cas/definitions/aida_s2.json",
+                  "cas/definitions/aida_s3.json"]
 CHAMPS = ["cas", "fournisseur", "run", "statut", "duree_s", "appels", "tokens_entree", "tokens_sortie",
           "tokens_estimes", "corrections", "reparations", "anomalies_nouvelles", "anomalies_preexistantes",
           "nb_fonctions", "nb_exigences", "exigences_liees", "f1_capacites", "f1_fonctions", "f1_echanges",

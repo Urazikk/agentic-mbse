@@ -11,6 +11,10 @@ on:
         default: >-
           ministral-14b ministral-8b mistral:ministral-3b-latest mistral:magistral-small-latest
           mistral:codestral-latest groq-gptoss groq:openai/gpt-oss-20b groq:qwen/qwen3.8-27b gemini-flash
+      cas:
+        description: Cas (noms dans cas/definitions, séparés par des espaces)
+        type: string
+        default: ife_s1 ife_s3 aida_s1 aida_s2 aida_s3
       runs:
         description: Passages par cas et par fournisseur
         type: choice
@@ -83,10 +87,12 @@ jobs:
       - name: Benchmark
         env:
           FOURNISSEUR: ${{ matrix.fournisseur }}
+          CAS: ${{ inputs.cas }}
           RUNS: ${{ inputs.runs }}
           MAX_CORRECTIONS: ${{ inputs.max_corrections }}
         run: |
-          python -u -m benchmark.graphe --fournisseurs "$FOURNISSEUR" --runs "$RUNS" \
+          CHEMINS=(); for c in $CAS; do CHEMINS+=("cas/definitions/$c.json"); done
+          python -u -m benchmark.graphe --cas "${CHEMINS[@]}" --fournisseurs "$FOURNISSEUR" --runs "$RUNS" \
             --max-corrections "$MAX_CORRECTIONS" --sortie resultats
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,7 @@
+{
+  "scenario": "S3",
+  "besoin": "Drone d'inspection d'un avion de ligne avant le vol, au parking de l'aéroport, pour assister le pilote lors du tour de l'avion : photos et vidéos des points d'inspection, détection d'anomalies et de givre, rapport de mission, sous le contrôle d'un télépilote.",
+  "modele_entree": "cas/entrees/aida_s3_troue.json",
+  "reference": "cas/references/aida_sa.json",
+  "note": "Modèle AIDA privé de 50 % de ses fonctions feuilles système ; l'agent doit compléter."
+}

@@ -25,3 +25,17 @@ def test_sortie_partielle():
     r = comparer(ref, gen)
     assert 0 < r["fonctions"]["rappel"] < 1 and r["fonctions"]["precision"] == 1.0
     assert r["capacites"]["rappel"] == 0
+
+
+def test_cas_aida_complets():
+    """Cas drone AIDA : fichiers présents, référence valide, 27 exigences système en entrée S2."""
+    import json
+    from sf3.etat import EtatSRD
+    for nom in ("aida_s1", "aida_s2", "aida_s3"):
+        cas = json.loads(pathlib.Path(f"cas/definitions/{nom}.json").read_text(encoding="utf-8"))
+        ref = EtatSRD.model_validate_json(pathlib.Path(cas["reference"]).read_text(encoding="utf-8"))
+        assert len(ref.fonctions) == 22 and len(ref.capacites) == 12
+    s2 = json.loads(pathlib.Path("cas/definitions/aida_s2.json").read_text(encoding="utf-8"))
+    assert len(s2["exigences_fournies"]) == 27 and all("<" not in e for e in s2["exigences_fournies"])
+    s3 = EtatSRD.model_validate_json(pathlib.Path("cas/entrees/aida_s3_troue.json").read_text(encoding="utf-8"))
+    assert len(s3.fonctions) == 19
