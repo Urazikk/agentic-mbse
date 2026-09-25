@@ -72,3 +72,25 @@ def test_exigence_fournie_absente():
     presentes = {e["id"] for e in VALIDE["exigences"]}
     assert manquantes == {f"REQ-{i:03d}" for i in range(1, 4)} - presentes
     assert all(a.niveau == "tracabilite" for a in r.anomalies if a.code == "EXIGENCE_FOURNIE_ABSENTE")
+
+
+def test_fiche_de_relecture_des_liens():
+    """Niveau 3 : la fiche met côte à côte liens proposés et liens de référence, par exigence notée."""
+    import pathlib
+    from sf3.etat import EtatSRD
+    from sf3.relecture import fiche
+    ref = EtatSRD.model_validate_json(pathlib.Path("cas/references/aida_s2_liens.json").read_text(encoding="utf-8"))
+    assert "19 exigence(s) sur 19 jugée(s) justes" in fiche(ref, ref)
+    faux = ref.model_copy(deep=True)
+    faux.liens = [l.model_copy(update={"fonction": "FCT-001"}) for l in faux.liens]
+    texte = fiche(faux, ref)
+    assert "| juste |" in texte and "| faux |" in texte and "Avis" in texte
+
+
+def test_relecture_sans_liens_de_reference(capsys, monkeypatch):
+    import sys, pytest
+    from sf3 import relecture
+    monkeypatch.setattr(sys, "argv", ["relecture", "--cas", "cas/definitions/ife_s3.json",
+                                      "--etat", "cas/references/ife_sa.json"])
+    with pytest.raises(SystemExit):
+        relecture.main()
