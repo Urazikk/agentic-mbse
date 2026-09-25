@@ -114,8 +114,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Reprise (SF4) : `run.py --differer` (ou « plus tard ») s'arrête à la pause humaine ; checkpointer SQLite
   `sorties/reprise.sqlite` et paramètres du run dans `sorties/reprise/<id>.json` ; `--reprendre <id>`
   reprend sans rappeler les agents.
-- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `ministral-14b`, soit
-  `ministral-14b-latest`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `codestral`, soit
+  `codestral-latest`, retenu le 25/09 : F1 liens 0,92 sur `aida_liens`, 12/12 validations ; secours `ministral-14b`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé.
   Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
   `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
@@ -132,7 +132,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
-- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
+- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation en une commande : `installer.sh` (Linux, macOS) et
   `installer.ps1` (Windows) : Python 3.11/3.12, `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.

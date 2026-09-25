@@ -71,7 +71,7 @@ Renseigner au moins `MISTRAL_API_KEY` (clé gratuite sur console.mistral.ai). Gr
 (local, sans clé) sont aussi disponibles, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est
 jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel ministral-14b`
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral`
 
 Derrière un proxy d'entreprise, définir `HTTPS_PROXY` avant de lancer : il est pris en compte.
 
