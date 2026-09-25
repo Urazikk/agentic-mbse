@@ -8,7 +8,7 @@ Le LLM ne touche jamais au modèle Capella.
 
 ## Installation
 
-Prérequis : Python 3.11 ou 3.12 (3.12 recommandé, https://www.python.org/downloads/) et git.
+Prérequis : Python 3.11, 3.12 ou 3.13 (3.12 recommandé, https://www.python.org/downloads/) et git.
 Aucun droit administrateur nécessaire.
 
 ### En une commande (recommandé)
