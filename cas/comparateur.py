@@ -58,7 +58,21 @@ def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool 
     gen_ex = {(e.source_fct, e.cible_fct) for e in gen.echanges}
     ex_ok = sum(1 for e in ref.echanges
                 if (m_all.get(e.source_fct), m_all.get(e.cible_fct)) in gen_ex)
-    return {"capacites": _score(len(m_cap), len(ref.capacites), len(gen.capacites)),
-            "fonctions": _score(len(m_fct), len(rf), len(gf)),
-            "echanges": _score(ex_ok, len(ref.echanges), len(gen.echanges)),
-            "paires_fonctions": {r: g for r, g in m_fct.items()}}
+    scores = {"capacites": _score(len(m_cap), len(ref.capacites), len(gen.capacites)),
+              "fonctions": _score(len(m_fct), len(rf), len(gf)),
+              "echanges": _score(ex_ok, len(ref.echanges), len(gen.echanges)),
+              "paires_fonctions": {r: g for r, g in m_fct.items()}}
+    if ref.liens:
+        scores["liens"] = comparer_liens(ref, gen, m_all)
+    return scores
+
+
+def comparer_liens(ref: EtatSRD, gen: EtatSRD, m_all: dict[str, str]) -> dict:
+    """Liens exigence-fonction, notés sur les seules exigences qui ont un lien de référence (les exigences
+    non fonctionnelles, sans fonction source évidente, ne sont pas notées). Les exigences sont appariées
+    par identifiant (conservé depuis l'entrée S2), les fonctions par similarité de noms."""
+    notees = {l.exigence for l in ref.liens}
+    attendus = {(l.exigence, l.fonction) for l in ref.liens}
+    vers_ref = {g: r for r, g in m_all.items()}
+    proposes = {(l.exigence, vers_ref.get(l.fonction, "?" + l.fonction)) for l in gen.liens if l.exigence in notees}
+    return _score(len(attendus & proposes), len(attendus), len(proposes))

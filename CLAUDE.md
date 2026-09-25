@@ -71,7 +71,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
   (`cas/references/ife_sa.json`) et modèle drone AIDA (IRT Saint Exupéry, CC BY-SA 4.0, `cas/references/aida_sa.json`,
   cas `aida_s1/s2/s3` ; `aida_s2` = 27 vraies exigences système, F1 mesurable en S2).
-  Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : cette référence reste à rédiger.
+  Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : brouillon d'équipe
+  `cas/references/aida_s2_liens.json` (19 exigences notées sur 27), à relire ; le comparateur et le benchmark
+  mesurent le F1 des liens. En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants.
 - `benchmark/` : `run.py` note une réponse brute unique par modèle ; `graphe.py` fait passer chaque LLM par
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
   exigences liées, F1) et écrit CSV (ligne à ligne) + tableau Markdown. Workflow manuel `benchmark-llm.yml` : un job par modèle en parallèle,
@@ -119,7 +121,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (111 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (113 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

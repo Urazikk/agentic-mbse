@@ -34,6 +34,7 @@ CAS_PAR_DEFAUT = ["cas/definitions/drone_s2_provisoire.json", "cas/definitions/i
 CHAMPS = ["cas", "fournisseur", "run", "statut", "duree_s", "appels", "tokens_entree", "tokens_sortie",
           "tokens_estimes", "corrections", "reparations", "anomalies_nouvelles", "anomalies_preexistantes",
           "nb_fonctions", "nb_exigences", "exigences_liees", "f1_capacites", "f1_fonctions", "f1_echanges",
+          "f1_liens",
           "erreur"]
 
 
@@ -78,7 +79,7 @@ def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 
             ref = EtatSRD.model_validate_json(pathlib.Path(cas["reference"]).read_text(encoding="utf-8"))
             s = comparer(ref, srd)
             ligne |= {"f1_capacites": s["capacites"]["f1"], "f1_fonctions": s["fonctions"]["f1"],
-                      "f1_echanges": s["echanges"]["f1"]}
+                      "f1_echanges": s["echanges"]["f1"], "f1_liens": s.get("liens", {}).get("f1")}
     return ligne
 
 
@@ -90,8 +91,8 @@ def _moy(lignes: list[dict], cle: str):
 def resume(lignes: list[dict]) -> str:
     """Tableau Markdown agrégé par cas et fournisseur."""
     out = ["| Cas | Fournisseur | Validation atteinte | Appels | Tokens (entrée + sortie) | Corrections | "
-           "Réparations | Anomalies restantes | Exigences liées | F1 fonctions | Durée (s) |",
-           "|---|---|---|---|---|---|---|---|---|---|---|"]
+           "Réparations | Anomalies restantes | Exigences liées | F1 fonctions | F1 liens | Durée (s) |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for cle in dict.fromkeys((l["cas"], l["fournisseur"]) for l in lignes):
         ls = [l for l in lignes if (l["cas"], l["fournisseur"]) == cle]
         ok = [l for l in ls if l["statut"] == "a_valider"]
@@ -100,7 +101,8 @@ def resume(lignes: list[dict]) -> str:
         out.append(f"| {cle[0]} | {cle[1]} | {len(ok)}/{len(ls)} | {_moy(ok, 'appels')} | "
                    f"{round(statistics.mean(tokens)) if tokens else '-'}{estime} | {_moy(ok, 'corrections')} | "
                    f"{_moy(ok, 'reparations')} | {_moy(ok, 'anomalies_nouvelles')} | "
-                   f"{_moy(ok, 'exigences_liees')} | {_moy(ok, 'f1_fonctions')} | {_moy(ls, 'duree_s')} |")
+                   f"{_moy(ok, 'exigences_liees')} | {_moy(ok, 'f1_fonctions')} | {_moy(ok, 'f1_liens')} | "
+                   f"{_moy(ls, 'duree_s')} |")
     erreurs = [l for l in lignes if l["statut"] == "erreur"]
     if erreurs:
         out += ["", "Erreurs :"] + [f"- {l['cas']} / {l['fournisseur']} / run {l['run']} : {l['erreur']}"

@@ -10,13 +10,15 @@ Un cas = une définition JSON dans `definitions/` :
 | drone_s1_tuteur | S1, consigne du tuteur au cadrage | aucune, revue humaine | compte rendu cadrage |
 | drone_s2_provisoire | S2, 5 exigences inventées | aucune | à remplacer |
 | aida_s1 | S1 consigne seule | SA du modèle AIDA | AIDA, IRT Saint Exupéry (CC BY-SA 4.0, voir `references/LICENCE-AIDA.md`) |
-| aida_s2 | S2, 27 exigences système d'AIDA (REQ-001 à REQ-027, traduites en français) | SA du modèle AIDA | idem |
+| aida_s2 | S2, 27 exigences système d'AIDA (REQ-001 à REQ-027, traduites en français) | SA AIDA + liens exigence-fonction (`aida_s2_liens.json`, brouillon à relire) | idem |
 | aida_s3 | S3 modèle troué (3 des 7 fonctions feuilles système retirées) | SA du modèle AIDA | idem |
 
 Outils :
 - `python -m cas.extracteur modele.aird cas/references/x.json "besoin"` : couche SA Capella vers état JSON
 - `python -m cas.trouer ref.json cas/entrees/x_s3.json --part 0.5` : entrée S3 à compléter
-- `cas/comparateur.py` : rappel / précision / F1 par similarité de noms (capacités, fonctions système, échanges)
+- `cas/comparateur.py` : rappel / précision / F1 par similarité de noms (capacités, fonctions système, échanges) ;
+  liens exigence-fonction si la référence en contient (exigences appariées par identifiant, seules celles qui
+  ont un lien de référence sont notées)
 
 ## Ajouter un modèle officiel
 Training Material Capella : AIDA (drone, IRT Saint Exupéry, sahara.irt-saintexupery.com/AIDA/AIDAArchitecture),
