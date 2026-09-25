@@ -67,7 +67,7 @@ jobs:
   benchmark:
     needs: preparer
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240   # 3 passages d'un modèle lent (Kimi, Nemotron : jusqu'à 30 min pour S3)
     strategy:
       fail-fast: false
       matrix:
