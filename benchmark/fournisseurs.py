@@ -10,9 +10,10 @@ import os
 # "sortie_max" : tokens de réponse autorisés. Groq coupe sinon à 3 072 tokens, raisonnement compris : la SA d'IFE (S3)
 # était tronquée (benchmark du 24/09)
 
-# Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales. ministral-14b est le meilleur
-# modèle Mistral disponible sur l'offre gratuite (S2 exporté le 24/09, 3 corrections)
-PAR_DEFAUT = "ministral-14b"
+# Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales. codestral retenu le 25/09 sur
+# benchmark (3 passages par cas) : 12/12 validations sur AIDA et IFE, F1 liens 0,92 sur aida_liens (ministral-14b :
+# 0,48, et 2 échecs sur 3 en S2), 4,5 fois moins de tokens. ministral-14b reste le secours sur l'offre gratuite.
+PAR_DEFAUT = "codestral"
 
 FOURNISSEURS = {
     "mistral-small": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-small-latest",
@@ -21,6 +22,8 @@ FOURNISSEURS = {
                       "debit": 1},
     # Offre gratuite Mistral (compte testé le 24/09) : mistral-small refusé (429), mistral-large hors offre (403),
     # les ministral répondent
+    "codestral": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "codestral-latest",
+                  "debit": 0.5},
     "ministral-14b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-14b-latest",
                       "debit": 0.5},
     "ministral-8b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-8b-latest",

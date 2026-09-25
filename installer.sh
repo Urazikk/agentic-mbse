@@ -90,7 +90,7 @@ cat <<'FIN'
 Prochaines étapes :
   1. Renseigner une clé Mistral gratuite (https://console.mistral.ai) dans .env :
        MISTRAL_API_KEY=...
-     puis la tester : .venv/bin/python -m sf8.diagnostic --appel ministral-14b
+     puis la tester : .venv/bin/python -m sf8.diagnostic --appel codestral
   2. Activer l'environnement dans chaque nouveau terminal :
        source .venv/bin/activate
   3. Lancer l'interface de validation :
