@@ -1,7 +1,7 @@
 """SF8 : vérifier qu'une installation est prête, sur n'importe quelle machine.
 Usage :
   python -m sf8.diagnostic                       # Python, dépendances, clés API
-  python -m sf8.diagnostic --appel ministral-14b # + un petit appel réel au LLM
+  python -m sf8.diagnostic --appel codestral     # + un petit appel réel au LLM
   python -m sf8.diagnostic --modeles groq-gptoss # modèles proposés par le fournisseur
 Code de sortie 0 si tout est prêt, 1 sinon.
 """
@@ -88,7 +88,7 @@ def lister_modeles(nom: str) -> tuple[bool, str]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--appel", metavar="FOURNISSEUR", help="faire un appel réel, ex. ministral-14b")
+    p.add_argument("--appel", metavar="FOURNISSEUR", help="faire un appel réel, ex. codestral")
     p.add_argument("--modeles", metavar="FOURNISSEUR", help="lister les modèles proposés par le fournisseur")
     a = p.parse_args()
 

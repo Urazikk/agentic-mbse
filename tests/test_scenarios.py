@@ -83,6 +83,7 @@ def test_compter_reparations():
 def test_fournisseur_par_defaut_mistral(monkeypatch):
     from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
     from orchestration.llm import creer_llm
-    assert PAR_DEFAUT == "ministral-14b" and FOURNISSEURS[PAR_DEFAUT]["modele"] == "ministral-14b-latest"
+    assert PAR_DEFAUT == "codestral" and FOURNISSEURS[PAR_DEFAUT]["modele"] == "codestral-latest"
+    assert FOURNISSEURS[PAR_DEFAUT]["url"] == "https://api.mistral.ai/v1"   # Mistral en priorité (tuteur)
     monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
-    assert creer_llm().bound.model_name == "ministral-14b-latest"
+    assert creer_llm().bound.model_name == "codestral-latest"
