@@ -127,3 +127,18 @@ def test_consigne_niveaux_s1_s2_seulement():
     assert CONSIGNE_NIVEAUX in utilisateur_sa({"scenario": "S2", "exigences_fournies": ["A"]})
     assert CONSIGNE_NIVEAUX in utilisateur_sa({"scenario": "S1", "besoin": "Un drone"})
     assert CONSIGNE_NIVEAUX not in utilisateur_sa({"scenario": "S3"}, existant={"fonctions": []})
+
+
+
+def test_liens_apparies_aux_seules_fonctions_du_systeme():
+    """Une fonction d'acteur homonyme ne capte pas l'appariement : le lien vers « Gérer les pannes » compte
+    pour la fonction système de référence, pas pour la fonction du télépilote au même nom."""
+    from sf3.etat import Exigence, Fonction, Lien
+    ref = EtatSRD(scenario="S2", fonctions=[Fonction(id="FCT-001", nom="Gérer les pannes du drone"),
+                                            Fonction(id="FCT-002", nom="Gérer les pannes", allouee_a="Télépilote")],
+                  exigences=[Exigence(id="REQ-001", nom="a", texte="a")],
+                  liens=[Lien(exigence="REQ-001", fonction="FCT-001")])
+    gen = EtatSRD(scenario="S2", fonctions=[Fonction(id="FCT-010", nom="Gérer les pannes")],
+                  exigences=[Exigence(id="REQ-001", nom="a", texte="a")],
+                  liens=[Lien(exigence="REQ-001", fonction="FCT-010")])
+    assert comparer(ref, gen)["liens"]["f1"] == 1.0

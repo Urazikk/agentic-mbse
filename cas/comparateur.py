@@ -48,13 +48,19 @@ def _score(n_match: int, n_ref: int, n_gen: int) -> dict:
             "precision": round(pre, 2) if pre is not None else None, "f1": round(f1, 2)}
 
 
-def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool = True) -> dict:
+def fonctions_comparees(ref: EtatSRD, gen: EtatSRD, systeme_seul: bool = True) -> tuple[list, list]:
+    """Fonctions mises en regard : celles du Système seulement (une fonction d'acteur au nom voisin n'est pas
+    la bonne) ; si la référence n'a pas de décomposition (AIDA : 7 fonctions système à plat), seules les
+    fonctions principales générées, les sous-fonctions détaillent et ne comptent pas comme fonctions en trop."""
     rf = [f for f in ref.fonctions if not systeme_seul or f.allouee_a == "Systeme"]
     gf = [f for f in gen.fonctions if not systeme_seul or f.allouee_a == "Systeme"]
     if not any(f.parent for f in rf):
-        # Référence sans décomposition (AIDA : 7 fonctions système à plat) : on la compare aux fonctions
-        # principales générées ; les sous-fonctions détaillent, elles ne comptent pas comme fonctions en trop.
         gf = [f for f in gf if not f.parent]
+    return rf, gf
+
+
+def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool = True) -> dict:
+    rf, gf = fonctions_comparees(ref, gen, systeme_seul)
     m_fct = apparier(rf, gf, seuil)
     m_cap = apparier(ref.capacites, gen.capacites, seuil)
     # un échange est retrouvé si ses deux extrémités sont appariées et reliées dans la sortie
@@ -67,7 +73,7 @@ def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool 
               "echanges": _score(ex_ok, len(ref.echanges), len(gen.echanges)),
               "paires_fonctions": {r: g for r, g in m_fct.items()}}
     if ref.liens:
-        scores["liens"] = comparer_liens(ref, gen, m_all)
+        scores["liens"] = comparer_liens(ref, gen, m_fct)   # fonctions du Système seulement
     return scores
 
 

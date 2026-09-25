@@ -80,7 +80,7 @@ def test_fiche_de_relecture_des_liens():
     from sf3.etat import EtatSRD
     from sf3.relecture import fiche
     ref = EtatSRD.model_validate_json(pathlib.Path("cas/references/aida_s2_liens.json").read_text(encoding="utf-8"))
-    assert "19 exigence(s) sur 19 jugée(s) justes" in fiche(ref, ref)
+    assert "17 exigence(s) sur 17 jugée(s) justes" in fiche(ref, ref)
     faux = ref.model_copy(deep=True)
     faux.liens = [l.model_copy(update={"fonction": "FCT-001"}) for l in faux.liens]
     texte = fiche(faux, ref)
