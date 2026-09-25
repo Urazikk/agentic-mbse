@@ -9,7 +9,7 @@ on:
       cas:
         description: Cas d'usage (cas/definitions)
         type: choice
-        options: [drone_s2_provisoire, ife_s1, ife_s3]
+        options: [drone_s2_provisoire, aida_s2, aida_s1, aida_s3, aida_liens, ife_s1, ife_s3]
         default: drone_s2_provisoire
       llm:
         description: Fournisseur (faux = sans clé)
@@ -74,10 +74,18 @@ jobs:
       - name: Résumé
         if: always()
         run: python -m sf8.resume_ci sorties journal.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Relecture des liens (SF3 niveau 3)
+        if: always()
+        continue-on-error: true   # seulement pour les cas dont la référence contient des liens (aida_s2, aida_liens)
+        run: python -m sf3.relecture --cas "cas/definitions/$CAS.json" --sorties sorties | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Nom de l'artefact
+        id: nom
+        if: always()
+        run: echo "llm=${LLM//[:\/]/-}" >> "$GITHUB_OUTPUT"   # « : » et « / » interdits dans un nom d'artefact
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sorties-${{ inputs.cas }}-${{ inputs.llm }}
+          name: sorties-${{ inputs.cas }}-${{ steps.nom.outputs.llm }}
           path: |
             sorties/
             journal.txt

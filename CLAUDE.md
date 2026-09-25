@@ -80,6 +80,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
   `prompts.CONSIGNE_NIVEAUX`) ; une référence sans décomposition (AIDA) est comparée aux seules fonctions principales.
+  `sf3/relecture.py` : fiche de relecture humaine (niveau 3) des liens face à la référence, par exigence notée
+  (`python -m sf3.relecture --cas cas/definitions/aida_s2.json`), aussi affichée par le workflow démo LLM.
 - `benchmark/` : `run.py` note une réponse brute unique par modèle ; `graphe.py` fait passer chaque LLM par
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
   exigences liées, F1) et écrit CSV (ligne à ligne) + tableau Markdown. Workflow manuel `benchmark-llm.yml` : un job par modèle en parallèle,
@@ -139,7 +141,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Windows, Python 3.12), lancés deux fois. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (133 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (135 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
