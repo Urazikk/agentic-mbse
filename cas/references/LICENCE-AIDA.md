@@ -12,4 +12,9 @@
 - Transformation : extraction de la SA par `cas/extracteur.py` ; les 27 exigences de niveau système
   (REQ-001 à REQ-027) sont reprises, nettoyées du HTML, dans `../definitions/aida_s2.json`.
 
+- Traduction : le projet s'adresse à un public français et ses agents nomment les éléments en français ;
+  les noms (capacités, fonctions, acteurs, chaînes, échanges) et les 27 exigences ont été traduits en français
+  par l'équipe (25/09/2026), étiquettes de modélisation ([SysFun_1], [OP]...) retirées. Sans cela, le comparateur
+  par similarité de noms donnait un F1 proche de 0 quel que soit le modèle.
+
 Ces fichiers dérivés restent sous CC BY-SA 4.0.

@@ -10,7 +10,7 @@ Un cas = une définition JSON dans `definitions/` :
 | drone_s1_tuteur | S1, consigne du tuteur au cadrage | aucune, revue humaine | compte rendu cadrage |
 | drone_s2_provisoire | S2, 5 exigences inventées | aucune | à remplacer |
 | aida_s1 | S1 consigne seule | SA du modèle AIDA | AIDA, IRT Saint Exupéry (CC BY-SA 4.0, voir `references/LICENCE-AIDA.md`) |
-| aida_s2 | S2, 27 exigences système d'AIDA (REQ-001 à REQ-027) | SA du modèle AIDA | idem |
+| aida_s2 | S2, 27 exigences système d'AIDA (REQ-001 à REQ-027, traduites en français) | SA du modèle AIDA | idem |
 | aida_s3 | S3 modèle troué (3 des 7 fonctions feuilles système retirées) | SA du modèle AIDA | idem |
 
 Outils :
@@ -23,7 +23,8 @@ Training Material Capella : AIDA (drone, IRT Saint Exupéry, sahara.irt-saintexu
 Level-crossing Traffic Control, Hubble, Alarm Clock (version française dispo). Télécharger, puis extracteur + trouer.
 
 ## Constats sur AIDA
-12 capacités, 22 fonctions (7 système, 15 d'acteurs), 42 échanges, 3 chaînes, 118 exigences. Les exigences
+12 capacités, 22 fonctions (7 système, 15 d'acteurs), 42 échanges, 3 chaînes, 118 exigences.
+Référence et cas traduits en français (public cible français, agents qui nomment en français). Les exigences
 sont liées aux composants physiques (couche PA), jamais aux fonctions SA : aucun lien exigence-fonction à reprendre.
 SF3 relève 3 capacités vides, 2 fonctions orphelines et 1 chaîne courte. Modèle source (80 Mo, non versionné) :
 dépôt STARIONGROUP/Auriga, `TestData/aida-single-model/AIDA.aird`.

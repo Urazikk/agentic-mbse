@@ -4,7 +4,7 @@
   "capacites": [
     {
       "id": "CAP-001",
-      "nom": "Manually inspect the aircraft",
+      "nom": "Inspecter l'avion manuellement",
       "source": "import",
       "uuid_capella": "9cdceca2-d72b-4f14-b95f-c2f0a8349f09",
       "fonctions": [
@@ -24,7 +24,7 @@
     },
     {
       "id": "CAP-002",
-      "nom": "Automatically inspect the aircraft",
+      "nom": "Inspecter l'avion automatiquement",
       "source": "import",
       "uuid_capella": "affdd613-67a6-4cca-b02f-10e82adfc2c3",
       "fonctions": [
@@ -41,7 +41,7 @@
     },
     {
       "id": "CAP-003",
-      "nom": "Detect the anomalies",
+      "nom": "Détecter les anomalies",
       "source": "import",
       "uuid_capella": "39a5cf03-8912-4075-8c0e-7f48eefab6ef",
       "fonctions": [
@@ -54,7 +54,7 @@
     },
     {
       "id": "CAP-004",
-      "nom": "Locate ice accreation areas on the aircraft",
+      "nom": "Localiser les zones de givre sur l'avion",
       "source": "import",
       "uuid_capella": "aecde5d8-1aa0-4144-a454-23e2534ea11e",
       "fonctions": [
@@ -66,7 +66,7 @@
     },
     {
       "id": "CAP-005",
-      "nom": "Produce the mission report",
+      "nom": "Produire le rapport de mission",
       "source": "import",
       "uuid_capella": "f713e6e7-94af-4433-88a9-d4eed0f8fb18",
       "fonctions": [
@@ -76,7 +76,7 @@
     },
     {
       "id": "CAP-006",
-      "nom": "Monitor AIDA state",
+      "nom": "Surveiller l'état d'AIDA",
       "source": "import",
       "uuid_capella": "258906b5-c6a0-4248-8770-5fd98957683d",
       "fonctions": [
@@ -90,7 +90,7 @@
     },
     {
       "id": "CAP-007",
-      "nom": "Mitigate AIDA failures",
+      "nom": "Atténuer les pannes d'AIDA",
       "source": "import",
       "uuid_capella": "09a39644-954a-4219-a665-dcd9574c0300",
       "fonctions": [
@@ -106,7 +106,7 @@
     },
     {
       "id": "CAP-008",
-      "nom": "Protect drone environment",
+      "nom": "Protéger l'environnement du drone",
       "source": "import",
       "uuid_capella": "2f318e22-6a45-40ab-bd2a-5902d6e6de75",
       "fonctions": [
@@ -115,7 +115,7 @@
     },
     {
       "id": "CAP-009",
-      "nom": "Get visual information of the aircraft state",
+      "nom": "Obtenir des informations visuelles sur l'état de l'avion",
       "source": "import",
       "uuid_capella": "fdd6b3f3-59ae-4b89-8a12-bd8e1035fa95",
       "fonctions": [
@@ -128,21 +128,21 @@
     },
     {
       "id": "CAP-010",
-      "nom": "Upgrade",
+      "nom": "Mettre à niveau",
       "source": "import",
       "uuid_capella": "d6312738-5bca-41f4-a606-302deb7a8396",
       "fonctions": []
     },
     {
       "id": "CAP-011",
-      "nom": "Repair",
+      "nom": "Réparer",
       "source": "import",
       "uuid_capella": "c752a75d-25f7-4809-80fe-b067213cf675",
       "fonctions": []
     },
     {
       "id": "CAP-012",
-      "nom": "Access log of events",
+      "nom": "Consulter le journal des événements",
       "source": "import",
       "uuid_capella": "7d2071f8-72ae-43ca-be17-c496f57db32f",
       "fonctions": []
@@ -151,142 +151,142 @@
   "fonctions": [
     {
       "id": "FCT-003",
-      "nom": "[SysFun_3] Provide drone navigation data",
+      "nom": "Fournir les données de navigation du drone",
       "source": "import",
       "uuid_capella": "0db91799-f533-4e2d-8631-75dd64382f02",
       "allouee_a": "Systeme"
     },
     {
       "id": "FCT-004",
-      "nom": "[SysFun_4] Control drone motion",
+      "nom": "Piloter les mouvements du drone",
       "source": "import",
       "uuid_capella": "122c28f5-56c8-447c-b21b-f8a4d0509f33",
       "allouee_a": "Systeme"
     },
     {
       "id": "FCT-006",
-      "nom": "[SysFun_6] Detect AIDA failures",
+      "nom": "Détecter les pannes d'AIDA",
       "source": "import",
       "uuid_capella": "77c2decd-9e20-4d5d-a921-b3bb4f6cf19e",
       "allouee_a": "Systeme"
     },
     {
       "id": "FCT-007",
-      "nom": "[SysFun_7] Analyse acquired visual information",
+      "nom": "Analyser les informations visuelles acquises",
       "source": "import",
       "uuid_capella": "f098bb01-c9c7-409a-8ad2-39f76699fa59",
       "allouee_a": "Systeme"
     },
     {
       "id": "FCT-008",
-      "nom": "[AP] Authorize drone operation",
+      "nom": "Autoriser l'exploitation du drone",
       "source": "import",
       "uuid_capella": "f146aa7c-bfe2-4020-a701-9e98b3b9b37f",
-      "allouee_a": "Air Traffic Management and airport Authorities"
+      "allouee_a": "Contrôle aérien et autorités aéroportuaires"
     },
     {
       "id": "FCT-009",
-      "nom": "[ENV] Generate environment conditions",
+      "nom": "Générer les conditions d'environnement",
       "source": "import",
       "uuid_capella": "6666f2d1-525a-4f61-b633-e0f944f21661",
-      "allouee_a": "Drone environment"
+      "allouee_a": "Environnement du drone"
     },
     {
       "id": "FCT-010",
-      "nom": "[AC] Produce aircraft physical state",
+      "nom": "Produire l'état physique de l'avion",
       "source": "import",
       "uuid_capella": "fe1f3a1f-3827-4d95-9fdd-3a7a3453543f",
-      "allouee_a": "Aircraft"
+      "allouee_a": "Avion"
     },
     {
       "id": "FCT-011",
-      "nom": "[DB] Store mission report",
+      "nom": "Stocker le rapport de mission",
       "source": "import",
       "uuid_capella": "50e6bf63-cd96-4c37-9169-f7a92734880f",
-      "allouee_a": "Airline data base"
+      "allouee_a": "Base de données de la compagnie"
     },
     {
       "id": "FCT-012",
-      "nom": "[DB] Store missions data",
+      "nom": "Stocker les données des missions",
       "source": "import",
       "uuid_capella": "90552b63-523c-4b58-a8d6-6333760f3ec7",
-      "allouee_a": "Airline data base"
+      "allouee_a": "Base de données de la compagnie"
     },
     {
       "id": "FCT-013",
-      "nom": "[ENV] Interact with drone",
+      "nom": "Interagir avec le drone",
       "source": "import",
       "uuid_capella": "9e7a01d8-7e85-4733-b956-bd9f7c5f553c",
-      "allouee_a": "Drone environment"
+      "allouee_a": "Environnement du drone"
     },
     {
       "id": "FCT-014",
-      "nom": "[OP] Repair AIDA",
+      "nom": "Réparer AIDA",
       "source": "import",
       "uuid_capella": "e2db46af-edfc-4374-900f-8e3ee3db91a1",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-015",
-      "nom": "[OP] Decide and perform corrective actions",
+      "nom": "Décider et réaliser les actions correctives",
       "source": "import",
       "uuid_capella": "f493a093-2342-4dc4-b12c-63958e9603ac",
-      "allouee_a": "Aircraft flight crew"
+      "allouee_a": "Équipage de l'avion"
     },
     {
       "id": "FCT-016",
-      "nom": "[OP] Perceive drone attitude, position and speed",
+      "nom": "Percevoir l'attitude, la position et la vitesse du drone",
       "source": "import",
       "uuid_capella": "2801b509-9826-468c-9a41-c1c5c5e23889",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-017",
-      "nom": "[OP] Select control mode",
+      "nom": "Sélectionner le mode de pilotage",
       "source": "import",
       "uuid_capella": "8f2a0720-d327-4e83-b4bf-adb691253461",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-018",
-      "nom": "[OP] Visualize mission status",
+      "nom": "Visualiser l'état de la mission",
       "source": "import",
       "uuid_capella": "aee15896-9881-44e6-937c-fc3acce9a873",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-019",
-      "nom": "[OP] Program mission",
+      "nom": "Programmer la mission",
       "source": "import",
       "uuid_capella": "696858b5-7dc7-47d0-a939-adcb641d1b5b",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-020",
-      "nom": "[OP] Visualize mission results",
+      "nom": "Visualiser les résultats de la mission",
       "source": "import",
       "uuid_capella": "1d0f1e7d-7e8f-46f7-98aa-d9917ee88d44",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-021",
-      "nom": "[OP] Request log of event",
+      "nom": "Demander le journal des événements",
       "source": "import",
       "uuid_capella": "e7450686-b56e-4a3e-a18e-343c3409e727",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     },
     {
       "id": "FCT-022",
-      "nom": "[OP] Provide manual motion commands",
+      "nom": "Fournir les commandes manuelles de mouvement",
       "source": "import",
       "uuid_capella": "64625015-589d-43f1-af42-a79d8db2c3ee",
-      "allouee_a": "Drone operator"
+      "allouee_a": "Télépilote"
     }
   ],
   "echanges": [
     {
       "id": "EXC-005",
-      "nom": "Manual motion commands",
+      "nom": "Commandes manuelles de mouvement",
       "source": "import",
       "uuid_capella": "763fa0d4-e61f-49c6-9b97-d12fbc047b37",
       "source_fct": "FCT-022",
@@ -294,7 +294,7 @@
     },
     {
       "id": "EXC-006",
-      "nom": "Mission status",
+      "nom": "État de la mission",
       "source": "import",
       "uuid_capella": "5c8566a5-7e4c-4afa-9125-6da3cfc95b17",
       "source_fct": "FCT-004",
@@ -302,7 +302,7 @@
     },
     {
       "id": "EXC-007",
-      "nom": "Pilot control mode",
+      "nom": "Mode de pilotage",
       "source": "import",
       "uuid_capella": "a027dc65-5c07-4044-a15e-3fc58ad48ccf",
       "source_fct": "FCT-017",
@@ -310,7 +310,7 @@
     },
     {
       "id": "EXC-009",
-      "nom": "Global thrust and torque",
+      "nom": "Poussée et couple globaux",
       "source": "import",
       "uuid_capella": "1bf758a3-54fa-4dc8-902f-df47e3ae8bd3",
       "source_fct": "FCT-004",
@@ -318,7 +318,7 @@
     },
     {
       "id": "EXC-012",
-      "nom": "Drone position",
+      "nom": "Position du drone",
       "source": "import",
       "uuid_capella": "dbdf3195-d39b-4f25-b3c4-304ef4eda723",
       "source_fct": "FCT-003",
@@ -326,7 +326,7 @@
     },
     {
       "id": "EXC-013",
-      "nom": "Drone attitude",
+      "nom": "Attitude du drone",
       "source": "import",
       "uuid_capella": "83ca5460-188f-45ba-b437-bd62a7df4377",
       "source_fct": "FCT-003",
@@ -334,7 +334,7 @@
     },
     {
       "id": "EXC-014",
-      "nom": "Obstacle detected",
+      "nom": "Obstacle détecté",
       "source": "import",
       "uuid_capella": "b6500f9f-c289-46e4-9521-9dd246a73014",
       "source_fct": "FCT-003",
@@ -342,7 +342,7 @@
     },
     {
       "id": "EXC-018",
-      "nom": "Environment conditions",
+      "nom": "Conditions d'environnement",
       "source": "import",
       "uuid_capella": "eaa87e3f-ce01-4e96-988d-667147bbebc9",
       "source_fct": "FCT-009",
@@ -350,7 +350,7 @@
     },
     {
       "id": "EXC-020",
-      "nom": "Auto sequence selection",
+      "nom": "Sélection de séquence automatique",
       "source": "import",
       "uuid_capella": "b93e552a-619f-482d-9944-1f0c14f08352",
       "source_fct": "FCT-019",
@@ -358,7 +358,7 @@
     },
     {
       "id": "EXC-021",
-      "nom": "Auto sequence start",
+      "nom": "Lancement de séquence automatique",
       "source": "import",
       "uuid_capella": "e8e9f550-83b7-47c1-b8e1-7219abcaf121",
       "source_fct": "FCT-019",
@@ -366,7 +366,7 @@
     },
     {
       "id": "EXC-022",
-      "nom": "Aircraft physical state",
+      "nom": "État physique de l'avion",
       "source": "import",
       "uuid_capella": "a80a3999-8afb-4ce1-9ad6-4ffc2bd06dc8",
       "source_fct": "FCT-010",
@@ -374,7 +374,7 @@
     },
     {
       "id": "EXC-026",
-      "nom": "Acquired Manual motion commands",
+      "nom": "Commandes manuelles de mouvement acquises",
       "source": "import",
       "uuid_capella": "cb88b937-bb0a-4390-ba08-66ec0fceedf1",
       "source_fct": "FCT-004",
@@ -382,7 +382,7 @@
     },
     {
       "id": "EXC-027",
-      "nom": "Return To Launch Engagement",
+      "nom": "Engagement du retour au point de départ",
       "source": "import",
       "uuid_capella": "73a48a11-5b95-467c-80a9-de695d05d6e8",
       "source_fct": "FCT-006",
@@ -390,7 +390,7 @@
     },
     {
       "id": "EXC-028",
-      "nom": "Failure control mode request",
+      "nom": "Demande de mode de pilotage sur panne",
       "source": "import",
       "uuid_capella": "59d07766-0403-4e48-ad87-e4e341988b12",
       "source_fct": "FCT-006",
@@ -398,7 +398,7 @@
     },
     {
       "id": "EXC-029",
-      "nom": "Failure detected",
+      "nom": "Panne détectée",
       "source": "import",
       "uuid_capella": "8a862aa5-30f1-4b40-99a0-7c5a846f6b7c",
       "source_fct": "FCT-006",
@@ -406,7 +406,7 @@
     },
     {
       "id": "EXC-030",
-      "nom": "Drone position",
+      "nom": "Position du drone",
       "source": "import",
       "uuid_capella": "6bd593b9-732a-46ed-950e-dce598d0b466",
       "source_fct": "FCT-003",
@@ -414,7 +414,7 @@
     },
     {
       "id": "EXC-031",
-      "nom": "Drone attitude",
+      "nom": "Attitude du drone",
       "source": "import",
       "uuid_capella": "ca00ea7d-43b2-4009-87fd-3cdf2bc587ab",
       "source_fct": "FCT-003",
@@ -422,7 +422,7 @@
     },
     {
       "id": "EXC-034",
-      "nom": "Displayed inspection results",
+      "nom": "Résultats d'inspection affichés",
       "source": "import",
       "uuid_capella": "ca41b4d8-e7ea-43d5-a025-7507a4ace03e",
       "source_fct": "FCT-007",
@@ -430,7 +430,7 @@
     },
     {
       "id": "EXC-035",
-      "nom": "Mission report",
+      "nom": "Rapport de mission",
       "source": "import",
       "uuid_capella": "07e9edbe-f715-4627-8570-5586a2501530",
       "source_fct": "FCT-007",
@@ -438,7 +438,7 @@
     },
     {
       "id": "EXC-036",
-      "nom": "Known aircraft state",
+      "nom": "État connu de l'avion",
       "source": "import",
       "uuid_capella": "68e39318-a49c-4751-8df7-5aa2a49cb7d7",
       "source_fct": "FCT-020",
@@ -446,7 +446,7 @@
     },
     {
       "id": "EXC-037",
-      "nom": "Log of event request",
+      "nom": "Demande du journal des événements",
       "source": "import",
       "uuid_capella": "e497c3bd-8575-4ff5-a941-b10a77ece082",
       "source_fct": "FCT-021",
@@ -454,7 +454,7 @@
     },
     {
       "id": "EXC-038",
-      "nom": "Log of events",
+      "nom": "Journal des événements",
       "source": "import",
       "uuid_capella": "7222e6ff-d688-47ee-ab96-e9bff250c69f",
       "source_fct": "FCT-006",
@@ -462,7 +462,7 @@
     },
     {
       "id": "EXC-039",
-      "nom": "Drone real attitude and position",
+      "nom": "Attitude et position réelles du drone",
       "source": "import",
       "uuid_capella": "dbafa4e0-3d31-49e4-948d-98d381e5779a",
       "source_fct": "FCT-013",
@@ -470,7 +470,7 @@
     },
     {
       "id": "EXC-040",
-      "nom": "Perceived drone attitude, position and speed",
+      "nom": "Attitude, position et vitesse perçues du drone",
       "source": "import",
       "uuid_capella": "79cacff2-feb5-4921-8d88-13e801abf7e5",
       "source_fct": "FCT-016",
@@ -478,7 +478,7 @@
     },
     {
       "id": "EXC-041",
-      "nom": "Perceived drone attitude, position and speed",
+      "nom": "Attitude, position et vitesse perçues du drone",
       "source": "import",
       "uuid_capella": "d3d52031-b19a-4af8-928d-63cea216937a",
       "source_fct": "FCT-016",
@@ -486,7 +486,7 @@
     },
     {
       "id": "EXC-042",
-      "nom": "Drone real attitude and position",
+      "nom": "Attitude et position réelles du drone",
       "source": "import",
       "uuid_capella": "3b8f3427-e4d9-49d0-9715-2daa1347b44b",
       "source_fct": "FCT-013",
@@ -496,7 +496,7 @@
   "chaines": [
     {
       "id": "CHN-001",
-      "nom": "Attitude control loop",
+      "nom": "Boucle de contrôle d'attitude",
       "source": "import",
       "uuid_capella": "da224b26-ad13-4069-9597-7965f9991323",
       "fonctions": [
@@ -508,7 +508,7 @@
     },
     {
       "id": "CHN-002",
-      "nom": "Position control loop",
+      "nom": "Boucle de contrôle de position",
       "source": "import",
       "uuid_capella": "e23213c9-64a3-4d7f-9033-351eb706dd85",
       "fonctions": [
@@ -517,7 +517,7 @@
     },
     {
       "id": "CHN-003",
-      "nom": "Pilot loop",
+      "nom": "Boucle de pilotage",
       "source": "import",
       "uuid_capella": "2cf778f9-f89d-4222-aa71-1c0843b5dde3",
       "fonctions": [
