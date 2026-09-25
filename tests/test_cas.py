@@ -36,6 +36,8 @@ def test_cas_aida_complets():
         ref = EtatSRD.model_validate_json(pathlib.Path(cas["reference"]).read_text(encoding="utf-8"))
         assert len(ref.fonctions) == 22 and len(ref.capacites) == 12
     s2 = json.loads(pathlib.Path("cas/definitions/aida_s2.json").read_text(encoding="utf-8"))
-    assert len(s2["exigences_fournies"]) == 27 and all("<" not in e for e in s2["exigences_fournies"])
+    import re   # plus aucune balise HTML du modèle d'origine (« <20kt » est du texte)
+    assert len(s2["exigences_fournies"]) == 27
+    assert not any(re.search(r"</?[a-zA-Z][^>]*>", e) for e in s2["exigences_fournies"])
     s3 = EtatSRD.model_validate_json(pathlib.Path("cas/entrees/aida_s3_troue.json").read_text(encoding="utf-8"))
     assert len(s3.fonctions) == 19
