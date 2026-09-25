@@ -1,6 +1,7 @@
 """SF3 : contrôler liens et incohérences.
 
-Niveau 1 Structure  -> bloquant (proposition invalide)
+Niveau 1 Structure  -> bloquant (proposition invalide ; une référence à un élément inexistant en fait partie :
+                       elle ne peut pas être écrite dans Capella, l'ingénieur ne doit donc pas pouvoir l'approuver)
 Niveau 2 Traçabilité -> correction demandée à l'agent
 Niveau 3 Sens métier -> hors code, revue de l'ingénieur (SF4)
 """
@@ -82,30 +83,30 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             anos.append(Anomalie("tracabilite", "CAPACITE_VIDE", c.id, "aucune fonction impliquée"))
         for f in c.fonctions:
             if f not in fct_ids:
-                anos.append(Anomalie("tracabilite", "REF_INCONNUE", c.id, f"fonction {f} inexistante"))
+                anos.append(Anomalie("structure", "REF_INCONNUE", c.id, f"fonction {f} inexistante"))
     for x in etat.echanges:
         for f in (x.source_fct, x.cible_fct):
             if f not in fct_ids:
-                anos.append(Anomalie("tracabilite", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
+                anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
             anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
     cap_ids = {c.id for c in etat.capacites}
     for f in etat.fonctions:
         if f.parent and f.parent not in fct_ids:
-            anos.append(Anomalie("tracabilite", "REF_INCONNUE", f.id, f"parent {f.parent} inexistant"))
+            anos.append(Anomalie("structure", "REF_INCONNUE", f.id, f"parent {f.parent} inexistant"))
     for ch in etat.chaines:
         if len(ch.fonctions) < 2:
             anos.append(Anomalie("tracabilite", "CHAINE_COURTE", ch.id, "moins de 2 fonctions"))
         for f in ch.fonctions:
             if f not in fct_ids:
-                anos.append(Anomalie("tracabilite", "REF_INCONNUE", ch.id, f"fonction {f} inexistante"))
+                anos.append(Anomalie("structure", "REF_INCONNUE", ch.id, f"fonction {f} inexistante"))
         if ch.capacite and ch.capacite not in cap_ids:
-            anos.append(Anomalie("tracabilite", "REF_INCONNUE", ch.id, f"capacité {ch.capacite} inexistante"))
+            anos.append(Anomalie("structure", "REF_INCONNUE", ch.id, f"capacité {ch.capacite} inexistante"))
     for l in etat.liens:
         if l.exigence not in req_ids:
-            anos.append(Anomalie("tracabilite", "REF_INCONNUE", l.exigence, "exigence inexistante"))
+            anos.append(Anomalie("structure", "REF_INCONNUE", l.exigence, "exigence inexistante"))
         if l.fonction not in fct_ids:
-            anos.append(Anomalie("tracabilite", "REF_INCONNUE", l.exigence, f"fonction {l.fonction} inexistante"))
+            anos.append(Anomalie("structure", "REF_INCONNUE", l.exigence, f"fonction {l.fonction} inexistante"))
     exig_liees = {l.exigence for l in etat.liens}
     for r in etat.exigences:
         if r.id not in exig_liees:

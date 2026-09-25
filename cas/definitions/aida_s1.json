@@ -1,0 +1,6 @@
+{
+  "scenario": "S1",
+  "besoin": "Drone d'inspection d'un avion de ligne avant le vol, au parking de l'aéroport, pour assister le pilote lors du tour de l'avion : photos et vidéos des points d'inspection, détection d'anomalies et de givre, rapport de mission, sous le contrôle d'un télépilote.",
+  "reference": "cas/references/aida_sa.json",
+  "note": "Consigne seule, comparée à la SA du modèle AIDA (IRT Saint Exupéry, CC BY-SA 4.0)."
+}

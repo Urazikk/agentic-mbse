@@ -14,8 +14,8 @@ on:
       llm:
         description: Fournisseur (faux = sans clé)
         type: choice
-        options: [mistral-small, mistral-large, groq-llama70b, gemini-flash, faux]
-        default: mistral-small
+        options: [mistral-small, mistral-large, ministral-14b, ministral-8b, groq-gptoss, gemini-flash, faux]
+        default: ministral-14b
       modele:
         description: Modèle Capella où écrire une copie
         type: choice
@@ -29,6 +29,7 @@ on:
 
 permissions:
   contents: read
+  models: read   # GitHub Models (plateforme github:), sans clé à créer
 
 jobs:
   demo:
@@ -42,6 +43,10 @@ jobs:
       MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,14 +57,19 @@ jobs:
       - name: Modèle IFE public
         if: inputs.modele == 'ife'
         run: git clone --depth 1 https://github.com/dbinfrago/Capella-IFE-sample.git ife
+      - name: Modèles du fournisseur et appel minimal
+        if: inputs.llm != 'faux'
+        continue-on-error: true
+        run: python -m sf8.diagnostic --modeles "$LLM" --appel "$LLM"
       - name: Chaîne d'agents
         run: |
+          set -o pipefail   # sans quoi tee masque l'échec de la chaîne et le run reste vert
           case "$MODELE" in
             vide) OPT=(--modele cas/modeles/vide/empty.aird) ;;
             ife)  OPT=(--modele "ife/In-Flight Entertainment System.aird") ;;
             *)    OPT=() ;;
           esac
-          python -m orchestration.run --cas "cas/definitions/$CAS.json" --llm "$LLM" --auto accord \
+          python -u -m orchestration.run --cas "cas/definitions/$CAS.json" --llm "$LLM" --auto accord \
             --max-corrections "$MAX_CORRECTIONS" --sortie sorties "${OPT[@]}" 2>&1 | tee journal.txt
       - name: Résumé
         if: always()

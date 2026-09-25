@@ -46,7 +46,7 @@ Renseigner au moins `MISTRAL_API_KEY` (clé gratuite sur console.mistral.ai). Gr
 (local, sans clé) sont aussi disponibles, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est
 jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel mistral-small`
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel ministral-14b`
 
 Derrière un proxy d'entreprise, définir `HTTPS_PROXY` avant de lancer : il est pris en compte.
 
@@ -70,7 +70,7 @@ dans le Capella qui ouvre la copie.
 Options utiles :
 - `--llm faux` : démo sans réseau ni clé
 - `--modele cas/modeles/vide/empty.aird` : essai de l'export Capella sur un modèle vide
-- `--llm groq-llama70b` : autre fournisseur
+- `--llm groq-gptoss` : autre fournisseur
 - `--auto accord` : sans saisie
 - `--max-corrections 3` : borne de la boucle de correction
 
@@ -104,14 +104,31 @@ avec `--modele` le modèle d'où vient l'entrée.
 
 Dans ce mode, lancer le workflow vaut accord de l'ingénieur (`--auto accord`).
 
+## Interface de validation (conversation)
+
+```
+streamlit run interface/app.py
+```
+S'ouvre dans le navigateur (http://localhost:8501). Écrivez le besoin (scénario S1) ou collez les exigences,
+une par ligne (« - Le système doit ... », scénario S2), ou partez d'un cas prêt dans le panneau de gauche.
+L'assistant répond avec la proposition : capacités, fonctions, échanges, chaînes, exigences et leurs fonctions
+sources, anomalies SF3. Répondez **ok** pour valider et télécharger les exports ; tout autre message est un
+refus, transmis aux agents comme correction. Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+
 ## Comparer les LLM gratuits
 
 ```
-python -m benchmark.graphe --fournisseurs mistral-small groq-llama70b gemini-flash --runs 2
+python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss gemini-flash --runs 2
 ```
 Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien valider ni écrire. Le tableau
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
 et F1. Depuis GitHub : onglet *Actions* > *benchmark LLM*. `--fournisseurs faux` vérifie l'outil sans clé.
+
+Tout modèle proposé par une plateforme se teste sans modifier le code, avec `plateforme:modele` :
+```
+python -m sf8.diagnostic --modeles groq          # liste des modèles (mistral, groq, gemini)
+python -m benchmark.graphe --fournisseurs groq:qwen/qwen3.8-27b mistral:magistral-small-latest
+```
 
 ## Modèles locaux (Ollama)
 

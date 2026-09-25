@@ -41,7 +41,7 @@ def test_exigence_orpheline():
 
 def test_lien_vers_fonction_inventee():
     r = controler(etat(liens=[{"exigence": "REQ-001", "fonction": "FCT-999"}]))
-    assert "REF_INCONNUE" in codes(r)
+    assert "REF_INCONNUE" in codes(r) and r.bloquant   # impossible à écrire dans Capella
 
 def test_uuid_absent_du_modele():
     f = [{"id": "FCT-001", "nom": "a", "uuid_capella": "abc"}, VALIDE["fonctions"][1]]

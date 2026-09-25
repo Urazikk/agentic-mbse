@@ -23,7 +23,7 @@ SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la
   "exigences": [{"id": "REQ-001", "nom": str, "texte": str}],
   "liens":     [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}]
 }
-Règles : reprends le texte des exigences fournies ; si aucune n'est fournie, rédige les exigences système
+Règles : reprends le texte et l'identifiant (REQ-nnn) de chaque exigence fournie, sans en fusionner ; si aucune n'est fournie, rédige les exigences système
 à partir des fonctions du modèle SA (« Le système doit ... ») ; chaque exigence est reliée à au moins une
 fonction existante du modèle SA ; n'invente pas d'identifiant de fonction ; les liens vont dans la liste
 "liens", pas à l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON."""
@@ -40,7 +40,9 @@ CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles im
 
 
 def _exigences(cas: dict) -> str:
-    return "\n".join(f"- {e}" for e in cas.get("exigences_fournies", [])) or "(aucune)"
+    """Exigences fournies numérotées REQ-001... : l'agent Exigences garde ces identifiants (traçabilité)."""
+    return "\n".join(f"- REQ-{i:03d} : {e}" for i, e in enumerate(cas.get("exigences_fournies", []), 1)) \
+        or "(aucune)"
 
 
 def _retour(retour: str) -> str:

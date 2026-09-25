@@ -49,7 +49,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 ## État du code
 - `sf3/etat.py` : schéma pydantic de l'état partagé `EtatSRD`. IDs `CAP|FCT|EXC|CHN|REQ-nnn`.
   C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
-- `sf3/controles.py` : contrôles niveau 1 structure (bloquant) et niveau 2 traçabilité (correction
+- `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
+  ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
   demandée). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
@@ -68,11 +69,15 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
-  (`cas/references/ife_sa.json`). Le modèle drone AIDA (IRT Saint Exupéry) reste à télécharger.
-  Aucun modèle officiel ne contient d'exigences liées : la référence d'exigences drone est à rédiger.
+  (`cas/references/ife_sa.json`) et modèle drone AIDA (IRT Saint Exupéry, CC BY-SA 4.0, `cas/references/aida_sa.json`,
+  cas `aida_s1/s2/s3` ; `aida_s2` = 27 vraies exigences système, F1 mesurable en S2).
+  Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : référence d'équipe
+  `cas/references/aida_s2_liens.json` (19 exigences notées sur 27, validée par Simon le 25/09) ; le comparateur et le benchmark
+  mesurent le F1 des liens. En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants.
 - `benchmark/` : `run.py` note une réponse brute unique par modèle ; `graphe.py` fait passer chaque LLM par
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
-  exigences liées, F1) et écrit CSV + tableau Markdown. Workflow manuel `benchmark-llm.yml`.
+  exigences liées, F1) et écrit CSV (ligne à ligne) + tableau Markdown. Workflow manuel `benchmark-llm.yml` : un job par modèle en parallèle,
+  puis `--fusionner` assemble un tableau unique.
   Jamais lancé sur une vraie API à ce jour.
 - `orchestration/` (SF6) : squelette LangGraph S2 qui tourne avec un faux LLM. Nœuds dans `noeuds.py`
   (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
@@ -99,17 +104,29 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Reprise (SF4) : `run.py --differer` (ou « plus tard ») s'arrête à la pause humaine ; checkpointer SQLite
   `sorties/reprise.sqlite` et paramètres du run dans `sorties/reprise/<id>.json` ; `--reprendre <id>`
   reprend sans rappeler les agents.
-- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `mistral-small`, soit
-  `mistral-small-latest`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
-  compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé. Défaut : `mistral-small`.
-  Clés dans `.env` (modèle : `.env.exemple`). Jamais testé sur une vraie API à ce jour.
-- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel mistral-small]` vérifie Python, dépendances,
+- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `ministral-14b`, soit
+  `ministral-14b-latest`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+  compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé.
+  Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
+  `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
+  cerebras, github (GitHub Models, jeton GitHub en CI) ; `sf8.diagnostic --modeles groq` liste les modèles réels.
+  Clés dans `.env` (modèle : `.env.exemple`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
+  tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) :
+  S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, 2 appels) et `ministral-14b` (3 corrections,
+  8 appels, 2 min 30) ; copie Capella relue OK. Offre gratuite Mistral : mistral-small refusé (429), mistral-large
+  hors offre (403), ministral-8b trop faible (référence inconnue jamais corrigée). Gemini : 5 requêtes par minute, 503.
+- `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
+  `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces ou
+  « doit » -> S2, sinon S1 ; « ok » = accord, tout autre message = refus commenté) ; même stockage de reprise que
+  `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; habillage d'après la maquette Claude Design
+  (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
+- `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (100 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (122 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

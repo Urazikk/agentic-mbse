@@ -11,7 +11,7 @@ import requests
 from sf3.controles import charger, controler
 from sf3.etat import EtatSRD
 from cas.comparateur import comparer
-from .fournisseurs import FOURNISSEURS, disponibles
+from .fournisseurs import disponibles, resoudre
 from .prompts import SYSTEME, utilisateur
 
 CHAMPS = ["cas", "fournisseur", "modele", "run", "statut", "latence_s", "tokens_in", "tokens_out",
@@ -20,7 +20,7 @@ CHAMPS = ["cas", "fournisseur", "modele", "run", "statut", "latence_s", "tokens_
 
 
 def appeler(nom: str, messages: list[dict], timeout: int = 180) -> tuple[str, dict, float]:
-    f = FOURNISSEURS[nom]
+    f = resoudre(nom)
     headers = {"Content-Type": "application/json"}
     if f["cle"]:
         headers["Authorization"] = f"Bearer {os.environ[f['cle']]}"
@@ -79,7 +79,7 @@ def main():
       messages = [{"role": "system", "content": SYSTEME}, {"role": "user", "content": utilisateur(cas, modele)}]
       for nom in noms:
         for i in range(1, a.runs + 1):
-            ligne = {"cas": nom_cas, "fournisseur": nom, "modele": FOURNISSEURS[nom]["modele"], "run": i}
+            ligne = {"cas": nom_cas, "fournisseur": nom, "modele": resoudre(nom)["modele"], "run": i}
             try:
                 texte, usage, dt = appeler(nom, messages)
                 (sortie / f"{stamp}_{nom_cas}_{nom}_{i}.json").write_text(texte, encoding="utf-8")

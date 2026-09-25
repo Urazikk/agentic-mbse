@@ -1,0 +1,957 @@
+{
+  "scenario": "S3",
+  "besoin": "Drone d'inspection d'un avion de ligne avant le vol, au parking de l'aéroport, pour assister le pilote lors du tour de l'avion : photos et vidéos des points d'inspection, détection d'anomalies et de givre, rapport de mission, sous le contrôle d'un télépilote.",
+  "capacites": [
+    {
+      "id": "CAP-001",
+      "nom": "Inspecter l'avion manuellement",
+      "source": "import",
+      "uuid_capella": "9cdceca2-d72b-4f14-b95f-c2f0a8349f09",
+      "fonctions": [
+        "FCT-005",
+        "FCT-004",
+        "FCT-002",
+        "FCT-001",
+        "FCT-003",
+        "FCT-008",
+        "FCT-019",
+        "FCT-022",
+        "FCT-017",
+        "FCT-009",
+        "FCT-010",
+        "FCT-018",
+        "FCT-012",
+        "FCT-013",
+        "FCT-016"
+      ]
+    },
+    {
+      "id": "CAP-002",
+      "nom": "Inspecter l'avion automatiquement",
+      "source": "import",
+      "uuid_capella": "affdd613-67a6-4cca-b02f-10e82adfc2c3",
+      "fonctions": [
+        "FCT-002",
+        "FCT-019",
+        "FCT-012",
+        "FCT-004",
+        "FCT-017",
+        "FCT-003",
+        "FCT-010",
+        "FCT-018",
+        "FCT-009",
+        "FCT-005",
+        "FCT-013"
+      ]
+    },
+    {
+      "id": "CAP-003",
+      "nom": "Détecter les anomalies",
+      "source": "import",
+      "uuid_capella": "39a5cf03-8912-4075-8c0e-7f48eefab6ef",
+      "fonctions": [
+        "FCT-005",
+        "FCT-007",
+        "FCT-020",
+        "FCT-010",
+        "FCT-009",
+        "FCT-015"
+      ]
+    },
+    {
+      "id": "CAP-004",
+      "nom": "Localiser les zones de givre sur l'avion",
+      "source": "import",
+      "uuid_capella": "aecde5d8-1aa0-4144-a454-23e2534ea11e",
+      "fonctions": [
+        "FCT-010",
+        "FCT-005",
+        "FCT-020",
+        "FCT-007",
+        "FCT-009"
+      ]
+    },
+    {
+      "id": "CAP-005",
+      "nom": "Produire le rapport de mission",
+      "source": "import",
+      "uuid_capella": "f713e6e7-94af-4433-88a9-d4eed0f8fb18",
+      "fonctions": [
+        "FCT-011",
+        "FCT-007"
+      ]
+    },
+    {
+      "id": "CAP-006",
+      "nom": "Surveiller l'état d'AIDA",
+      "source": "import",
+      "uuid_capella": "258906b5-c6a0-4248-8770-5fd98957683d",
+      "fonctions": [
+        "FCT-022",
+        "FCT-018",
+        "FCT-009",
+        "FCT-004",
+        "FCT-006",
+        "FCT-003",
+        "FCT-002"
+      ]
+    },
+    {
+      "id": "CAP-007",
+      "nom": "Atténuer les pannes d'AIDA",
+      "source": "import",
+      "uuid_capella": "09a39644-954a-4219-a665-dcd9574c0300",
+      "fonctions": [
+        "FCT-022",
+        "FCT-018",
+        "FCT-009",
+        "FCT-004",
+        "FCT-006",
+        "FCT-003",
+        "FCT-013",
+        "FCT-016"
+      ]
+    },
+    {
+      "id": "CAP-008",
+      "nom": "Protéger l'environnement du drone",
+      "source": "import",
+      "uuid_capella": "2f318e22-6a45-40ab-bd2a-5902d6e6de75",
+      "fonctions": [
+        "FCT-012"
+      ]
+    },
+    {
+      "id": "CAP-009",
+      "nom": "Obtenir des informations visuelles sur l'état de l'avion",
+      "source": "import",
+      "uuid_capella": "fdd6b3f3-59ae-4b89-8a12-bd8e1035fa95",
+      "fonctions": [
+        "FCT-005",
+        "FCT-010",
+        "FCT-009",
+        "FCT-004",
+        "FCT-022",
+        "FCT-007"
+      ]
+    },
+    {
+      "id": "CAP-010",
+      "nom": "Mettre à niveau",
+      "source": "import",
+      "uuid_capella": "d6312738-5bca-41f4-a606-302deb7a8396",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-011",
+      "nom": "Réparer",
+      "source": "import",
+      "uuid_capella": "c752a75d-25f7-4809-80fe-b067213cf675",
+      "fonctions": []
+    },
+    {
+      "id": "CAP-012",
+      "nom": "Consulter le journal des événements",
+      "source": "import",
+      "uuid_capella": "7d2071f8-72ae-43ca-be17-c496f57db32f",
+      "fonctions": []
+    }
+  ],
+  "fonctions": [
+    {
+      "id": "FCT-001",
+      "nom": "Fournir les informations d'identification directe à distance",
+      "source": "import",
+      "uuid_capella": "024d43b0-8d29-4c77-b9aa-11ee82f8caee",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-002",
+      "nom": "Définir la mission",
+      "source": "import",
+      "uuid_capella": "b047a4b7-9350-4922-b3c9-7c9d69cde8ba",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-003",
+      "nom": "Fournir les données de navigation du drone",
+      "source": "import",
+      "uuid_capella": "0db91799-f533-4e2d-8631-75dd64382f02",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-004",
+      "nom": "Piloter les mouvements du drone",
+      "source": "import",
+      "uuid_capella": "122c28f5-56c8-447c-b21b-f8a4d0509f33",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-005",
+      "nom": "Acquérir des informations visuelles",
+      "source": "import",
+      "uuid_capella": "fb34cdd9-f896-4a88-af84-7b210862d835",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-006",
+      "nom": "Détecter les pannes d'AIDA",
+      "source": "import",
+      "uuid_capella": "77c2decd-9e20-4d5d-a921-b3bb4f6cf19e",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-007",
+      "nom": "Analyser les informations visuelles acquises",
+      "source": "import",
+      "uuid_capella": "f098bb01-c9c7-409a-8ad2-39f76699fa59",
+      "parent": null,
+      "allouee_a": "Systeme"
+    },
+    {
+      "id": "FCT-008",
+      "nom": "Autoriser l'exploitation du drone",
+      "source": "import",
+      "uuid_capella": "f146aa7c-bfe2-4020-a701-9e98b3b9b37f",
+      "parent": null,
+      "allouee_a": "Contrôle aérien et autorités aéroportuaires"
+    },
+    {
+      "id": "FCT-009",
+      "nom": "Générer les conditions d'environnement",
+      "source": "import",
+      "uuid_capella": "6666f2d1-525a-4f61-b633-e0f944f21661",
+      "parent": null,
+      "allouee_a": "Environnement du drone"
+    },
+    {
+      "id": "FCT-010",
+      "nom": "Produire l'état physique de l'avion",
+      "source": "import",
+      "uuid_capella": "fe1f3a1f-3827-4d95-9fdd-3a7a3453543f",
+      "parent": null,
+      "allouee_a": "Avion"
+    },
+    {
+      "id": "FCT-011",
+      "nom": "Stocker le rapport de mission",
+      "source": "import",
+      "uuid_capella": "50e6bf63-cd96-4c37-9169-f7a92734880f",
+      "parent": null,
+      "allouee_a": "Base de données de la compagnie"
+    },
+    {
+      "id": "FCT-012",
+      "nom": "Stocker les données des missions",
+      "source": "import",
+      "uuid_capella": "90552b63-523c-4b58-a8d6-6333760f3ec7",
+      "parent": null,
+      "allouee_a": "Base de données de la compagnie"
+    },
+    {
+      "id": "FCT-013",
+      "nom": "Interagir avec le drone",
+      "source": "import",
+      "uuid_capella": "9e7a01d8-7e85-4733-b956-bd9f7c5f553c",
+      "parent": null,
+      "allouee_a": "Environnement du drone"
+    },
+    {
+      "id": "FCT-014",
+      "nom": "Réparer AIDA",
+      "source": "import",
+      "uuid_capella": "e2db46af-edfc-4374-900f-8e3ee3db91a1",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-015",
+      "nom": "Décider et réaliser les actions correctives",
+      "source": "import",
+      "uuid_capella": "f493a093-2342-4dc4-b12c-63958e9603ac",
+      "parent": null,
+      "allouee_a": "Équipage de l'avion"
+    },
+    {
+      "id": "FCT-016",
+      "nom": "Percevoir l'attitude, la position et la vitesse du drone",
+      "source": "import",
+      "uuid_capella": "2801b509-9826-468c-9a41-c1c5c5e23889",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-017",
+      "nom": "Sélectionner le mode de pilotage",
+      "source": "import",
+      "uuid_capella": "8f2a0720-d327-4e83-b4bf-adb691253461",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-018",
+      "nom": "Visualiser l'état de la mission",
+      "source": "import",
+      "uuid_capella": "aee15896-9881-44e6-937c-fc3acce9a873",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-019",
+      "nom": "Programmer la mission",
+      "source": "import",
+      "uuid_capella": "696858b5-7dc7-47d0-a939-adcb641d1b5b",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-020",
+      "nom": "Visualiser les résultats de la mission",
+      "source": "import",
+      "uuid_capella": "1d0f1e7d-7e8f-46f7-98aa-d9917ee88d44",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-021",
+      "nom": "Demander le journal des événements",
+      "source": "import",
+      "uuid_capella": "e7450686-b56e-4a3e-a18e-343c3409e727",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    },
+    {
+      "id": "FCT-022",
+      "nom": "Fournir les commandes manuelles de mouvement",
+      "source": "import",
+      "uuid_capella": "64625015-589d-43f1-af42-a79d8db2c3ee",
+      "parent": null,
+      "allouee_a": "Télépilote"
+    }
+  ],
+  "echanges": [
+    {
+      "id": "EXC-001",
+      "nom": "État physique de l'avion",
+      "source": "import",
+      "uuid_capella": "dc8fc3ef-c428-4c53-86d2-9139856ec15e",
+      "source_fct": "FCT-010",
+      "cible_fct": "FCT-005"
+    },
+    {
+      "id": "EXC-002",
+      "nom": "Paramètres de mission",
+      "source": "import",
+      "uuid_capella": "641cc856-451f-4da4-8f36-322859a2a8fc",
+      "source_fct": "FCT-019",
+      "cible_fct": "FCT-002"
+    },
+    {
+      "id": "EXC-003",
+      "nom": "Requête de données de mission",
+      "source": "import",
+      "uuid_capella": "fc00deaf-2fff-40ae-b3d8-fc3c6024a905",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-012"
+    },
+    {
+      "id": "EXC-004",
+      "nom": "Données de mission",
+      "source": "import",
+      "uuid_capella": "d45f8b54-0c3a-4d01-ad26-214ad4e99782",
+      "source_fct": "FCT-012",
+      "cible_fct": "FCT-002"
+    },
+    {
+      "id": "EXC-005",
+      "nom": "Commandes manuelles de mouvement",
+      "source": "import",
+      "uuid_capella": "763fa0d4-e61f-49c6-9b97-d12fbc047b37",
+      "source_fct": "FCT-022",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-006",
+      "nom": "État de la mission",
+      "source": "import",
+      "uuid_capella": "5c8566a5-7e4c-4afa-9125-6da3cfc95b17",
+      "source_fct": "FCT-004",
+      "cible_fct": "FCT-018"
+    },
+    {
+      "id": "EXC-007",
+      "nom": "Mode de pilotage",
+      "source": "import",
+      "uuid_capella": "a027dc65-5c07-4044-a15e-3fc58ad48ccf",
+      "source_fct": "FCT-017",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-008",
+      "nom": "Informations de mission affichées",
+      "source": "import",
+      "uuid_capella": "de23b579-35aa-42eb-9565-311c27f6e9d2",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-019"
+    },
+    {
+      "id": "EXC-009",
+      "nom": "Poussée et couple globaux",
+      "source": "import",
+      "uuid_capella": "1bf758a3-54fa-4dc8-902f-df47e3ae8bd3",
+      "source_fct": "FCT-004",
+      "cible_fct": "FCT-013"
+    },
+    {
+      "id": "EXC-010",
+      "nom": "Plan de vol",
+      "source": "import",
+      "uuid_capella": "cb7a1f36-b07e-4b39-affc-eaf91421a077",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-011",
+      "nom": "Zone de vol",
+      "source": "import",
+      "uuid_capella": "211e7005-5aa1-45e5-aa36-4aed95924441",
+      "source_fct": "FCT-002",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-012",
+      "nom": "Position du drone",
+      "source": "import",
+      "uuid_capella": "dbdf3195-d39b-4f25-b3c4-304ef4eda723",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-013",
+      "nom": "Attitude du drone",
+      "source": "import",
+      "uuid_capella": "83ca5460-188f-45ba-b437-bd62a7df4377",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-014",
+      "nom": "Obstacle détecté",
+      "source": "import",
+      "uuid_capella": "b6500f9f-c289-46e4-9521-9dd246a73014",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-015",
+      "nom": "Données d'identification directe à distance",
+      "source": "import",
+      "uuid_capella": "40c8377f-84d5-4eaa-bcfa-e1f75d5d5a4c",
+      "source_fct": "FCT-001",
+      "cible_fct": "FCT-008"
+    },
+    {
+      "id": "EXC-016",
+      "nom": "Position du drone",
+      "source": "import",
+      "uuid_capella": "7e008816-38f3-42e4-ac3d-8c8e8c81f6f0",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-001"
+    },
+    {
+      "id": "EXC-017",
+      "nom": "Conditions d'environnement",
+      "source": "import",
+      "uuid_capella": "764923db-e6b6-4936-bc0b-00aefda1a0a9",
+      "source_fct": "FCT-009",
+      "cible_fct": "FCT-005"
+    },
+    {
+      "id": "EXC-018",
+      "nom": "Conditions d'environnement",
+      "source": "import",
+      "uuid_capella": "eaa87e3f-ce01-4e96-988d-667147bbebc9",
+      "source_fct": "FCT-009",
+      "cible_fct": "FCT-003"
+    },
+    {
+      "id": "EXC-019",
+      "nom": "Commande manuelle d'acquisition visuelle",
+      "source": "import",
+      "uuid_capella": "3cd5f6e7-b4fb-4190-8717-d10124fd04c5",
+      "source_fct": "FCT-022",
+      "cible_fct": "FCT-005"
+    },
+    {
+      "id": "EXC-020",
+      "nom": "Sélection de séquence automatique",
+      "source": "import",
+      "uuid_capella": "b93e552a-619f-482d-9944-1f0c14f08352",
+      "source_fct": "FCT-019",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-021",
+      "nom": "Lancement de séquence automatique",
+      "source": "import",
+      "uuid_capella": "e8e9f550-83b7-47c1-b8e1-7219abcaf121",
+      "source_fct": "FCT-019",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-022",
+      "nom": "État physique de l'avion",
+      "source": "import",
+      "uuid_capella": "a80a3999-8afb-4ce1-9ad6-4ffc2bd06dc8",
+      "source_fct": "FCT-010",
+      "cible_fct": "FCT-003"
+    },
+    {
+      "id": "EXC-023",
+      "nom": "Position de l'avion détectée",
+      "source": "import",
+      "uuid_capella": "f52d70e7-70ef-4dde-ab64-02bdf235224c",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-002"
+    },
+    {
+      "id": "EXC-024",
+      "nom": "Commande automatique d'acquisition visuelle",
+      "source": "import",
+      "uuid_capella": "981785e5-c4a0-48a5-ace3-b06410fee32b",
+      "source_fct": "FCT-004",
+      "cible_fct": "FCT-005"
+    },
+    {
+      "id": "EXC-025",
+      "nom": "Confirmation d'acquisition",
+      "source": "import",
+      "uuid_capella": "59242088-f137-483d-9f2b-2155ff96eb77",
+      "source_fct": "FCT-005",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-026",
+      "nom": "Commandes manuelles de mouvement acquises",
+      "source": "import",
+      "uuid_capella": "cb88b937-bb0a-4390-ba08-66ec0fceedf1",
+      "source_fct": "FCT-004",
+      "cible_fct": "FCT-006"
+    },
+    {
+      "id": "EXC-027",
+      "nom": "Engagement du retour au point de départ",
+      "source": "import",
+      "uuid_capella": "73a48a11-5b95-467c-80a9-de695d05d6e8",
+      "source_fct": "FCT-006",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-028",
+      "nom": "Demande de mode de pilotage sur panne",
+      "source": "import",
+      "uuid_capella": "59d07766-0403-4e48-ad87-e4e341988b12",
+      "source_fct": "FCT-006",
+      "cible_fct": "FCT-004"
+    },
+    {
+      "id": "EXC-029",
+      "nom": "Panne détectée",
+      "source": "import",
+      "uuid_capella": "8a862aa5-30f1-4b40-99a0-7c5a846f6b7c",
+      "source_fct": "FCT-006",
+      "cible_fct": "FCT-018"
+    },
+    {
+      "id": "EXC-030",
+      "nom": "Position du drone",
+      "source": "import",
+      "uuid_capella": "6bd593b9-732a-46ed-950e-dce598d0b466",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-006"
+    },
+    {
+      "id": "EXC-031",
+      "nom": "Attitude du drone",
+      "source": "import",
+      "uuid_capella": "ca00ea7d-43b2-4009-87fd-3cdf2bc587ab",
+      "source_fct": "FCT-003",
+      "cible_fct": "FCT-006"
+    },
+    {
+      "id": "EXC-032",
+      "nom": "Vidéo en direct du point de vue du drone",
+      "source": "import",
+      "uuid_capella": "499f4765-bf80-4369-bdfc-5afb248fe7f4",
+      "source_fct": "FCT-005",
+      "cible_fct": "FCT-018"
+    },
+    {
+      "id": "EXC-033",
+      "nom": "Informations collectées sur l'avion",
+      "source": "import",
+      "uuid_capella": "c8f03407-bffa-4518-840f-6d1cd86ac578",
+      "source_fct": "FCT-005",
+      "cible_fct": "FCT-007"
+    },
+    {
+      "id": "EXC-034",
+      "nom": "Résultats d'inspection affichés",
+      "source": "import",
+      "uuid_capella": "ca41b4d8-e7ea-43d5-a025-7507a4ace03e",
+      "source_fct": "FCT-007",
+      "cible_fct": "FCT-020"
+    },
+    {
+      "id": "EXC-035",
+      "nom": "Rapport de mission",
+      "source": "import",
+      "uuid_capella": "07e9edbe-f715-4627-8570-5586a2501530",
+      "source_fct": "FCT-007",
+      "cible_fct": "FCT-011"
+    },
+    {
+      "id": "EXC-036",
+      "nom": "État connu de l'avion",
+      "source": "import",
+      "uuid_capella": "68e39318-a49c-4751-8df7-5aa2a49cb7d7",
+      "source_fct": "FCT-020",
+      "cible_fct": "FCT-015"
+    },
+    {
+      "id": "EXC-037",
+      "nom": "Demande du journal des événements",
+      "source": "import",
+      "uuid_capella": "e497c3bd-8575-4ff5-a941-b10a77ece082",
+      "source_fct": "FCT-021",
+      "cible_fct": "FCT-006"
+    },
+    {
+      "id": "EXC-038",
+      "nom": "Journal des événements",
+      "source": "import",
+      "uuid_capella": "7222e6ff-d688-47ee-ab96-e9bff250c69f",
+      "source_fct": "FCT-006",
+      "cible_fct": "FCT-021"
+    },
+    {
+      "id": "EXC-039",
+      "nom": "Attitude et position réelles du drone",
+      "source": "import",
+      "uuid_capella": "dbafa4e0-3d31-49e4-948d-98d381e5779a",
+      "source_fct": "FCT-013",
+      "cible_fct": "FCT-009"
+    },
+    {
+      "id": "EXC-040",
+      "nom": "Attitude, position et vitesse perçues du drone",
+      "source": "import",
+      "uuid_capella": "79cacff2-feb5-4921-8d88-13e801abf7e5",
+      "source_fct": "FCT-016",
+      "cible_fct": "FCT-022"
+    },
+    {
+      "id": "EXC-041",
+      "nom": "Attitude, position et vitesse perçues du drone",
+      "source": "import",
+      "uuid_capella": "d3d52031-b19a-4af8-928d-63cea216937a",
+      "source_fct": "FCT-016",
+      "cible_fct": "FCT-017"
+    },
+    {
+      "id": "EXC-042",
+      "nom": "Attitude et position réelles du drone",
+      "source": "import",
+      "uuid_capella": "3b8f3427-e4d9-49d0-9715-2daa1347b44b",
+      "source_fct": "FCT-013",
+      "cible_fct": "FCT-016"
+    }
+  ],
+  "chaines": [
+    {
+      "id": "CHN-001",
+      "nom": "Boucle de contrôle d'attitude",
+      "source": "import",
+      "uuid_capella": "da224b26-ad13-4069-9597-7965f9991323",
+      "fonctions": [
+        "FCT-004",
+        "FCT-013",
+        "FCT-009",
+        "FCT-003"
+      ],
+      "capacite": null
+    },
+    {
+      "id": "CHN-002",
+      "nom": "Boucle de contrôle de position",
+      "source": "import",
+      "uuid_capella": "e23213c9-64a3-4d7f-9033-351eb706dd85",
+      "fonctions": [
+        "FCT-004"
+      ],
+      "capacite": null
+    },
+    {
+      "id": "CHN-003",
+      "nom": "Boucle de pilotage",
+      "source": "import",
+      "uuid_capella": "2cf778f9-f89d-4222-aa71-1c0843b5dde3",
+      "fonctions": [
+        "FCT-004",
+        "FCT-017",
+        "FCT-022",
+        "FCT-013",
+        "FCT-016"
+      ],
+      "capacite": null
+    }
+  ],
+  "exigences": [
+    {
+      "id": "REQ-001",
+      "nom": "Exigence AIDA 1",
+      "texte": "Le système AIDA doit fournir les informations suivantes pour assister la visite pré-vol : photos et vidéos des différents points d'inspection définis dans la procédure standard de visite pré-vol ; analyse de la conformité de l'état de l'avion et détection des écarts ; analyse de l'état de givrage de l'avion."
+    },
+    {
+      "id": "REQ-002",
+      "nom": "Exigence AIDA 2",
+      "texte": "Le système AIDA doit être un système d'aéronef sans équipage à bord (UAS)."
+    },
+    {
+      "id": "REQ-003",
+      "nom": "Exigence AIDA 3",
+      "texte": "Le système AIDA doit réaliser l'inspection de l'avion dans le temps d'un tour avion (walk-around) habituel."
+    },
+    {
+      "id": "REQ-004",
+      "nom": "Exigence AIDA 4",
+      "texte": "Le système AIDA doit réaliser la visite pré-vol d'un avion civil dans l'environnement habituel d'une porte d'embarquement d'aéroport commercial. Les opérations suivantes peuvent se dérouler en même temps : embarquement et débarquement des passagers et du fret, avitaillement en carburant, nettoyage, commissariat, dégivrage."
+    },
+    {
+      "id": "REQ-005",
+      "nom": "Exigence AIDA 5",
+      "texte": "Le système AIDA doit réaliser l'inspection de l'avion dans les conditions d'environnement suivantes : de jour comme de nuit ; vent limité (moins de 20 nœuds, à confirmer) ; sans précipitations (pluie, neige, grêle)."
+    },
+    {
+      "id": "REQ-006",
+      "nom": "Exigence AIDA 6",
+      "texte": "Le système AIDA doit respecter la réglementation UAS applicable : règlement d'exécution (UE) 2019/947 du 24 mai 2019 concernant les règles et procédures applicables à l'exploitation d'aéronefs sans équipage à bord, modifié par le règlement 2020/639 ; règlement délégué (UE) 2019/945 du 12 mars 2019 relatif aux systèmes d'aéronefs sans équipage à bord et aux exploitants de pays tiers, modifié par le règlement 2020/746."
+    },
+    {
+      "id": "REQ-007",
+      "nom": "Exigence AIDA 7",
+      "texte": "Le système AIDA doit respecter la condition spéciale SC-RPAS1309-03 (équipements, systèmes et installations)."
+    },
+    {
+      "id": "REQ-008",
+      "nom": "Exigence AIDA 8",
+      "texte": "Le système AIDA doit être conçu de sorte que la condition de panne « drone incontrôlé, conduisant le drone dans une zone non autorisée », classée catastrophique, ait un taux de panne inférieur à 10-8 par heure de vol et ne résulte pas d'une panne simple."
+    },
+    {
+      "id": "REQ-009",
+      "nom": "Exigence AIDA 9",
+      "texte": "Le système AIDA doit être conçu de sorte que la condition de panne « drone incontrôlé, conduisant le drone dans une zone non autorisée », classée catastrophique, ait un taux de panne inférieur à 10-8 par heure de vol et ne résulte pas d'une panne simple."
+    },
+    {
+      "id": "REQ-010",
+      "nom": "Exigence AIDA 10",
+      "texte": "Le système AIDA doit être conçu de sorte que la condition de panne « perte d'une capacité du drone conduisant à l'abandon de la mission », classée majeure, ait un taux de panne inférieur à 10-4 par heure de vol."
+    },
+    {
+      "id": "REQ-011",
+      "nom": "Exigence AIDA 11",
+      "texte": "Le système AIDA doit être conçu de sorte que la condition de panne « perte d'une capacité du drone conduisant à l'abandon de la mission », classée majeure, ait un taux de panne inférieur à 10-4 par heure de vol."
+    },
+    {
+      "id": "REQ-012",
+      "nom": "Exigence AIDA 12",
+      "texte": "Lorsque le drone est en exploitation, le système AIDA doit diffuser une identification directe à distance qui : permet le chargement du numéro d'enregistrement de l'exploitant UAS conformément à l'article 14 du règlement d'exécution (UE) 2019/947, exclusivement par la procédure du système d'enregistrement ; assure, en temps réel pendant toute la durée du vol, la diffusion périodique directe depuis l'aéronef, par un protocole de transmission ouvert et documenté, des données suivantes, de façon qu'elles puissent être reçues directement par les appareils mobiles existants à portée : le numéro d'enregistrement de l'exploitant UAS, le numéro de série physique unique de l'aéronef conforme à la norme ANSI/CTA-2063, la position géographique de l'aéronef et sa hauteur au-dessus du sol ou du point de décollage, la route mesurée dans le sens horaire depuis le nord vrai et la vitesse sol de l'aéronef, la position géographique du télépilote ou, à défaut, du point de décollage ; garantit que l'utilisateur ne peut pas modifier les données de position, de route, de vitesse et de numéro de série."
+    },
+    {
+      "id": "REQ-013",
+      "nom": "Exigence AIDA 13",
+      "texte": "Le système AIDA doit calculer la zone de vol autorisée et le plan de vol à partir des paramètres de mission fournis par le télépilote et des données de mission récupérées dans la base de données de la compagnie aérienne."
+    },
+    {
+      "id": "REQ-014",
+      "nom": "Exigence AIDA 14",
+      "texte": "En mode exécution de mission, le système AIDA doit calculer l'attitude et la vitesse angulaire du drone avec les performances suivantes : roulis : plage ±90°, précision 0,1°, résolution 0,01° ; tangage : plage ±90°, précision 0,1°, résolution 0,01° ; cap : plage ±180°, précision 0,1°, résolution 0,01° ; vitesse angulaire : plage ±360°/s, précision 0,1°/s, résolution 0,01°/s."
+    },
+    {
+      "id": "REQ-015",
+      "nom": "Exigence AIDA 15",
+      "texte": "En mode exécution de mission, le système AIDA doit calculer la position et la vitesse du drone avec la précision suivante : position 1 m ; vitesse 0,1 m/s."
+    },
+    {
+      "id": "REQ-016",
+      "nom": "Exigence AIDA 16",
+      "texte": "Le système AIDA doit fournir les modes de pilotage suivants : plan de vol (le drone exécute automatiquement la séquence choisie : plan de vol défini par le télépilote ou séquence prédéfinie parmi décollage, détection de l'avion, atterrissage, retour au point de départ) ; consigne de vitesse (le drone garde sa position et se déplace à la demande du télépilote, dont les commandes sont interprétées comme des consignes de vitesse) ; modes manuels (le drone stabilise son attitude, tangage et roulis nuls au cap courant, et se déplace à la demande du télépilote, dont les commandes sont interprétées comme des commandes de lacet, de tangage et de roulis)."
+    },
+    {
+      "id": "REQ-017",
+      "nom": "Exigence AIDA 17",
+      "texte": "En mode plan de vol, le système AIDA doit exécuter automatiquement le plan de vol défini par le télépilote."
+    },
+    {
+      "id": "REQ-018",
+      "nom": "Exigence AIDA 18",
+      "texte": "En mode stabilisation de position, le système AIDA doit maintenir le drone à sa position courante et le déplacer à la demande du télépilote (les commandes manuelles de mouvement sont interprétées comme des consignes de vitesse)."
+    },
+    {
+      "id": "REQ-019",
+      "nom": "Exigence AIDA 19",
+      "texte": "En mode manuel, le système AIDA doit stabiliser l'attitude du drone (tangage et roulis nuls, cap courant) et le déplacer à la demande du télépilote (les commandes manuelles de mouvement sont interprétées comme des commandes de vitesse de lacet, de tangage et de roulis)."
+    },
+    {
+      "id": "REQ-020",
+      "nom": "Exigence AIDA 20",
+      "texte": "Le système AIDA doit acquérir des photos ou des vidéos lorsque le télépilote commande une acquisition ou lorsque l'exécution du plan de vol l'exige."
+    },
+    {
+      "id": "REQ-021",
+      "nom": "Exigence AIDA 21",
+      "texte": "Le système AIDA doit détecter les pannes de mesure d'attitude et couper l'alimentation des moteurs lorsqu'une panne est détectée."
+    },
+    {
+      "id": "REQ-022",
+      "nom": "Exigence AIDA 22",
+      "texte": "Le système AIDA doit détecter les pannes de mesure d'altitude et couper l'alimentation des moteurs lorsqu'une panne est détectée."
+    },
+    {
+      "id": "REQ-023",
+      "nom": "Exigence AIDA 23",
+      "texte": "Le système AIDA doit détecter les pannes de contrôle du drone et couper l'alimentation des moteurs lorsqu'une panne est détectée."
+    },
+    {
+      "id": "REQ-024",
+      "nom": "Exigence AIDA 24",
+      "texte": "Le système AIDA doit détecter les pannes moteur et couper l'alimentation du moteur défaillant lorsqu'une panne est détectée."
+    },
+    {
+      "id": "REQ-025",
+      "nom": "Exigence AIDA 25",
+      "texte": "Le système AIDA doit analyser les photos et vidéos collectées pour détecter un état anormal de l'avion et le givrage."
+    },
+    {
+      "id": "REQ-026",
+      "nom": "Exigence AIDA 26",
+      "texte": "Le système AIDA doit échanger les informations suivantes avec la base de données de la compagnie aérienne : informations de définition de mission (de la base vers AIDA) : zone de vol, plan de vol associé ; rapport de mission (d'AIDA vers la base) : photos et vidéos acquises, résultats d'analyse."
+    },
+    {
+      "id": "REQ-027",
+      "nom": "Exigence AIDA 27",
+      "texte": "Le système AIDA doit fournir une interface d'échange avec le télépilote pour les informations suivantes : paramètres de mission (du télépilote vers AIDA) : référence de la zone de vol et du plan de vol par défaut, paramètres de personnalisation de la mission, validation de la définition de mission ; informations de mission (d'AIDA vers le télépilote) : visualisation de la zone de vol et du plan de vol ; sélection et lancement de séquence automatique (du télépilote vers AIDA) ; mode de pilotage, commandes manuelles de mouvement et commandes manuelles d'acquisition visuelle (du télépilote vers AIDA) ; état de la mission (d'AIDA vers le télépilote) : séquence choisie, avancement du plan de vol, informations du drone (position, vitesse, altitude, cap) ; pannes détectées du drone (d'AIDA vers le télépilote) ; vidéo en direct du point de vue du drone (d'AIDA vers le télépilote) ; résultats d'inspection : photos et vidéos acquises, résultats d'analyse ; demande du journal des événements (du télépilote vers AIDA) et journal des événements (d'AIDA vers le télépilote)."
+    }
+  ],
+  "liens": [
+    {
+      "exigence": "REQ-001",
+      "fonction": "FCT-005"
+    },
+    {
+      "exigence": "REQ-001",
+      "fonction": "FCT-007"
+    },
+    {
+      "exigence": "REQ-008",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-008",
+      "fonction": "FCT-006"
+    },
+    {
+      "exigence": "REQ-009",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-009",
+      "fonction": "FCT-006"
+    },
+    {
+      "exigence": "REQ-012",
+      "fonction": "FCT-001"
+    },
+    {
+      "exigence": "REQ-013",
+      "fonction": "FCT-002"
+    },
+    {
+      "exigence": "REQ-014",
+      "fonction": "FCT-003"
+    },
+    {
+      "exigence": "REQ-015",
+      "fonction": "FCT-003"
+    },
+    {
+      "exigence": "REQ-016",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-017",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-018",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-019",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-020",
+      "fonction": "FCT-005"
+    },
+    {
+      "exigence": "REQ-021",
+      "fonction": "FCT-006"
+    },
+    {
+      "exigence": "REQ-022",
+      "fonction": "FCT-006"
+    },
+    {
+      "exigence": "REQ-023",
+      "fonction": "FCT-006"
+    },
+    {
+      "exigence": "REQ-024",
+      "fonction": "FCT-006"
+    },
+    {
+      "exigence": "REQ-025",
+      "fonction": "FCT-007"
+    },
+    {
+      "exigence": "REQ-026",
+      "fonction": "FCT-002"
+    },
+    {
+      "exigence": "REQ-026",
+      "fonction": "FCT-007"
+    },
+    {
+      "exigence": "REQ-027",
+      "fonction": "FCT-002"
+    },
+    {
+      "exigence": "REQ-027",
+      "fonction": "FCT-004"
+    },
+    {
+      "exigence": "REQ-027",
+      "fonction": "FCT-005"
+    }
+  ],
+  "decisions": [],
+  "journal": [],
+  "iteration": 0
+}

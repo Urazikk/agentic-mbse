@@ -80,9 +80,9 @@ def test_compter_reparations():
                     "sortie_sa : 2 virgule(s)"]) == 22
 
 
-def test_fournisseur_par_defaut_mistral_small(monkeypatch):
+def test_fournisseur_par_defaut_mistral(monkeypatch):
     from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
     from orchestration.llm import creer_llm
-    assert PAR_DEFAUT == "mistral-small" and FOURNISSEURS[PAR_DEFAUT]["modele"] == "mistral-small-latest"
+    assert PAR_DEFAUT == "ministral-14b" and FOURNISSEURS[PAR_DEFAUT]["modele"] == "ministral-14b-latest"
     monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
-    assert creer_llm().bound.model_name == "mistral-small-latest"
+    assert creer_llm().bound.model_name == "ministral-14b-latest"

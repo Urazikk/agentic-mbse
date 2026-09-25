@@ -32,3 +32,15 @@ def test_resume_et_fichiers(tmp_path, monkeypatch, capsys):
     graphe.main()
     assert "| drone_s2_provisoire | faux | 2/2 | 3 |" in capsys.readouterr().out
     assert len(list(tmp_path.glob("*_graphe.csv"))) == 1 and len(list(tmp_path.glob("*_graphe.md"))) == 1
+
+
+def test_fusion_des_csv(tmp_path, monkeypatch, capsys):
+    """CI : un job par modèle, puis un tableau unique à partir de leurs CSV."""
+    for nom in ("a", "b"):
+        monkeypatch.setattr(sys, "argv", ["graphe", "--cas", str(DRONE), "--fournisseurs", "faux",
+                                          "--pause", "0", "--sortie", str(tmp_path / nom)])
+        graphe.main()
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", ["graphe", "--fusionner", str(tmp_path)])
+    graphe.main()
+    assert "| drone_s2_provisoire | faux | 2/2 | 3 |" in capsys.readouterr().out

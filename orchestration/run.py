@@ -10,7 +10,7 @@ Usage :
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
-LLM par défaut : mistral-small. Les clés API sont lues dans .env (voir .env.exemple).
+LLM par défaut : ministral-14b (Mistral, offre gratuite). Les clés API sont lues dans .env (voir .env.exemple).
 """
 from __future__ import annotations
 import argparse
@@ -23,7 +23,7 @@ from cas.comparateur import comparer
 from sf3.etat import EtatSRD
 from .faux_llm import REPONSES
 from .graphe import construire_graphe
-from .llm import PAR_DEFAUT, creer_llm
+from .llm import PAR_DEFAUT, creer_llm, erreur_api
 
 
 def afficher(pause: dict) -> None:
@@ -183,4 +183,10 @@ def evaluer(reference: str, etat: dict, dossier: pathlib.Path) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        message = erreur_api(e)
+        if message is None:
+            raise
+        raise SystemExit(f"Erreur LLM : {message}\n({type(e).__name__} : {e})")

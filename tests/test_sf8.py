@@ -37,3 +37,50 @@ def test_resume_ci(tmp_path, monkeypatch):
     texte = resume(tmp_path / "sorties", journal)
     assert "**Statut : exporte**" in texte and "| fonctions | 1.0 | 0.5 | 0.67 |" in texte
     assert "# Spécification système" in texte
+
+
+def test_lister_modeles(monkeypatch):
+    """--modeles : signale si le modèle configuré a disparu chez le fournisseur."""
+    class Reponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [{"id": "models/gemini-3.8-flash"}, {"id": "gemini-autre"}]}
+    monkeypatch.setenv("GEMINI_API_KEY", "cle-test")
+    monkeypatch.setattr("requests.get", lambda *a, **k: Reponse())
+    ok, msg = diagnostic.lister_modeles("gemini-flash")
+    assert ok and "gemini-autre" in msg
+    from benchmark.fournisseurs import FOURNISSEURS
+    monkeypatch.setitem(FOURNISSEURS, "gemini-flash",
+                        {"url": "u", "cle": "GEMINI_API_KEY", "modele": "gemini-2.5-flash"})
+    ok, msg = diagnostic.lister_modeles("gemini-flash")
+    assert not ok and "ABSENT" in msg
+
+
+def test_lister_modeles_plateforme_seule(monkeypatch):
+    class Reponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]}
+    monkeypatch.setenv("GROQ_API_KEY", "cle-test")
+    monkeypatch.setattr("requests.get", lambda *a, **k: Reponse())
+    ok, msg = diagnostic.lister_modeles("groq")
+    assert ok and "2 modèles" in msg and "qwen/qwen3.8-27b" in msg
+
+
+def test_lister_modeles_catalogue_github(monkeypatch):
+    """Le catalogue GitHub Models renvoie une liste directe, pas {"data": [...]}."""
+    class Reponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{"id": "openai/gpt-4.1-mini"}, {"id": "mistral-ai/mistral-small"}]
+    urls = []
+    monkeypatch.setenv("GITHUB_TOKEN", "jeton-test")
+    monkeypatch.setattr("requests.get", lambda url, **k: urls.append(url) or Reponse())
+    ok, msg = diagnostic.lister_modeles("github")
+    assert ok and "openai/gpt-4.1-mini" in msg and urls == ["https://models.github.ai/catalog/models"]
