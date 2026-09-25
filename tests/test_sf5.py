@@ -101,3 +101,63 @@ def test_graphe_avec_export_capella(tmp_path):
     assert any(f.endswith("empty.aird") for f in res["fichiers"])
     etat = json.loads((tmp_path / "sortie" / "etat_approuve.json").read_text(encoding="utf-8"))
     assert all(f["uuid_capella"] for f in etat["fonctions"] + etat["exigences"])
+
+
+# Étape 3 : la copie exportée peut-elle se rouvrir dans Capella ? (sf5/verification.py)
+def _copie_a_abimer(export_drone, tmp_path) -> pathlib.Path:
+    import shutil
+    rap, _ = export_drone
+    src = pathlib.Path(rap.modele).parent
+    shutil.copytree(src, tmp_path / "copie")
+    return tmp_path / "copie" / pathlib.Path(rap.modele).name
+
+
+def test_copie_exportee_verifiee(export_drone):
+    from sf5.verification import verifier
+    rap, _ = export_drone
+    assert verifier(rap.modele, VIDE) == []
+
+
+@pytest.mark.parametrize("abimer, attendu", [
+    (lambda c: c.replace(' target="#', ' target="#inconnu #', 1), "élément inexistant #inconnu"),
+    (lambda c: c.replace('xmlns:CapellaRequirements=', 'xmlns:AutrePrefixe=', 1), "préfixe « CapellaRequirements »"),
+    (lambda c: c[:-40], "XML mal formé"),
+])
+def test_defauts_de_copie_detectes(export_drone, tmp_path, abimer, attendu):
+    """Chaque défaut qui empêcherait Capella de rouvrir la copie est signalé."""
+    from sf5.verification import verifier
+    aird = _copie_a_abimer(export_drone, tmp_path)
+    capella = aird.with_suffix(".capella")
+    capella.write_text(abimer(capella.read_text(encoding="utf-8")), encoding="utf-8")
+    assert any(attendu in p for p in verifier(aird)), verifier(aird)
+
+
+def test_viewpoint_exigences_manquant_et_couche_la_ajoutee(export_drone, tmp_path):
+    from sf5.verification import verifier
+    aird = _copie_a_abimer(export_drone, tmp_path)
+    afm = aird.with_suffix(".afm")
+    afm.write_text(afm.read_text(encoding="utf-8").replace("org.polarsys.capella.vp.requirements", "autre"), encoding="utf-8")
+    capella = aird.with_suffix(".capella")
+    texte = capella.read_text(encoding="utf-8")
+    capella.write_text(texte.replace('xsi:type="org.polarsys.capella.core.data.la:',
+                                     'xsi:type="org.polarsys.capella.core.data.la:', 1).replace(
+        "</ownedFunctions>", '<ownedFunctions xsi:type="org.polarsys.capella.core.data.la:LogicalFunction" '
+        'id="ajout-la" name="Intrus"/></ownedFunctions>', 1), encoding="utf-8")
+    problemes = verifier(aird, VIDE)
+    assert any("viewpoint org.polarsys.capella.vp.requirements" in p for p in problemes)
+    assert any("éléments LA ou PA" in p for p in problemes)
+
+
+def test_copie_nom_de_projet_unique(export_drone):
+    """Chaque copie porte un nom de projet distinct pour pouvoir être importée dans Capella à côté des autres."""
+    rap, _ = export_drone
+    projet = (pathlib.Path(rap.modele).parent / ".project").read_text(encoding="utf-8")
+    assert "<name>empty</name>" not in projet and "<name>vide_" in projet
+    assert "<name>empty</name>" in (VIDE.parent / ".project").read_text(encoding="utf-8")   # original intact
+
+
+def test_projet_absent_detecte(export_drone, tmp_path):
+    from sf5.verification import verifier
+    aird = _copie_a_abimer(export_drone, tmp_path)
+    (aird.parent / ".project").unlink()
+    assert any("pas de fichier .project" in p for p in verifier(aird))

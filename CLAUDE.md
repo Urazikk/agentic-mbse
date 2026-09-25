@@ -65,7 +65,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
   toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
   Exigences déclaré dans le `.afm`. Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
-  (aucun diagramme), réouverture dans Capella encore à vérifier à la main.
+  (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
+  Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
+  `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
+  ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
+  `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel

@@ -10,6 +10,7 @@ Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_so
 """
 from __future__ import annotations
 import pathlib
+import re
 import shutil
 import sys
 import uuid
@@ -50,7 +51,17 @@ def copier_modele(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
     if dst.exists():
         raise FileExistsError(f"{dst} existe déjà")
     shutil.copytree(src, dst)
+    renommer_projet(dst, f"{src.name}_{dst.parent.name}")
     return dst / aird.name
+
+
+def renommer_projet(dossier: pathlib.Path, nom: str) -> None:
+    """Nom unique dans le .project de la copie : Capella refuse d'importer deux projets de même nom
+    (toutes les copies du modèle vide s'appelaient « empty »)."""
+    projet = dossier / ".project"
+    if projet.is_file():
+        texte = projet.read_text(encoding="utf-8")
+        projet.write_text(re.sub(r"<name>[^<]*</name>", f"<name>{nom}</name>", texte, count=1), encoding="utf-8")
 
 
 def activer_viewpoints_exigences(aird: pathlib.Path) -> None:
