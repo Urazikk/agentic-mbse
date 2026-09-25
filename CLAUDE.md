@@ -118,7 +118,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces ou
   « doit » -> S2, sinon S1 ; « ok » = accord, tout autre message = refus commenté) ; même stockage de reprise que
-  `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; habillage d'après la maquette Claude Design
+  `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; sous la dernière proposition en pause seulement,
+  boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
+  raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
@@ -126,7 +128,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (122 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (124 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

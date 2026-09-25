@@ -112,8 +112,9 @@ streamlit run interface/app.py
 S'ouvre dans le navigateur (http://localhost:8501). Écrivez le besoin (scénario S1) ou collez les exigences,
 une par ligne (« - Le système doit ... », scénario S2), ou partez d'un cas prêt dans le panneau de gauche.
 L'assistant répond avec la proposition : capacités, fonctions, échanges, chaînes, exigences et leurs fonctions
-sources, anomalies SF3. Répondez **ok** pour valider et télécharger les exports ; tout autre message est un
-refus, transmis aux agents comme correction. Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+sources, anomalies SF3. Sous la proposition, **Valider et exporter** donne l'accord et propose les exports au
+téléchargement ; **Demander une correction** ouvre un commentaire (obligatoire), transmis aux agents comme refus.
+Le chat reste possible : **ok** vaut accord, tout autre message est un refus commenté. Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Comparer les LLM gratuits
 
