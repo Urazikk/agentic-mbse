@@ -15,6 +15,7 @@ MOTS_VIDES = {"the", "a", "an", "of", "to", "on", "in", "and", "for", "with", "l
 
 
 def _norm(s: str) -> str:
+    s = re.sub(r"\[[^\]]*\]", " ", s)   # étiquettes de modélisation ([SysFun_1], [OP]) : pas du sens
     s = unicodedata.normalize("NFKD", s.lower()).encode("ascii", "ignore").decode()
     return " ".join(w for w in re.findall(r"[a-z0-9]+", s) if w not in MOTS_VIDES)
 

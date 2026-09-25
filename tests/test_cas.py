@@ -41,3 +41,8 @@ def test_cas_aida_complets():
     assert not any(re.search(r"</?[a-zA-Z][^>]*>", e) for e in s2["exigences_fournies"])
     s3 = EtatSRD.model_validate_json(pathlib.Path("cas/entrees/aida_s3_troue.json").read_text(encoding="utf-8"))
     assert len(s3.fonctions) == 19
+
+
+def test_similarite_ignore_etiquettes():
+    """AIDA nomme ses fonctions « [SysFun_3] Provide drone navigation data » : l'étiquette n'est pas du sens."""
+    assert similarite("[SysFun_3] Provide drone navigation data", "Provide drone navigation data") == 1.0
