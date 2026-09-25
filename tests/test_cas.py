@@ -120,3 +120,10 @@ def test_reference_a_plat_comparee_aux_fonctions_principales():
     ref.fonctions.append(Fonction(id="FCT-002", nom="Stabiliser l'image", parent="FCT-001"))
     assert comparer(ref, gen)["fonctions"]["gen"] == 2
 
+
+def test_consigne_niveaux_s1_s2_seulement():
+    """S1 et S2 : SA à construire en deux niveaux ; S3 : on garde la structure du modèle existant."""
+    from orchestration.prompts import CONSIGNE_NIVEAUX, utilisateur_sa
+    assert CONSIGNE_NIVEAUX in utilisateur_sa({"scenario": "S2", "exigences_fournies": ["A"]})
+    assert CONSIGNE_NIVEAUX in utilisateur_sa({"scenario": "S1", "besoin": "Un drone"})
+    assert CONSIGNE_NIVEAUX not in utilisateur_sa({"scenario": "S3"}, existant={"fonctions": []})

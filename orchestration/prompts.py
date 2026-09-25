@@ -42,6 +42,13 @@ CONSIGNE_S1 = """Aucune exigence ni modèle n'est fourni : déduis du seul besoi
 du système, puis les fonctions, échanges et chaînes qui les réalisent. Distingue les fonctions du système
 de celles des acteurs externes (utilisateurs, systèmes voisins)."""
 
+CONSIGNE_NIVEAUX = """Organise les fonctions du Système en deux niveaux :
+- 4 à 10 fonctions principales (parent null), chacune couvrant un ensemble cohérent du besoin (par exemple
+  se localiser, acquérir des données, les analyser, surveiller le système, échanger avec l'opérateur) ;
+- des sous-fonctions (parent = identifiant de leur fonction principale) quand une exigence vise un détail.
+Chaque exigence fournie doit être réalisée par au moins une fonction du Système. Les interactions avec
+l'extérieur sont des fonctions des acteurs, reliées au Système par des échanges."""
+
 CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles impératives :
 - conserve tous ses éléments avec leurs identifiants et leurs noms, n'en supprime aucun ;
 - ajoute les fonctions, échanges et chaînes manquants avec de nouveaux identifiants (numéros supérieurs
@@ -65,6 +72,8 @@ def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None,
            f"Exigences système fournies :\n{_exigences(cas)}\n")
     if cas.get("scenario") == "S1":
         txt += f"\n{CONSIGNE_S1}\n"
+    if not existant:   # S1 et S2 : la SA est à construire ; en S3 on garde la structure du modèle existant
+        txt += f"\n{CONSIGNE_NIVEAUX}\n"
     if existant and not precedent:
         txt += f"\n{CONSIGNE_S3}\n" + json.dumps(existant, ensure_ascii=False)
     elif existant:
