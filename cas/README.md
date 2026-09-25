@@ -10,7 +10,7 @@ Un cas = une définition JSON dans `definitions/` :
 | drone_s1_tuteur | S1, consigne du tuteur au cadrage | aucune, revue humaine | compte rendu cadrage |
 | drone_s2_provisoire | S2, 5 exigences inventées | aucune | à remplacer |
 | aida_s1 | S1 consigne seule | SA du modèle AIDA | AIDA, IRT Saint Exupéry (CC BY-SA 4.0, voir `references/LICENCE-AIDA.md`) |
-| aida_s2 | S2, 27 exigences système d'AIDA (REQ-001 à REQ-027, traduites en français) | SA AIDA + liens exigence-fonction (`aida_s2_liens.json`, brouillon à relire) | idem |
+| aida_s2 | S2, 27 exigences système d'AIDA (REQ-001 à REQ-027, traduites en français) | SA AIDA + liens exigence-fonction (`aida_s2_liens.json`, validée par Simon, SF3, le 25/09) | idem |
 | aida_s3 | S3 modèle troué (3 des 7 fonctions feuilles système retirées) | SA du modèle AIDA | idem |
 
 Outils :

@@ -71,8 +71,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
   (`cas/references/ife_sa.json`) et modèle drone AIDA (IRT Saint Exupéry, CC BY-SA 4.0, `cas/references/aida_sa.json`,
   cas `aida_s1/s2/s3` ; `aida_s2` = 27 vraies exigences système, F1 mesurable en S2).
-  Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : brouillon d'équipe
-  `cas/references/aida_s2_liens.json` (19 exigences notées sur 27), à relire ; le comparateur et le benchmark
+  Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : référence d'équipe
+  `cas/references/aida_s2_liens.json` (19 exigences notées sur 27, validée par Simon le 25/09) ; le comparateur et le benchmark
   mesurent le F1 des liens. En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants.
 - `benchmark/` : `run.py` note une réponse brute unique par modèle ; `graphe.py` fait passer chaque LLM par
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
