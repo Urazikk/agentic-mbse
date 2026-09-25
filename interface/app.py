@@ -1,8 +1,9 @@
 """SF4 : interface de validation en conversation (Streamlit). Lancement : streamlit run interface/app.py
 
 L'ingénieur écrit son besoin (S1) ou colle ses exigences (S2), ou part d'un cas prêt ; l'assistant répond
-avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). « ok » vaut accord et
-déclenche l'export ; tout autre message est un refus, transmis aux agents comme correction.
+avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). Sous la dernière proposition,
+« Valider et exporter » vaut accord et déclenche l'export ; « Demander une correction » ouvre un commentaire
+transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, tout autre message est un refus.
 Rien n'est écrit sans accord.
 """
 from __future__ import annotations
@@ -62,7 +63,6 @@ def afficher_run(v: dict) -> None:
         for onglet, lignes in zip(st.tabs(list(tables)), tables.values()):
             with onglet:
                 st.dataframe(lignes, hide_index=True)
-        st.markdown("Répondez **ok** pour valider et exporter, ou décrivez ce qu'il faut corriger.")
     elif v["statut"] == "exporte":
         st.success("Validé et exporté.")
         for f in v["fichiers"]:
@@ -120,12 +120,62 @@ if accueil:
             'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
             '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span></div>'
                                                 for c, t, d in SCENARIOS) + '</div>')
-for m in [] if accueil else st.session_state.messages:
+
+
+def repondre(run_id: str, verdict: str, commentaire: str) -> None:
+    """Décision de l'ingénieur, qu'elle vienne du chat ou des boutons : accord (export) ou refus commenté."""
+    if verdict == "accord":
+        executer(lambda: session.decider(run_id, "accord", commentaire), "Export...")
+        dire("assistant", run_id=run_id)
+    else:
+        executer(lambda: session.decider(run_id, "refus", commentaire), "Correction par les agents...")
+        dire("assistant", "Correction prise en compte ; voici la nouvelle proposition.", run_id)
+
+
+def boutons_decision(run_id: str, i: int) -> tuple[str, str] | None:
+    """Boutons sous la proposition en pause ; renvoie (verdict, commentaire) si l'ingénieur a décidé.
+    Les clés portent le run et la position de la bulle : uniques et stables d'une exécution à l'autre."""
+    suffixe = f"{run_id}-{i}"
+    ouvert = f"corriger-ouvert-{suffixe}"
+    with st.container(key=f"decision-{suffixe}"):
+        gauche, droite = st.columns(2)
+        valider = gauche.button("Valider et exporter", key=f"valider-{suffixe}", type="primary",
+                                icon=":material/check:", width="stretch")
+        droite.button("Demander une correction", key=f"corriger-{suffixe}", icon=":material/edit:",
+                      width="stretch", on_click=lambda: st.session_state.update({ouvert: True}))
+        st.caption("Rien n'est écrit dans le modèle sans votre accord. Le chat reste possible : **ok**, "
+                   "ou ce qu'il faut corriger.")
+        if valider:
+            return "accord", "Valider et exporter"
+        if st.session_state.get(ouvert):
+            commentaire = st.text_area("Ce qu'il faut corriger", key=f"commentaire-{suffixe}",
+                                       placeholder="Par exemple : ajouter une fonction de retour au point de départ.")
+            if st.button("Envoyer la correction", key=f"envoyer-{suffixe}", icon=":material/send:"):
+                if commentaire.strip():
+                    return "refus", commentaire.strip()
+                st.warning("Décrivez la correction attendue avant de l'envoyer.")
+    return None
+
+
+messages = [] if accueil else st.session_state.messages
+run_courant = st.session_state.get("run_id")
+# Boutons seulement sous la bulle la plus récente du run courant, et si elle montre une pause
+dernier = max((i for i, m in enumerate(messages) if m.get("vue") and m.get("run_id") == run_courant), default=None)
+decision = None
+for i, m in enumerate(messages):
     with st.chat_message(m["role"]):
         if m["texte"]:
             st.markdown(m["texte"])
         if m.get("vue"):
             afficher_run(m["vue"])
+            if i == dernier and m["vue"]["en_pause"]:
+                decision = boutons_decision(run_courant, i)
+
+if decision:   # raccourci équivalent au chat : « ok » ou refus commenté
+    verdict, commentaire = decision
+    dire("user", commentaire)
+    repondre(run_courant, verdict, commentaire)
+    st.rerun()
 
 if message := st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition"):
     dire("user", message)
@@ -140,10 +190,6 @@ if message := st.chat_input("Votre besoin, vos exigences, ou votre réponse à l
                  f"{resume}. Agents SA et Exigences, contrôles SF3...")
         if st.session_state.get("run_id") != run_id:
             dire("assistant", f"J'ai compris : {resume}.", st.session_state.run_id)
-    elif session.est_accord(message):
-        executer(lambda: session.decider(run_id, "accord", message), "Export...")
-        dire("assistant", run_id=run_id)
     else:
-        executer(lambda: session.decider(run_id, "refus", message), "Correction par les agents...")
-        dire("assistant", "Correction prise en compte ; voici la nouvelle proposition.", run_id)
+        repondre(run_id, "accord" if session.est_accord(message) else "refus", message)
     st.rerun()

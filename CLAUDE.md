@@ -82,6 +82,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
   exigences liées, F1) et écrit CSV (ligne à ligne) + tableau Markdown. Workflow manuel `benchmark-llm.yml` : un job par modèle en parallèle,
   puis `--fusionner` assemble un tableau unique.
+  Colonne `codes_anomalies` (codes restants comptés, ex. `REF_INCONNUE x1`) : le tableau montre les anomalies
+  fréquentes par cas et fournisseur et, pour chaque passage en `echec`, ce qui a bloqué.
   Jamais lancé sur une vraie API à ce jour.
 - `orchestration/` (SF6) : squelette LangGraph S2 qui tourne avec un faux LLM. Nœuds dans `noeuds.py`
   (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
@@ -122,15 +124,20 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces ou
   « doit » -> S2, sinon S1 ; « ok » = accord, tout autre message = refus commenté) ; même stockage de reprise que
-  `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; habillage d'après la maquette Claude Design
+  `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; sous la dernière proposition en pause seulement,
+  boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
+  raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
-  clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
+  clés API et, en option, un appel réel. Installation en une commande : `installer.sh` (Linux, macOS) et
+  `installer.ps1` (Windows) : Python 3.11/3.12, `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
+  hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
-  avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
+  avec le faux LLM. `.github/workflows/installation.yml` : scripts d'installation sur machine vierge (Ubuntu, macOS,
+  Windows, Python 3.12), lancés deux fois. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (126 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (131 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

@@ -12,6 +12,7 @@ Sorties : benchmark/resultats/<date>_graphe.csv (écrit ligne à ligne) et .md (
 """
 from __future__ import annotations
 import argparse
+import collections
 import csv
 import datetime
 import json
@@ -33,9 +34,26 @@ CAS_PAR_DEFAUT = ["cas/definitions/drone_s2_provisoire.json", "cas/definitions/i
                   "cas/definitions/aida_s3.json", "cas/definitions/aida_liens.json"]
 CHAMPS = ["cas", "fournisseur", "run", "statut", "duree_s", "appels", "tokens_entree", "tokens_sortie",
           "tokens_estimes", "corrections", "reparations", "anomalies_nouvelles", "anomalies_preexistantes",
+          "codes_anomalies",
           "nb_fonctions", "nb_exigences", "exigences_liees", "f1_capacites", "f1_fonctions", "f1_echanges",
           "f1_liens",
           "erreur"]
+
+
+def codes_anomalies(anomalies: list[dict]) -> str:
+    """Codes des anomalies nouvelles restantes, comptés et triés : « EXIGENCE_ORPHELINE x3 ; REF_INCONNUE x1 »."""
+    n = collections.Counter(a["code"] for a in anomalies if not a.get("preexistante"))
+    return " ; ".join(f"{code} x{k}" for code, k in sorted(n.items()))
+
+
+def _compter_codes(texte: str | None) -> collections.Counter:
+    """Relit la colonne codes_anomalies (vide ou absente dans les anciens CSV)."""
+    n: collections.Counter = collections.Counter()
+    for morceau in (texte or "").split(" ; "):
+        if " x" in morceau:
+            code, k = morceau.rsplit(" x", 1)
+            n[code] += int(k)
+    return n
 
 
 def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 2, llm=None) -> dict:
@@ -68,6 +86,7 @@ def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 
                            if l.startswith("SF3 : réparé automatiquement")),
         "anomalies_nouvelles": sum(not a.get("preexistante") for a in anomalies),
         "anomalies_preexistantes": sum(bool(a.get("preexistante")) for a in anomalies),
+        "codes_anomalies": codes_anomalies(anomalies),
     }
     if etat:
         srd = EtatSRD.model_validate(etat)
@@ -91,22 +110,30 @@ def _moy(lignes: list[dict], cle: str):
 def resume(lignes: list[dict]) -> str:
     """Tableau Markdown agrégé par cas et fournisseur."""
     out = ["| Cas | Fournisseur | Validation atteinte | Appels | Tokens (entrée + sortie) | Corrections | "
-           "Réparations | Anomalies restantes | Exigences liées | F1 fonctions | F1 liens | Durée (s) |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "Réparations | Anomalies restantes | Anomalies fréquentes | Exigences liées | F1 fonctions | F1 liens | "
+           "Durée (s) |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for cle in dict.fromkeys((l["cas"], l["fournisseur"]) for l in lignes):
         ls = [l for l in lignes if (l["cas"], l["fournisseur"]) == cle]
         ok = [l for l in ls if l["statut"] == "a_valider"]
         tokens = [l["tokens_entree"] + l["tokens_sortie"] for l in ok]
         estime = " (estimés)" if any(l.get("tokens_estimes") for l in ok) else ""
+        codes = sum((_compter_codes(l.get("codes_anomalies")) for l in ls), collections.Counter())
+        frequentes = ", ".join(f"{c} x{k}" for c, k in sorted(codes.items(), key=lambda x: (-x[1], x[0]))[:3])
         out.append(f"| {cle[0]} | {cle[1]} | {len(ok)}/{len(ls)} | {_moy(ok, 'appels')} | "
                    f"{round(statistics.mean(tokens)) if tokens else '-'}{estime} | {_moy(ok, 'corrections')} | "
-                   f"{_moy(ok, 'reparations')} | {_moy(ok, 'anomalies_nouvelles')} | "
+                   f"{_moy(ok, 'reparations')} | {_moy(ok, 'anomalies_nouvelles')} | {frequentes or '-'} | "
                    f"{_moy(ok, 'exigences_liees')} | {_moy(ok, 'f1_fonctions')} | {_moy(ok, 'f1_liens')} | "
                    f"{_moy(ls, 'duree_s')} |")
     erreurs = [l for l in lignes if l["statut"] == "erreur"]
     if erreurs:
         out += ["", "Erreurs :"] + [f"- {l['cas']} / {l['fournisseur']} / run {l['run']} : {l['erreur']}"
                                     for l in erreurs]
+    echecs = [l for l in lignes if l["statut"] == "echec"]
+    if echecs:
+        out += ["", "Échecs (anomalies restantes après la dernière correction) :"]
+        out += [f"- {l['cas']} / {l['fournisseur']} / run {l['run']} : {l.get('codes_anomalies') or '-'}"
+                for l in echecs]
     return "\n".join(out)
 
 
@@ -120,7 +147,7 @@ def lire_csv(fichiers: list[pathlib.Path]) -> list[dict]:
                 for k, v in brut.items():
                     if k == "tokens_estimes":
                         l[k] = v == "True"
-                    elif v == "" or k in ("cas", "fournisseur", "statut", "erreur"):
+                    elif v == "" or k in ("cas", "fournisseur", "statut", "codes_anomalies", "erreur"):
                         l[k] = v or None
                     else:
                         l[k] = float(v) if "." in v else int(v)
