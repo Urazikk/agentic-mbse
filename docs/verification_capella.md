@@ -48,7 +48,7 @@ les avoir corrigées.
 | 6 | Les chaînes fonctionnelles existent | System Analysis > Capabilities > chaque capacité | |
 | 7 | Le module d'exigences est présent avec toutes les exigences | System Analysis > module « Exigences système (Agentic MBSE) » | |
 | 8 | Chaque exigence est reliée à sa fonction source | sélectionner une exigence, vue **Semantic Browser** | |
-| 9 | Rien n'a été créé en Logical ou Physical Architecture | Logical Architecture et Physical Architecture restent vides | |
+| 9 | Rien n'a été créé en Logical ou Physical Architecture | seuls les éléments par défaut du modèle vide y figurent (contrôlé aussi par l'étape 2) | |
 | 10 | Validation du modèle sans erreur bloquante | clic droit sur la racine du modèle > **Validation > Validate Model** | |
 
 Limite connue : le fichier `.aird` n'est pas mis à jour par l'export, il n'y a donc **aucun diagramme**. Ce n'est
