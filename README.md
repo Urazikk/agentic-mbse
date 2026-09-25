@@ -8,7 +8,32 @@ Le LLM ne touche jamais au modèle Capella.
 
 ## Installation
 
-Prérequis : Python 3.11 ou 3.12 (3.12 recommandé) et git. Aucun droit administrateur nécessaire.
+Prérequis : Python 3.11 ou 3.12 (3.12 recommandé, https://www.python.org/downloads/) et git.
+Aucun droit administrateur nécessaire.
+
+### En une commande (recommandé)
+
+**Linux / macOS**
+```
+git clone https://github.com/Urazikk/agentic-mbse.git
+cd agentic-mbse
+bash installer.sh
+```
+
+**Windows (PowerShell)**
+```
+git clone https://github.com/Urazikk/agentic-mbse.git
+cd agentic-mbse
+powershell -ExecutionPolicy Bypass -File installer.ps1
+```
+
+Le script vérifie Python, crée `.venv`, installe `requirements.txt`, crée `.env` depuis `.env.exemple`
+(sans jamais écraser un `.env` existant), lance le diagnostic puis la démo S2 hors ligne (faux LLM). Il
+s'arrête à la première erreur avec un message et peut être relancé sans risque. Il se termine par les
+prochaines étapes : renseigner `MISTRAL_API_KEY` dans `.env`, activer `.venv`, lancer
+`streamlit run interface/app.py`. Le workflow CI `installation` le vérifie sur Ubuntu, macOS et Windows.
+
+### Pas à pas (alternative)
 
 **Linux / macOS**
 ```
@@ -196,6 +221,6 @@ Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`
 | Symptôme | Solution |
 |---|---|
 | `variable MISTRAL_API_KEY absente` | créer `.env` depuis `.env.exemple` |
-| `ModuleNotFoundError` | activer `.venv` puis `pip install -r requirements.txt` |
+| `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt` |
 | Délai dépassé, erreur de connexion | vérifier `HTTPS_PROXY`, ou tester `--llm faux` |
 | `429 Too Many Requests` | quota gratuit atteint : attendre ou changer de fournisseur |
