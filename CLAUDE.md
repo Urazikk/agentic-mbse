@@ -78,6 +78,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
   exigences liées, F1) et écrit CSV (ligne à ligne) + tableau Markdown. Workflow manuel `benchmark-llm.yml` : un job par modèle en parallèle,
   puis `--fusionner` assemble un tableau unique.
+  Colonne `codes_anomalies` (codes restants comptés, ex. `REF_INCONNUE x1`) : le tableau montre les anomalies
+  fréquentes par cas et fournisseur et, pour chaque passage en `echec`, ce qui a bloqué.
   Jamais lancé sur une vraie API à ce jour.
 - `orchestration/` (SF6) : squelette LangGraph S2 qui tourne avec un faux LLM. Nœuds dans `noeuds.py`
   (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
