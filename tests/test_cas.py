@@ -68,3 +68,42 @@ def test_exigences_fournies_numerotees():
     from orchestration.prompts import utilisateur_exigences
     txt = utilisateur_exigences({"exigences_fournies": ["Le système doit A.", "Le système doit B."]}, "{}")
     assert "- REQ-001 : Le système doit A." in txt and "- REQ-002 : Le système doit B." in txt
+
+
+def test_lien_vers_sous_fonction():
+    """Une SA générée plus détaillée : un lien vers une sous-fonction compte pour la fonction de référence
+    appariée à son parent."""
+    from sf3.etat import Exigence, Fonction, Lien
+    ref = EtatSRD(scenario="S2", fonctions=[Fonction(id="FCT-001", nom="Acquérir des images")],
+                  exigences=[Exigence(id="REQ-001", nom="a", texte="a")],
+                  liens=[Lien(exigence="REQ-001", fonction="FCT-001")])
+    gen = EtatSRD(scenario="S2", fonctions=[Fonction(id="FCT-001", nom="Acquérir des images"),
+                                            Fonction(id="FCT-002", nom="Régler la caméra", parent="FCT-001")],
+                  exigences=[Exigence(id="REQ-001", nom="a", texte="a")],
+                  liens=[Lien(exigence="REQ-001", fonction="FCT-002")])
+    assert comparer(ref, gen)["liens"]["f1"] == 1.0
+
+
+def test_catalogue_fonctions_pour_agent_exigences():
+    """L'agent Exigences reçoit les fonctions du Système séparées de celles des acteurs."""
+    from orchestration.prompts import catalogue_fonctions, utilisateur_exigences
+    sa = json.dumps({"fonctions": [{"id": "FCT-001", "nom": "Acquérir des images", "allouee_a": "Systeme"},
+                                   {"id": "FCT-002", "nom": "Régler la caméra", "allouee_a": "Systeme",
+                                    "parent": "FCT-001"},
+                                   {"id": "FCT-003", "nom": "Programmer la mission", "allouee_a": "Télépilote"}]})
+    cat = catalogue_fonctions(sa)
+    systeme, acteurs = cat.split("Fonctions des acteurs")
+    assert "FCT-001 : Acquérir des images" in systeme and "FCT-002 : Régler la caméra (sous-fonction de FCT-001)" in systeme
+    assert "FCT-003" in acteurs and "FCT-003" not in systeme
+    assert catalogue_fonctions("pas du json") == ""
+    assert "Catalogue" in utilisateur_exigences({"exigences_fournies": ["A"]}, sa)
+
+
+def test_cas_aida_liens():
+    """Cas de mesure des liens seuls : SA d'AIDA complète en entrée S3, 27 exigences, référence des liens."""
+    cas = json.loads(pathlib.Path("cas/definitions/aida_liens.json").read_text(encoding="utf-8"))
+    s2 = json.loads(pathlib.Path("cas/definitions/aida_s2.json").read_text(encoding="utf-8"))
+    assert cas["scenario"] == "S3" and cas["exigences_fournies"] == s2["exigences_fournies"]
+    entree = EtatSRD.model_validate_json(pathlib.Path(cas["modele_entree"]).read_text(encoding="utf-8"))
+    ref = EtatSRD.model_validate_json(pathlib.Path(cas["reference"]).read_text(encoding="utf-8"))
+    assert {f.id for f in entree.fonctions} >= {l.fonction for l in ref.liens}   # mêmes identifiants

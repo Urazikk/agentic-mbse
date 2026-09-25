@@ -55,8 +55,9 @@ def charger(json_brut: str) -> tuple[EtatSRD | None, Rapport]:
 
 
 def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
-              importe: EtatSRD | None = None) -> Rapport:
-    """importe : modèle d'entrée (S3), dont chaque élément doit être conservé par la proposition."""
+              importe: EtatSRD | None = None, fournies: int = 0) -> Rapport:
+    """importe : modèle d'entrée (S3), dont chaque élément doit être conservé par la proposition.
+    fournies : nombre d'exigences fournies en entrée, numérotées REQ-001... ; chacune doit être reprise."""
     anos: list[Anomalie] = []
     tous = etat.capacites + etat.fonctions + etat.echanges + etat.chaines + etat.exigences
 
@@ -118,6 +119,10 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
         if f.id not in fct_utilisees:
             anos.append(Anomalie("tracabilite", "FONCTION_ORPHELINE", f.id,
                                  "ni capacité ni exigence ne la référence"))
+    req_ids = {r.id for r in etat.exigences}
+    anos += [Anomalie("tracabilite", "EXIGENCE_FOURNIE_ABSENTE", f"REQ-{i:03d}",
+                      "exigence fournie absente de la proposition : reprends-la avec cet identifiant")
+             for i in range(1, fournies + 1) if f"REQ-{i:03d}" not in req_ids]
     if importe is not None:
         anos += controler_conservation(etat, importe)
     return Rapport(anos)

@@ -63,3 +63,12 @@ def test_chaine_valide_et_ref_inconnue():
 def test_parent_inconnu():
     f = [{"id": "FCT-001", "nom": "a", "parent": "FCT-999"}, VALIDE["fonctions"][1]]
     assert "REF_INCONNUE" in codes(controler(etat(fonctions=f)))
+
+
+def test_exigence_fournie_absente():
+    """Critère 2 : une exigence fournie en entrée (REQ-001...) que l'agent omet est signalée, à corriger."""
+    r = controler(etat(), fournies=3)
+    manquantes = {a.element for a in r.anomalies if a.code == "EXIGENCE_FOURNIE_ABSENTE"}
+    presentes = {e["id"] for e in VALIDE["exigences"]}
+    assert manquantes == {f"REQ-{i:03d}" for i in range(1, 4)} - presentes
+    assert all(a.niveau == "tracabilite" for a in r.anomalies if a.code == "EXIGENCE_FOURNIE_ABSENTE")

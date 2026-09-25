@@ -1,6 +1,7 @@
 """Prompts des agents SA et Exigences (SF2). Les agents répondent en JSON, jamais en XML Capella."""
 from __future__ import annotations
 import json
+from sf3.reparation import charger_json
 
 SYSTEME_SA = """Tu es l'agent SA, ingénieur système expert de la méthode ARCADIA, couche System Analysis.
 Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, respectant ce schéma :
@@ -23,10 +24,19 @@ SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la
   "exigences": [{"id": "REQ-001", "nom": str, "texte": str}],
   "liens":     [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}]
 }
-Règles : reprends le texte et l'identifiant (REQ-nnn) de chaque exigence fournie, sans en fusionner ; si aucune n'est fournie, rédige les exigences système
-à partir des fonctions du modèle SA (« Le système doit ... ») ; chaque exigence est reliée à au moins une
-fonction existante du modèle SA ; n'invente pas d'identifiant de fonction ; les liens vont dans la liste
-"liens", pas à l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON."""
+Règles : reprends le texte et l'identifiant (REQ-nnn) de CHAQUE exigence fournie, sans en fusionner ni en
+omettre ; si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
+(« Le système doit ... ») ; chaque exigence est reliée à au moins une fonction ; n'utilise que les
+identifiants du catalogue des fonctions, n'en invente pas ; les liens vont dans la liste "liens", pas à
+l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON.
+Méthode pour relier une exigence à ses fonctions sources :
+1. repère ce que l'exigence impose : une action, un résultat, une performance, une surveillance ;
+2. choisis la ou les fonctions DU SYSTÈME qui réalisent cette action ou produisent ce résultat ; une exigence
+   de précision, de délai ou de qualité se relie à la fonction dont elle contraint le résultat ; une exigence
+   de sûreté ou de panne se relie à la fonction qui détecte ou réagit ;
+3. ne relie jamais une exigence système à une fonction d'acteur ;
+4. si une fonction est décomposée, relie la sous-fonction la plus précise qui convient ;
+5. une à trois fonctions par exigence : ne relie pas « par précaution » une fonction seulement voisine."""
 
 CONSIGNE_S1 = """Aucune exigence ni modèle n'est fourni : déduis du seul besoin les capacités attendues
 du système, puis les fonctions, échanges et chaînes qui les réalisent. Distingue les fonctions du système
@@ -65,8 +75,27 @@ def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None,
                                     "échanges fonctionnels et chaînes fonctionnelles.")
 
 
+def catalogue_fonctions(sortie_sa: str) -> str:
+    """Fonctions de la SA proposée, séparées Système / acteurs, pour choisir les fonctions sources.
+    Vide si la sortie SA n'est pas un JSON lisible (le modèle brut reste fourni)."""
+    try:
+        d, _ = charger_json(sortie_sa)
+        fonctions = [f for f in d.get("fonctions", []) if isinstance(f, dict)]
+    except (json.JSONDecodeError, AttributeError):
+        return ""
+    def ligne(f: dict) -> str:
+        parent = f" (sous-fonction de {f['parent']})" if f.get("parent") else ""
+        return f"- {f.get('id')} : {f.get('nom')}{parent}"
+    systeme = [ligne(f) for f in fonctions if str(f.get("allouee_a", "")).lower() in ("systeme", "système", "system")]
+    acteurs = [ligne(f) + f" [{f.get('allouee_a')}]" for f in fonctions
+               if str(f.get("allouee_a", "")).lower() not in ("systeme", "système", "system")]
+    return ("Catalogue des fonctions du Système (fonctions sources possibles) :\n" + "\n".join(systeme or ["(aucune)"])
+            + "\n\nFonctions des acteurs (à ne pas relier) :\n" + "\n".join(acteurs or ["(aucune)"]) + "\n\n")
+
+
 def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent: dict | None = None) -> str:
-    txt = f"Exigences système fournies :\n{_exigences(cas)}\n\nModèle SA proposé :\n{sortie_sa}\n"
+    txt = (f"Exigences système fournies :\n{_exigences(cas)}\n\n{catalogue_fonctions(sortie_sa)}"
+           f"Modèle SA proposé :\n{sortie_sa}\n")
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
     return txt + _retour(retour) + "\n\nProduis les exigences identifiées et les liens exigence-fonction."

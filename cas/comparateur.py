@@ -70,9 +70,21 @@ def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool 
 def comparer_liens(ref: EtatSRD, gen: EtatSRD, m_all: dict[str, str]) -> dict:
     """Liens exigence-fonction, notés sur les seules exigences qui ont un lien de référence (les exigences
     non fonctionnelles, sans fonction source évidente, ne sont pas notées). Les exigences sont appariées
-    par identifiant (conservé depuis l'entrée S2), les fonctions par similarité de noms."""
+    par identifiant (conservé depuis l'entrée S2), les fonctions par similarité de noms. Un lien vers une
+    sous-fonction compte pour la fonction de référence appariée à son plus proche ancêtre (la SA générée
+    peut être plus détaillée que la référence)."""
     notees = {l.exigence for l in ref.liens}
     attendus = {(l.exigence, l.fonction) for l in ref.liens}
     vers_ref = {g: r for r, g in m_all.items()}
-    proposes = {(l.exigence, vers_ref.get(l.fonction, "?" + l.fonction)) for l in gen.liens if l.exigence in notees}
+    parents = {f.id: f.parent for f in gen.fonctions}
+
+    def en_ref(fct: str) -> str:
+        vus, courant = set(), fct
+        while courant and courant not in vus:
+            if courant in vers_ref:
+                return vers_ref[courant]
+            vus.add(courant)
+            courant = parents.get(courant)
+        return "?" + fct
+    proposes = {(l.exigence, en_ref(l.fonction)) for l in gen.liens if l.exigence in notees}
     return _score(len(attendus & proposes), len(attendus), len(proposes))
