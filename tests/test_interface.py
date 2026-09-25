@@ -56,3 +56,54 @@ def test_application_conversation(tmp_path, monkeypatch):
     assert not at.exception
     assert any("exporté" in s.value for s in at.success)
 
+
+def _app_cas_pret(tmp_path, monkeypatch):
+    """Application lancée sur le cas prêt drone_s2_provisoire avec le faux LLM, arrêtée à la proposition."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).resolve().parent.parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    at.selectbox(key="llm").set_value("faux").run()
+    at.selectbox(key="cas_pret").set_value("drone_s2_provisoire").run()
+    at.button(key="lancer_cas").click().run()
+    assert not at.exception
+    run_id = at.session_state["run_id"]
+    assert session.lire(run_id)["en_pause"]
+    return at, run_id
+
+
+def _cles(at, prefixe: str) -> list[str]:
+    return [b.key for b in at.button if b.key and b.key.startswith(prefixe)]
+
+
+def test_bouton_valider_et_exporter(tmp_path, monkeypatch):
+    at, run_id = _app_cas_pret(tmp_path, monkeypatch)
+    assert any("Rien n'est écrit dans le modèle" in c.value for c in at.caption)
+    valider = _cles(at, "valider-")
+    assert len(valider) == 1   # un seul jeu de boutons : sous la dernière proposition
+    at.button(key=valider[0]).click().run()
+    assert not at.exception
+    assert session.lire(run_id)["statut"] == "exporte"
+    assert any("exporté" in s.value for s in at.success)
+    assert not _cles(at, "valider-")   # plus rien à valider
+
+
+def test_bouton_demander_une_correction(tmp_path, monkeypatch):
+    at, run_id = _app_cas_pret(tmp_path, monkeypatch)
+    avant = _cles(at, "valider-")
+    at.button(key=_cles(at, "corriger-")[0]).click().run()
+    envoyer = _cles(at, "envoyer-")
+    assert len(envoyer) == 1
+    at.button(key=envoyer[0]).click().run()   # commentaire vide : refusé, le run reste à la même pause
+    assert any("Décrivez la correction" in w.value for w in at.warning)
+    assert not any("Correction prise en compte" in m.markdown[0].value for m in at.chat_message if m.markdown)
+    at.text_area(key=envoyer[0].replace("envoyer-", "commentaire-")).input("Ajouter une fonction de retour.").run()
+    at.button(key=envoyer[0]).click().run()
+    assert not at.exception
+    r = session.lire(run_id)
+    assert r["en_pause"]
+    assert any("Ajouter une fonction de retour." in l for l in r["journal"])   # refus commenté transmis
+    assert any("Correction prise en compte" in m.markdown[0].value for m in at.chat_message if m.markdown)
+    apres = _cles(at, "valider-")
+    assert len(apres) == 1 and apres != avant   # boutons sous la nouvelle bulle seulement
+
