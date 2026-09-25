@@ -51,6 +51,10 @@ def _score(n_match: int, n_ref: int, n_gen: int) -> dict:
 def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool = True) -> dict:
     rf = [f for f in ref.fonctions if not systeme_seul or f.allouee_a == "Systeme"]
     gf = [f for f in gen.fonctions if not systeme_seul or f.allouee_a == "Systeme"]
+    if not any(f.parent for f in rf):
+        # Référence sans décomposition (AIDA : 7 fonctions système à plat) : on la compare aux fonctions
+        # principales générées ; les sous-fonctions détaillent, elles ne comptent pas comme fonctions en trop.
+        gf = [f for f in gf if not f.parent]
     m_fct = apparier(rf, gf, seuil)
     m_cap = apparier(ref.capacites, gen.capacites, seuil)
     # un échange est retrouvé si ses deux extrémités sont appariées et reliées dans la sortie
