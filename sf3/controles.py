@@ -119,6 +119,13 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
         if f.id not in fct_utilisees:
             anos.append(Anomalie("tracabilite", "FONCTION_ORPHELINE", f.id,
                                  "ni capacité ni exigence ne la référence"))
+    # Règle ARCADIA : une interface avec un acteur est un échange fonctionnel, pas une fonction « Échanger ... »
+    for f in etat.fonctions:
+        if f.allouee_a == "Systeme" and f.nom.strip().lower().startswith(("échanger", "echanger")):
+            anos.append(Anomalie("tracabilite", "FONCTION_ECHANGE", f.id,
+                                 f"« {f.nom} » décrit une interface, pas une fonction : supprime-la, remplace-la par "
+                                 "des échanges fonctionnels entre la fonction de l'acteur et la fonction du Système "
+                                 "qui produit ou utilise l'information, et relie ses exigences à cette fonction"))
     req_ids = {r.id for r in etat.exigences}
     anos += [Anomalie("tracabilite", "EXIGENCE_FOURNIE_ABSENTE", f"REQ-{i:03d}",
                       "exigence fournie absente de la proposition : reprends-la avec cet identifiant")

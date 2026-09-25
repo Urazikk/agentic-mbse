@@ -94,3 +94,16 @@ def test_relecture_sans_liens_de_reference(capsys, monkeypatch):
                                       "--etat", "cas/references/ife_sa.json"])
     with pytest.raises(SystemExit):
         relecture.main()
+
+
+def test_fonction_echange_refusee():
+    """ARCADIA : « Échanger le rapport de mission » est une interface, à remplacer par un échange fonctionnel ;
+    une fonction d'acteur ou « Transmettre la vidéo » (vraie fonction du Système) ne sont pas visées."""
+    fonctions = VALIDE["fonctions"] + [{"id": "FCT-003", "nom": "Échanger le rapport de mission"},
+                                       {"id": "FCT-004", "nom": "Echanger les commandes"},
+                                       {"id": "FCT-005", "nom": "Transmettre la vidéo"},
+                                       {"id": "FCT-006", "nom": "Échanger avec AIDA", "allouee_a": "Télépilote"}]
+    r = controler(etat(fonctions=fonctions))
+    visees = {a.element for a in r.anomalies if a.code == "FONCTION_ECHANGE"}
+    assert visees == {"FCT-003", "FCT-004"}
+    assert not r.bloquant   # correction demandée, pas de blocage

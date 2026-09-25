@@ -79,7 +79,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   exigences, pour mesurer l'agent Exigences seul (F1 liens indépendant de la SA générée). L'agent Exigences reçoit un
   catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
-  `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel) ;
+  `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
+  SF3 le fait respecter, anomalie de traçabilité `FONCTION_ECHANGE` sur une fonction système « Échanger ... ») ;
   une référence sans décomposition (AIDA) est comparée aux seules fonctions principales ; fonctions appariées
   parmi celles du Système seulement (`comparateur.fonctions_comparees`). Exigence d'interface reliée aux fonctions
   qui produisent ou utilisent les informations échangées.
@@ -144,7 +145,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Windows, Python 3.12), lancés deux fois. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (136 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (137 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
