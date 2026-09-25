@@ -115,13 +115,17 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, 2 appels) et `ministral-14b` (3 corrections,
   8 appels, 2 min 30) ; copie Capella relue OK. Offre gratuite Mistral : mistral-small refusé (429), mistral-large
   hors offre (403), ministral-8b trop faible (référence inconnue jamais corrigée). Gemini : 5 requêtes par minute, 503.
+- `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
+  `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces ou
+  « doit » -> S2, sinon S1 ; « ok » = accord, tout autre message = refus commenté) ; même stockage de reprise que
+  `run.py --reprendre`. `app.py` = affichage (st.chat_message). Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
   avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (113 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (122 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
