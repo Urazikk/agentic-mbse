@@ -169,7 +169,7 @@ def controle(etat: EtatGraphe) -> dict:
     deja: set[tuple[str, str]] = set()
     if srd is not None:
         importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
-        rapport = controler(srd, importe=importe)
+        rapport = controler(srd, importe=importe, fournies=len(etat["cas"].get("exigences_fournies", [])))
         if importe is not None:   # S3 : défauts déjà présents dans le modèle d'entrée
             deja = {(a.code, a.element) for a in controler(importe).anomalies}
     nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja])

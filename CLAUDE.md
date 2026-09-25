@@ -73,7 +73,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   cas `aida_s1/s2/s3` ; `aida_s2` = 27 vraies exigences système, F1 mesurable en S2).
   Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : référence d'équipe
   `cas/references/aida_s2_liens.json` (19 exigences notées sur 27, validée par Simon le 25/09) ; le comparateur et le benchmark
-  mesurent le F1 des liens. En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants.
+  mesurent le F1 des liens (un lien vers une sous-fonction compte pour la fonction de référence de son ancêtre).
+  En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants ; SF3 signale toute
+  exigence fournie omise (`EXIGENCE_FOURNIE_ABSENTE`). Cas `aida_liens` : SA d'AIDA complète en entrée (S3) + les 27
+  exigences, pour mesurer l'agent Exigences seul (F1 liens indépendant de la SA générée). L'agent Exigences reçoit un
+  catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`).
 - `benchmark/` : `run.py` note une réponse brute unique par modèle ; `graphe.py` fait passer chaque LLM par
   la chaîne complète jusqu'à la pause humaine (appels, tokens, corrections, réparations, anomalies restantes,
   exigences liées, F1) et écrit CSV (ligne à ligne) + tableau Markdown. Workflow manuel `benchmark-llm.yml` : un job par modèle en parallèle,
@@ -133,7 +137,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Windows, Python 3.12), lancés deux fois. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (124 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (131 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
