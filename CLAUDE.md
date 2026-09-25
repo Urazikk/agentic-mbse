@@ -121,9 +121,12 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel ministral-14b] [--modeles groq-gptoss]` vérifie Python, dépendances,
-  clés API et, en option, un appel réel. Installation pas à pas dans `README.md` (Linux, macOS, Windows).
+  clés API et, en option, un appel réel. Installation en une commande : `installer.sh` (Linux, macOS) et
+  `installer.ps1` (Windows) : Python 3.11/3.12, `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
+  hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.
 - CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
-  avec le faux LLM. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
+  avec le faux LLM. `.github/workflows/installation.yml` : scripts d'installation sur machine vierge (Ubuntu, macOS,
+  Windows, Python 3.12), lancés deux fois. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
 - Tests : `python -m pytest tests -q` (122 tests). Aucun ne doit dépendre du réseau ou d'une clé API.

@@ -1,0 +1,43 @@
+name: installation
+
+# SF8 : le script d'installation en une commande doit aller au bout sur une machine vierge
+# (création de .venv, dépendances, .env, diagnostic, démo S2 hors ligne).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installation en une commande
+        run: bash installer.sh
+      - name: Relance (le script doit être idempotent)
+        run: bash installer.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installation en une commande (Windows PowerShell)
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File installer.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Relance (le script doit être idempotent)
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File installer.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
