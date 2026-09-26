@@ -2,10 +2,19 @@ name: installation
 
 # SF8 : le script d'installation en une commande doit aller au bout sur une machine vierge
 # (création de .venv, dépendances, .env, diagnostic, démo S2 hors ligne).
+# Coûteux (macOS compte x10, Windows x2) : sur une PR, seulement si l'installation elle-même change ;
+# toujours après fusion dans main, et à la demande (onglet Actions).
 on:
   push:
     branches: [main]
+    paths: ["installer.sh", "installer.ps1", "requirements.txt", "sf8/**", ".github/workflows/installation.yml"]
   pull_request:
+    paths: ["installer.sh", "installer.ps1", "requirements.txt", "sf8/**", ".github/workflows/installation.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: installation-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unix:
@@ -14,6 +23,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,6 +36,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

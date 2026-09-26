@@ -30,21 +30,22 @@ function Lancer([string]$Exe, [string[]]$Arguments) {
     }
 }
 
-# Vrai si la commande donne Python 3.11 ou 3.12
+# Vrai si la commande donne Python 3.11, 3.12 ou 3.13
 function VersionOk([string]$Exe, [string[]]$Prefixe) {
     $ErrorActionPreference = "Continue"
     try {
-        & $Exe @Prefixe -c "import sys; sys.exit(0 if sys.version_info[:2] in ((3, 11), (3, 12)) else 1)" 2>$null | Out-Null
+        & $Exe @Prefixe -c "import sys; sys.exit(0 if sys.version_info[:2] in ((3, 11), (3, 12), (3, 13)) else 1)" 2>$null | Out-Null
         return ($LASTEXITCODE -eq 0)
     } catch {
         return $false
     }
 }
 
-Etape "Recherche de Python 3.11 ou 3.12"
+Etape "Recherche de Python 3.11, 3.12 ou 3.13"
 $Candidats = @()
 if ($env:PYTHON) { $Candidats += ,@($env:PYTHON) }
 $Candidats += ,@("py", "-3.12")
+$Candidats += ,@("py", "-3.13")
 $Candidats += ,@("py", "-3.11")
 $Candidats += ,@("python")
 $Candidats += ,@("python3")
@@ -62,7 +63,7 @@ foreach ($c in $Candidats) {
     }
 }
 if (-not $PyExe) {
-    Arret ("Python 3.11 ou 3.12 introuvable (3.12 recommandé).`n" +
+    Arret ("Python 3.11, 3.12 ou 3.13 introuvable (3.12 recommandé).`n" +
            "Installer Python 3.12 depuis $LienPython (cocher « Add python.exe to PATH »),`n" +
            "puis relancer : powershell -ExecutionPolicy Bypass -File installer.ps1")
 }
@@ -75,7 +76,7 @@ if ((Test-Path $VenvPy) -and (VersionOk $VenvPy @())) {
     Write-Host ".venv existe déjà (Python $(& $VenvPy -c "import sys; print(sys.version.split()[0])")) : réutilisé"
 } else {
     if (Test-Path ".venv") {
-        Arret (".venv existe mais ne contient pas Python 3.11 ou 3.12 utilisable.`n" +
+        Arret (".venv existe mais ne contient pas Python 3.11, 3.12 ou 3.13 utilisable.`n" +
                "Le supprimer (Remove-Item -Recurse -Force .venv) puis relancer.")
     }
     Lancer $PyExe ($PyPrefixe + @("-m", "venv", ".venv"))

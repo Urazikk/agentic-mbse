@@ -76,14 +76,18 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (`cas/references/ife_sa.json`) et modèle drone AIDA (IRT Saint Exupéry, CC BY-SA 4.0, `cas/references/aida_sa.json`,
   cas `aida_s1/s2/s3` ; `aida_s2` = 27 vraies exigences système, F1 mesurable en S2).
   Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : référence d'équipe
-  `cas/references/aida_s2_liens.json` (19 exigences notées sur 27, validée par Simon le 25/09) ; le comparateur et le benchmark
+  `cas/references/aida_s2_liens.json` (17 exigences notées sur 27, validée par Simon le 25/09 ; REQ-008/009, sûreté de fonctionnement, non notées) ; le comparateur et le benchmark
   mesurent le F1 des liens (un lien vers une sous-fonction compte pour la fonction de référence de son ancêtre).
   En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants ; SF3 signale toute
   exigence fournie omise (`EXIGENCE_FOURNIE_ABSENTE`). Cas `aida_liens` : SA d'AIDA complète en entrée (S3) + les 27
   exigences, pour mesurer l'agent Exigences seul (F1 liens indépendant de la SA générée). L'agent Exigences reçoit un
   catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
-  `prompts.CONSIGNE_NIVEAUX`) ; une référence sans décomposition (AIDA) est comparée aux seules fonctions principales.
+  `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
+  SF3 le fait respecter, anomalie de traçabilité `FONCTION_ECHANGE` sur une fonction système « Échanger ... ») ;
+  une référence sans décomposition (AIDA) est comparée aux seules fonctions principales ; fonctions appariées
+  parmi celles du Système seulement (`comparateur.fonctions_comparees`). Exigence d'interface reliée aux fonctions
+  qui produisent ou utilisent les informations échangées.
   `sf3/relecture.py` : fiche de relecture humaine (niveau 3) des liens face à la référence, par exigence notée
   (`python -m sf3.relecture --cas cas/definitions/aida_s2.json`), aussi affichée par le workflow démo LLM.
 - `benchmark/` : `run.py` note une réponse brute unique par modèle ; `graphe.py` fait passer chaque LLM par
@@ -138,14 +142,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API et, en option, un appel réel. Installation en une commande : `installer.sh` (Linux, macOS) et
-  `installer.ps1` (Windows) : Python 3.11/3.12, `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
+  `installer.ps1` (Windows) : Python 3.11/3.12/3.13 (3.12 préféré ; 3.13 vérifié le 25/09 : tests, démos, installation), `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.
-- CI : `.github/workflows/tests.yml` (Ubuntu et Windows, Python 3.11 et 3.12) : diagnostic, tests, démos S1, S2 et S3
-  avec le faux LLM. `.github/workflows/installation.yml` : scripts d'installation sur machine vierge (Ubuntu, macOS,
-  Windows, Python 3.12), lancés deux fois. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
+- CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
+  annule le run précédent) : diagnostic, tests, démos S1, S2 et S3 avec le faux LLM. `.github/workflows/installation.yml` :
+  scripts d'installation sur machine vierge (Ubuntu, macOS, Windows, Python 3.12), lancés deux fois, seulement si
+  l'installation change (ou à la demande). Quota de minutes GitHub Actions épuisé le 25/09 (Windows x2, macOS x10) :
+  démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (135 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (137 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

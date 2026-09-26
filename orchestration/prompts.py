@@ -34,7 +34,8 @@ Méthode pour relier une exigence à ses fonctions sources :
 2. choisis la ou les fonctions DU SYSTÈME qui réalisent cette action ou produisent ce résultat ; une exigence
    de précision, de délai ou de qualité se relie à la fonction dont elle contraint le résultat ; une exigence
    de sûreté ou de panne se relie à la fonction qui détecte ou réagit ;
-3. ne relie jamais une exigence système à une fonction d'acteur ;
+3. ne relie jamais une exigence système à une fonction d'acteur ; une exigence d'interface (informations
+   échangées avec un acteur) se relie aux fonctions du Système qui produisent ou utilisent ces informations ;
 4. si une fonction est décomposée, relie la sous-fonction la plus précise qui convient ;
 5. une à trois fonctions par exigence : ne relie pas « par précaution » une fonction seulement voisine."""
 
@@ -47,7 +48,10 @@ CONSIGNE_NIVEAUX = """Organise les fonctions du Système en deux niveaux :
   se localiser, acquérir des données, les analyser, surveiller le système, échanger avec l'opérateur) ;
 - des sous-fonctions (parent = identifiant de leur fonction principale) quand une exigence vise un détail.
 Chaque exigence fournie doit être réalisée par au moins une fonction du Système. Les interactions avec
-l'extérieur sont des fonctions des acteurs, reliées au Système par des échanges."""
+l'extérieur sont des fonctions des acteurs, reliées au Système par des échanges.
+Règle ARCADIA : ne crée pas de fonction « Échanger ... » (refusée par les contrôles). Une information
+échangée avec un acteur est un échange fonctionnel (liste "echanges") entre une fonction de l'acteur et la
+fonction du Système qui produit ou utilise cette information."""
 
 CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles impératives :
 - conserve tous ses éléments avec leurs identifiants et leurs noms, n'en supprime aucun ;
