@@ -7,8 +7,9 @@ Contrôles faits sans Capella (automatiques, en CI) sur les fichiers de la copie
 4. le .aird déclare bien le .capella et le .afm comme ressources sémantiques, et le dossier a un .project
    de nature Capella (sans lui, Capella ne peut pas importer le dossier comme projet) ;
 5. le .afm déclare les viewpoints Exigences si la copie contient des exigences ;
-6. aucun élément LA ou PA n'a été ajouté par rapport au modèle d'origine (périmètre SA) ;
-7. capellambse rouvre la copie.
+6. le .aird ne référence que des plugins du Capella public (org.polarsys, org.eclipse) ;
+7. aucun élément LA ou PA n'a été ajouté par rapport au modèle d'origine (périmètre SA) ;
+8. capellambse rouvre la copie.
 La réouverture dans l'application Capella reste à faire à la main : voir docs/verification_capella.md.
 
 Usage : python -m sf5.verification chemin/copie.aird [--origine cas/modeles/vide/empty.aird]
@@ -25,6 +26,8 @@ _BALISE = re.compile(r"<([A-Za-z_][\w.\-]*):[A-Za-z_]")
 _DECLARATION = re.compile(r'xmlns:([\w.\-]+)="')
 _REFERENCES = re.compile(r'="((?:#[^"\s]+\s*)+)"')
 _ID = re.compile(r'\bid="([^"]+)"')
+_PLUGIN = re.compile(r'platform:/plugin/([^/"]+)/')
+PLUGINS_PUBLICS = ("org.polarsys.", "org.eclipse.")
 _COUCHE = re.compile(r'xsi:type="org\.polarsys\.capella\.core\.data\.(la|pa):')
 
 
@@ -66,6 +69,9 @@ def verifier(aird: str | pathlib.Path, origine: str | pathlib.Path | None = None
     ressources = set(re.findall(r"<semanticResources>([^<]+)</semanticResources>", textes[".aird"]))
     problemes += [f"{aird.name} : ressource sémantique {p.name} non déclarée"
                   for p in (fichiers[".capella"], fichiers[".afm"]) if p.name not in ressources]
+
+    problemes += [f"{aird.name} : plugin {p} absent du Capella public (« Some extensions are missing »)"
+                  for p in sorted(set(_PLUGIN.findall(textes[".aird"]))) if not p.startswith(PLUGINS_PUBLICS)]
 
     projet = aird.parent / ".project"
     if not projet.is_file():

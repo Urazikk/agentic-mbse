@@ -33,8 +33,19 @@ les avoir corrigées.
    bloque l'application : clic droit sur Capella, Ouvrir.
 2. Lancer Capella et choisir un espace de travail vide (par exemple `~/capella-verif`).
 3. Menu **File > Import > General > Existing Projects into Workspace**, bouton **Browse**, choisir le dossier
-   `sorties/<id>/vide`. Le projet apparaît sous le nom `vide_<id>` : cocher, **Finish**.
+   `sorties/<id>/vide`. Le projet apparaît sous le nom `vide_<id>` : cocher, laisser « Copy projects into workspace » décoché, **Finish**.
+   Ne pas importer `cas/modeles/vide` (le modèle vide d'origine, sans aucun élément exporté).
 4. Dans le **Project Explorer**, déplier le projet et double-cliquer sur `empty.aird`.
+
+Prérequis et cas particuliers :
+- **Add-on Requirements** (viewpoints `org.polarsys.capella.vp.requirements` et `org.polarsys.kitalpha.vp.requirements`,
+  0.14.x) : sans lui, « Some viewpoints are missing ». Installer le zip du site de mise à jour par Help > Install New
+  Software > Add > Archive, ou décompresser ses dossiers `features` et `plugins` dans `Capella.app/Contents/Eclipse/dropins/requirements/`
+  (sur Mac, la barre de menus est en haut de l'écran), puis redémarrer Capella.
+- **Capella 7.1** : le modèle est au format 7.0, Capella demande une migration (clic droit sur le projet > Migration >
+  Migrate Project toward current version). La faire sur la copie et noter « ouvert en 7.1 après migration ».
+- « Some extensions are missing … diagramstyler » : copie produite avant le 26/09 (le modèle vide référence un plugin
+  Thales absent du Capella public). L'export retire désormais cette vue ; refaire l'export.
 
 ## 4. Grille de vérification
 

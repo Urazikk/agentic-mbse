@@ -161,3 +161,13 @@ def test_projet_absent_detecte(export_drone, tmp_path):
     aird = _copie_a_abimer(export_drone, tmp_path)
     (aird.parent / ".project").unlink()
     assert any("pas de fichier .project" in p for p in verifier(aird))
+
+
+def test_vue_hors_capella_public_retiree(export_drone):
+    """Le modèle vide référence le plugin Thales « Diagram Styler », absent du Capella public : Capella refuse
+    alors d'ouvrir le modèle (« Some extensions are missing »). La copie ne doit plus le référencer."""
+    from sf5.verification import verifier
+    rap, _ = export_drone
+    assert "diagramstyler" not in pathlib.Path(rap.modele).read_text(encoding="utf-8")
+    assert "diagramstyler" in VIDE.read_text(encoding="utf-8")   # original intact
+    assert any("com.thalesgroup.mde.capella.diagramstyler" in p for p in verifier(VIDE))

@@ -27,6 +27,10 @@ VIEWPOINTS_EXIGENCES = {"org.polarsys.kitalpha.vp.requirements": "0.14.0",
                         "org.polarsys.capella.vp.requirements": "0.14.0"}
 NOM_MODULE = "Exigences système (Agentic MBSE)"
 COUCHES_INTERDITES = ("oa", "la", "pa")   # modules capellambse.metamodel.* hors périmètre SA
+# plugins fournis par Capella public : toute vue du .aird qui en référence un autre bloque l'ouverture
+PLUGINS_PUBLICS = ("org.polarsys.", "org.eclipse.")
+_VUE = re.compile(r"[ \t]*<ownedViews\b(?:(?!</ownedViews>).)*?</ownedViews>\n?", re.S)
+_PLUGIN = re.compile(r'href="platform:/plugin/([^/"]+)/')
 
 
 @dataclass
@@ -52,6 +56,7 @@ def copier_modele(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
         raise FileExistsError(f"{dst} existe déjà")
     shutil.copytree(src, dst)
     renommer_projet(dst, f"{src.name}_{dst.parent.name}")
+    retirer_vues_hors_capella(dst / aird.name)
     return dst / aird.name
 
 
@@ -62,6 +67,20 @@ def renommer_projet(dossier: pathlib.Path, nom: str) -> None:
     if projet.is_file():
         texte = projet.read_text(encoding="utf-8")
         projet.write_text(re.sub(r"<name>[^<]*</name>", f"<name>{nom}</name>", texte, count=1), encoding="utf-8")
+
+
+def retirer_vues_hors_capella(aird: pathlib.Path) -> None:
+    """Retire du .aird de la copie les vues (sans diagramme) d'un plugin absent du Capella public.
+    Le modèle vide de py-capellambse active « Diagram Styler » (com.thalesgroup.mde.capella.diagramstyler) :
+    Capella 7 refuse alors d'ouvrir la copie (« Some extensions are missing »)."""
+    texte = aird.read_text(encoding="utf-8")
+
+    def garder(vue: re.Match) -> str:
+        bloc = vue.group(0)
+        prive = any(not p.startswith(PLUGINS_PUBLICS) for p in _PLUGIN.findall(bloc))
+        return "" if prive and "ownedRepresentation" not in bloc else bloc
+
+    aird.write_text(_VUE.sub(garder, texte), encoding="utf-8")
 
 
 def activer_viewpoints_exigences(aird: pathlib.Path) -> None:
