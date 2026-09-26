@@ -168,6 +168,18 @@ def test_vue_hors_capella_public_retiree(export_drone):
     alors d'ouvrir le modèle (« Some extensions are missing »). La copie ne doit plus le référencer."""
     from sf5.verification import verifier
     rap, _ = export_drone
-    assert "diagramstyler" not in pathlib.Path(rap.modele).read_text(encoding="utf-8")
+    aird = pathlib.Path(rap.modele).read_text(encoding="utf-8")
+    assert "diagramstyler" not in aird
+    assert "_1ripwEhgEe2YzOKfCD79vw" not in aird   # uid de la vue retirée, aussi ôté de selectedViews
     assert "diagramstyler" in VIDE.read_text(encoding="utf-8")   # original intact
     assert any("com.thalesgroup.mde.capella.diagramstyler" in p for p in verifier(VIDE))
+
+
+def test_vue_selectionnee_inexistante_detectee(export_drone, tmp_path):
+    """Une vue listée dans selectedViews sans ownedViews correspondante fait échouer la migration Capella
+    (IllegalValueException: Value 'null' is not legal)."""
+    from sf5.verification import verifier
+    aird = _copie_a_abimer(export_drone, tmp_path)
+    texte = aird.read_text(encoding="utf-8")
+    aird.write_text(texte.replace('selectedViews="', 'selectedViews="_vue_absente ', 1), encoding="utf-8")
+    assert any("_vue_absente" in p for p in verifier(aird))

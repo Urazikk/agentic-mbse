@@ -74,13 +74,22 @@ def retirer_vues_hors_capella(aird: pathlib.Path) -> None:
     Le modèle vide de py-capellambse active « Diagram Styler » (com.thalesgroup.mde.capella.diagramstyler) :
     Capella 7 refuse alors d'ouvrir la copie (« Some extensions are missing »)."""
     texte = aird.read_text(encoding="utf-8")
+    retirees: list[str] = []
 
     def garder(vue: re.Match) -> str:
         bloc = vue.group(0)
         prive = any(not p.startswith(PLUGINS_PUBLICS) for p in _PLUGIN.findall(bloc))
-        return "" if prive and "ownedRepresentation" not in bloc else bloc
+        if prive and "ownedRepresentation" not in bloc:
+            retirees.extend(re.findall(r'uid="([^"]+)"', bloc)[:1])
+            return ""
+        return bloc
 
-    aird.write_text(_VUE.sub(garder, texte), encoding="utf-8")
+    texte = _VUE.sub(garder, texte)
+    # la vue retirée est aussi citée dans selectedViews : une référence restante casse la migration Capella
+    texte = re.sub(r'selectedViews="([^"]*)"',
+                   lambda s: 'selectedViews="' + " ".join(u for u in s.group(1).split() if u not in retirees) + '"',
+                   texte, count=1)
+    aird.write_text(texte, encoding="utf-8")
 
 
 def activer_viewpoints_exigences(aird: pathlib.Path) -> None:
