@@ -859,22 +859,6 @@
       "fonction": "FCT-007"
     },
     {
-      "exigence": "REQ-008",
-      "fonction": "FCT-004"
-    },
-    {
-      "exigence": "REQ-008",
-      "fonction": "FCT-006"
-    },
-    {
-      "exigence": "REQ-009",
-      "fonction": "FCT-004"
-    },
-    {
-      "exigence": "REQ-009",
-      "fonction": "FCT-006"
-    },
-    {
       "exigence": "REQ-012",
       "fonction": "FCT-001"
     },

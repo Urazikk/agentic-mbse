@@ -80,7 +80,7 @@ def test_fiche_de_relecture_des_liens():
     from sf3.etat import EtatSRD
     from sf3.relecture import fiche
     ref = EtatSRD.model_validate_json(pathlib.Path("cas/references/aida_s2_liens.json").read_text(encoding="utf-8"))
-    assert "19 exigence(s) sur 19 jugée(s) justes" in fiche(ref, ref)
+    assert "17 exigence(s) sur 17 jugée(s) justes" in fiche(ref, ref)
     faux = ref.model_copy(deep=True)
     faux.liens = [l.model_copy(update={"fonction": "FCT-001"}) for l in faux.liens]
     texte = fiche(faux, ref)
@@ -94,3 +94,16 @@ def test_relecture_sans_liens_de_reference(capsys, monkeypatch):
                                       "--etat", "cas/references/ife_sa.json"])
     with pytest.raises(SystemExit):
         relecture.main()
+
+
+def test_fonction_echange_refusee():
+    """ARCADIA : « Échanger le rapport de mission » est une interface, à remplacer par un échange fonctionnel ;
+    une fonction d'acteur ou « Transmettre la vidéo » (vraie fonction du Système) ne sont pas visées."""
+    fonctions = VALIDE["fonctions"] + [{"id": "FCT-003", "nom": "Échanger le rapport de mission"},
+                                       {"id": "FCT-004", "nom": "Echanger les commandes"},
+                                       {"id": "FCT-005", "nom": "Transmettre la vidéo"},
+                                       {"id": "FCT-006", "nom": "Échanger avec AIDA", "allouee_a": "Télépilote"}]
+    r = controler(etat(fonctions=fonctions))
+    visees = {a.element for a in r.anomalies if a.code == "FONCTION_ECHANGE"}
+    assert visees == {"FCT-003", "FCT-004"}
+    assert not r.bloquant   # correction demandée, pas de blocage

@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
-from cas.comparateur import apparier
+from cas.comparateur import apparier, fonctions_comparees
 from sf3.etat import EtatSRD
 
 
@@ -24,7 +24,7 @@ def fiche(etat: EtatSRD, ref: EtatSRD, seuil: float = 0.5) -> str:
     """Fiche Markdown : correspondance des fonctions puis, par exigence notée, liens proposés et attendus."""
     nom_gen = {f.id: f.nom for f in etat.fonctions}
     nom_ref = {f.id: f.nom for f in ref.fonctions}
-    vers_ref = {g: r for r, g in apparier(ref.fonctions, etat.fonctions, seuil).items()}
+    vers_ref = {g: r for r, g in apparier(*fonctions_comparees(ref, etat), seuil).items()}   # comme le F1
     parents = {f.id: f.parent for f in etat.fonctions}
 
     def en_ref(fct: str) -> str | None:   # comme le comparateur : l'ancêtre apparié compte
