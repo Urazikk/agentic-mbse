@@ -14,6 +14,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Éléments SA : capacités, fonctions (décomposées) et échanges fonctionnels, chaînes fonctionnelles,
   allocation d'une fonction au système ou à un acteur.
 - Les exigences système et la spécification sont produites à partir du modèle SA.
+- Cadrage du tuteur (28/09) : fonctions SA sur deux niveaux de décomposition par exemple ; une capacité est
+  décrite par des chaînes fonctionnelles qui appellent des fonctions et des échanges fonctionnels alloués au
+  système ou aux acteurs (suffisant pour le PoC) ; exigences non fonctionnelles = « Constraints » Capella
+  allouées au système, capacités, chaînes ou fonctions ; Capella 7.0 convient ; import automatique voulu,
+  l'ingénieur adapte ensuite le modèle dans Capella.
 - 3 scénarios d'entrée : S1 consigne seule, S2 exigences seules, S3 modèle SA seul.
   **S2 est la première tranche à livrer complète**, puis S1 et S3.
 
@@ -29,7 +34,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   pause humaine (accord ou refus), boucle de correction bornée, puis export Capella et spécification
   depuis l'**état approuvé uniquement**.
 - **Le LLM ne touche jamais au XML Capella** : il produit un JSON validé, le code écrit le modèle via
-  `capellambse`, toujours sur une **copie** du modèle.
+  `capellambse`, sur une **copie** du modèle par défaut ; import direct dans le projet de l'ingénieur
+  seulement après son accord et une sauvegarde complète du projet (`--en-place`).
 - Exécution locale ; seul appel sortant : le LLM. **Mistral en priorité** (consigne du tuteur), budget
   école nul donc offres gratuites (Mistral free, Groq, Gemini, Ollama) : benchmark en cours.
 - Budget total 200 € TTC.
@@ -47,11 +53,13 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 | SF8 | Installer et exécuter hors ECE | Simon | Nicolas |
 
 ## État du code
-- `sf3/etat.py` : schéma pydantic de l'état partagé `EtatSRD`. IDs `CAP|FCT|EXC|CHN|REQ-nnn`.
+- `sf3/etat.py` : schéma pydantic de l'état partagé `EtatSRD`. IDs `CAP|FCT|EXC|CHN|REQ|CTR-nnn`.
+  `contraintes` (CTR) : exigences non fonctionnelles (`origine` = REQ fournie, `elements` = "Systeme" ou
+  CAP/CHN/FCT contraints), produites par l'agent Exigences ; une anomalie sur une CTR relance cet agent seul.
   C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
   ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
-  demandée). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
+  demandée ; dont `CAPACITE_SANS_CHAINE`, `CONTRAINTE_NON_ALLOUEE`). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
@@ -65,7 +73,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
   toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
   Exigences déclaré dans le `.afm`, vue « Diagram Styler » (plugin Thales absent du Capella public) retirée du `.aird`
-  de la copie. Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
+  de la copie. Contraintes écrites en `Constraint` SA (`constrained_elements`).
+  Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
+  l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet.
+  `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
+  Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
   (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
   Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
   `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
@@ -152,7 +164,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (146 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (157 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
@@ -161,6 +173,7 @@ puis branchement du vrai LLM. Chaque nœud doit rester remplaçable par le respo
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.
 - Tester sans réseau : simuler le LLM (monkeypatch ou faux fournisseur).
-- Ne jamais commiter de clé API (`.env` ignoré). Ne jamais modifier le modèle Capella d'origine.
+- Ne jamais commiter de clé API (`.env` ignoré). Ne jamais modifier le modèle Capella d'origine, sauf
+  import direct demandé par l'ingénieur (après accord et sauvegarde) ; jamais les modèles de `cas/`.
 - Données envoyées au LLM : uniquement des cas publics (IFE, AIDA, drone de l'équipe).
 - Travailler sur une branche et ouvrir une PR ; ne pas pousser directement sur `main`.

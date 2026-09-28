@@ -87,7 +87,12 @@ commentaire) relance les agents. Après accord, `sorties/<run>/` contient `etat_
 
 Pour écrire aussi le résultat dans Capella, ajouter `--modele chemin/vers/modele.aird` : l'état
 approuvé est écrit dans une copie du projet (`sorties/<run>/<projet>/`), puis relu pour vérifier chaque
-élément et chaque lien exigence-fonction. Le modèle d'origine n'est jamais modifié. Les éléments créés
+élément et chaque lien exigence-fonction. Le modèle d'origine n'est pas modifié. Import automatique :
+ajouter `--en-place` pour écrire directement dans le projet après l'accord de l'ingénieur ; le projet est
+d'abord sauvegardé dans `sorties/<run>/sauvegarde_<projet>_<date>/`, puis, dans Capella, rafraîchir (F5)
+ou rouvrir le projet pour voir et adapter les éléments. Les exigences non fonctionnelles (sûreté, masse,
+performance...) deviennent des « Constraints » Capella allouées au système, aux capacités, chaînes ou
+fonctions. Les éléments créés
 n'apparaissent encore dans aucun diagramme : les ajouter depuis Capella. Les exigences utilisent le
 viewpoint Requirements (version 0.14.0, celle de Capella 7.0) : l'add-on Requirements doit être présent
 dans le Capella qui ouvre la copie.

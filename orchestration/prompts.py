@@ -13,19 +13,29 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, respectant c
 }
 Règles : identifiants uniques au format PREFIXE-nnn avec trois chiffres (FCT-001, jamais FCT-1) ;
 les références (fonctions d'une capacité ou d'une chaîne, source_fct, cible_fct, parent) utilisent les
-identifiants, jamais les noms ; chaque capacité implique au moins une fonction ; les fonctions sont
+identifiants, jamais les noms ; chaque capacité implique au moins une fonction et est décrite par au moins
+une chaîne fonctionnelle ("capacite" = son identifiant) qui enchaîne des fonctions reliées par des échanges,
+allouées au Système ou aux acteurs ; les fonctions sont
 nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur ;
 ne produis ni LA ni PA ; n'écris rien en dehors de l'objet JSON."""
 
 SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la méthode ARCADIA.
-À partir des exigences fournies et du modèle SA, tu identifies chaque exigence système et tu la relies
-à ses fonctions sources. Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
+À partir des exigences fournies et du modèle SA, tu sépares les exigences fonctionnelles, que tu relies à
+leurs fonctions sources, des exigences non fonctionnelles, qui deviennent des contraintes (« Constraints »
+Capella) allouées aux éléments qu'elles contraignent. Tu réponds UNIQUEMENT par un objet JSON valide :
 {
-  "exigences": [{"id": "REQ-001", "nom": str, "texte": str}],
-  "liens":     [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}]
+  "exigences":   [{"id": "REQ-001", "nom": str, "texte": str}],
+  "liens":       [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}],
+  "contraintes": [{"id": "CTR-001", "nom": str, "texte": str, "origine": "REQ-xxx" | null,
+                   "elements": ["Systeme" | "CAP-xxx" | "CHN-xxx" | "FCT-xxx", ...]}]
 }
-Règles : reprends le texte et l'identifiant (REQ-nnn) de CHAQUE exigence fournie, sans en fusionner ni en
-omettre ; si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
+Exigence non fonctionnelle : elle ne décrit pas ce que fait le système mais une qualité ou une limite
+(sûreté de fonctionnement, taux de panne, fiabilité, disponibilité, performance globale, masse, coût,
+environnement, norme). Elle devient une contrainte, avec "origine" = son identifiant REQ-nnn fourni, allouée
+à l'élément le plus précis qu'elle vise : "Systeme" (le système entier), une capacité, une chaîne ou une
+fonction. Elle ne va ni dans "exigences" ni dans "liens".
+Règles : reprends le texte et l'identifiant (REQ-nnn) de CHAQUE exigence fonctionnelle fournie, sans en
+fusionner ni en omettre ; chaque exigence fournie est soit une exigence, soit l'origine d'une contrainte ; si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
 (« Le système doit ... ») ; chaque exigence est reliée à au moins une fonction ; n'utilise que les
 identifiants du catalogue des fonctions, n'en invente pas ; les liens vont dans la liste "liens", pas à
 l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON.
@@ -102,8 +112,12 @@ def catalogue_fonctions(sortie_sa: str) -> str:
     systeme = [ligne(f) for f in fonctions if str(f.get("allouee_a", "")).lower() in ("systeme", "système", "system")]
     acteurs = [ligne(f) + f" [{f.get('allouee_a')}]" for f in fonctions
                if str(f.get("allouee_a", "")).lower() not in ("systeme", "système", "system")]
+    autres = [f"- {e.get('id')} : {e.get('nom')}" for champ in ("capacites", "chaines")
+              for e in d.get(champ, []) if isinstance(e, dict)]
     return ("Catalogue des fonctions du Système (fonctions sources possibles) :\n" + "\n".join(systeme or ["(aucune)"])
-            + "\n\nFonctions des acteurs (à ne pas relier) :\n" + "\n".join(acteurs or ["(aucune)"]) + "\n\n")
+            + "\n\nFonctions des acteurs (à ne pas relier) :\n" + "\n".join(acteurs or ["(aucune)"])
+            + "\n\nCapacités et chaînes (cibles possibles d'une contrainte, avec \"Systeme\" et les fonctions) :\n"
+            + "\n".join(autres or ["(aucune)"]) + "\n\n")
 
 
 def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent: dict | None = None) -> str:
@@ -111,4 +125,4 @@ def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent
            f"Modèle SA proposé :\n{sortie_sa}\n")
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
-    return txt + _retour(retour) + "\n\nProduis les exigences identifiées et les liens exigence-fonction."
+    return txt + _retour(retour) + "\n\nProduis les exigences fonctionnelles, leurs liens exigence-fonction et les contraintes."

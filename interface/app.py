@@ -96,13 +96,19 @@ with st.sidebar:
                        help="faux : réponses enregistrées, sans réseau ni clé")
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")
+    projet = st.text_input("Ou votre projet Capella (.aird)", key="projet",
+                           help="Chemin du .aird de votre projet ; remplace le modèle choisi ci-dessus")
+    en_place = st.checkbox("Import direct dans ce projet", key="en_place", disabled=not projet,
+                           help="Après votre accord, le projet est sauvegardé puis modifié directement ; "
+                                "dans Capella, rafraîchir (F5) ou rouvrir le projet")
+    chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
     st.header("Cas prêts")
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
         dire("user", f"Cas prêt : {cas_pret}")
-        executer(lambda: st.session_state.update(run_id=session.lancer(cas_pret, llm, session.MODELES[modele],
-                                                                        max_corr)),
+        executer(lambda: st.session_state.update(run_id=session.lancer(cas_pret, llm, chemin_modele,
+                                                                        max_corr, en_place=en_place)),
                  "Agents SA et Exigences, contrôles SF3...")
         if st.session_state.get("run_id"):
             dire("assistant", run_id=st.session_state.run_id)
@@ -185,8 +191,8 @@ if message := st.chat_input("Votre besoin, vos exigences, ou votre réponse à l
         cas = session.cas_depuis_message(message)
         resume = (f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2" if cas["scenario"] == "S2"
                   else "consigne seule : scénario S1")
-        executer(lambda: st.session_state.update(run_id=session.lancer(cas, llm, session.MODELES[modele],
-                                                                        max_corr)),
+        executer(lambda: st.session_state.update(run_id=session.lancer(cas, llm, chemin_modele,
+                                                                        max_corr, en_place=en_place)),
                  f"{resume}. Agents SA et Exigences, contrôles SF3...")
         if st.session_state.get("run_id") != run_id:
             dire("assistant", f"J'ai compris : {resume}.", st.session_state.run_id)

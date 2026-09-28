@@ -6,6 +6,7 @@ VALIDE = {
     "capacites": [{"id": "CAP-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"]}],
     "fonctions": [{"id": "FCT-001", "nom": "Acquérir position"}, {"id": "FCT-002", "nom": "Calculer trajectoire"}],
     "echanges": [{"id": "EXC-001", "nom": "Position", "source_fct": "FCT-001", "cible_fct": "FCT-002"}],
+    "chaines": [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"], "capacite": "CAP-001"}],
     "exigences": [{"id": "REQ-001", "nom": "Calcul rapide", "texte": "Le système doit calculer en < 2 s."}],
     "liens": [{"exigence": "REQ-001", "fonction": "FCT-002"}],
 }
@@ -107,3 +108,29 @@ def test_fonction_echange_refusee():
     visees = {a.element for a in r.anomalies if a.code == "FONCTION_ECHANGE"}
     assert visees == {"FCT-003", "FCT-004"}
     assert not r.bloquant   # correction demandée, pas de blocage
+
+
+# Cadrage tuteur du 28/09 : exigences non fonctionnelles = contraintes ; capacités décrites par des chaînes
+CONTRAINTE = {"id": "CTR-001", "nom": "Fiabilité", "texte": "Taux de panne < 1e-5 /h.", "origine": "REQ-002",
+              "elements": ["Systeme", "CAP-001"]}
+
+
+def test_contrainte_valide_et_origine_couvre_exigence_fournie():
+    r = controler(etat(contraintes=[CONTRAINTE]), fournies=2)
+    assert r.ok, r.pour_agent()
+
+
+def test_contrainte_non_allouee_ou_cible_inconnue():
+    assert "CONTRAINTE_NON_ALLOUEE" in codes(controler(etat(contraintes=[{**CONTRAINTE, "elements": []}])))
+    r = controler(etat(contraintes=[{**CONTRAINTE, "elements": ["CHN-009"]}]))
+    assert r.bloquant and "REF_INCONNUE" in codes(r)
+
+
+def test_capacite_sans_chaine():
+    assert "CAPACITE_SANS_CHAINE" in codes(controler(etat(chaines=[])))
+
+
+def test_fonction_seulement_contrainte_non_orpheline():
+    d = etat(fonctions=VALIDE["fonctions"] + [{"id": "FCT-003", "nom": "Surveiller batterie"}],
+             contraintes=[{**CONTRAINTE, "elements": ["FCT-003"]}])
+    assert "FONCTION_ORPHELINE" not in codes(controler(d))

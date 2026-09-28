@@ -35,7 +35,7 @@ class EtatGraphe(TypedDict, total=False):
 
 
 CHAMPS_SA = ("capacites", "fonctions", "echanges", "chaines")
-CHAMPS_EXIGENCES = ("exigences", "liens")
+CHAMPS_EXIGENCES = ("exigences", "liens", "contraintes")
 
 
 # SF1 : importer et qualifier les entrées
@@ -156,7 +156,7 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
 
 def reinjecter_import(base: dict, importe: dict) -> None:
     """S3 : les éléments importés gardent leur uuid Capella et leur source, même si le LLM les omet."""
-    for champ in (*CHAMPS_SA, "exigences"):
+    for champ in (*CHAMPS_SA, "exigences", "contraintes"):
         origine = {e["id"]: e for e in importe.get(champ, [])}
         for e in base.get(champ, []):
             if isinstance(e, dict) and e.get("id") in origine:
@@ -217,32 +217,47 @@ def specification_markdown(srd: EtatSRD) -> str:
     lignes = [f"# Spécification système\n\nBesoin : {srd.besoin}\n", "## Capacités"]
     lignes += [f"- {c.id} {c.nom} : {', '.join(c.fonctions)}" for c in srd.capacites]
     lignes += ["\n## Fonctions"] + [f"- {f.id} {f.nom} (allouée à {f.allouee_a})" for f in srd.fonctions]
+    lignes += ["\n## Chaînes fonctionnelles"] + [
+        f"- {c.id} {c.nom}" + (f" (décrit {c.capacite})" if c.capacite else "") + f" : {' > '.join(c.fonctions)}"
+        for c in srd.chaines]
     lignes += ["\n## Exigences"]
     for r in srd.exigences:
         sources = [f"{l.fonction} {fct.get(l.fonction, '?')}" for l in srd.liens if l.exigence == r.id]
         lignes.append(f"- **{r.id}** {r.texte}\n  - Fonctions sources : {', '.join(sources)}")
+    if srd.contraintes:
+        noms = fct | {c.id: c.nom for c in srd.capacites} | {c.id: c.nom for c in srd.chaines}
+        lignes += ["\n## Contraintes (exigences non fonctionnelles)"]
+        for ct in srd.contraintes:
+            cibles = ", ".join(el if el == "Systeme" else f"{el} {noms.get(el, '?')}" for el in ct.elements)
+            origine = f" (exigence {ct.origine})" if ct.origine else ""
+            lignes.append(f"- **{ct.id}** {ct.texte}{origine}\n  - Contraint : {cibles}")
     return "\n".join(lignes) + "\n"
 
 
-def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None) -> dict:
-    """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>)."""
+def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None,
+           en_place: bool = False) -> dict:
+    """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>).
+    en_place : import automatique dans le projet lui-même, après sauvegarde (dossier/sauvegarde_...)."""
     srd = EtatSRD.model_validate(etat["etat"])
     if not srd.decisions or srd.decisions[-1].verdict != "accord":
         raise RuntimeError("export interdit sans accord humain")
     dossier.mkdir(parents=True, exist_ok=True)
     journal, fichiers, statut = [], [], "exporte"
     if modele is not None:
-        from sf5.export_capella import exporter   # import tardif : capellambse est lourd à charger
+        from sf5.export_capella import exporter, exporter_en_place   # import tardif : capellambse est lourd
         try:
-            rap = exporter(srd, modele, dossier)
+            rap = (exporter_en_place if en_place else exporter)(srd, modele, dossier)
         except (ValueError, FileExistsError) as e:
-            journal.append(f"SF5 : copie Capella impossible : {e}")
+            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} impossible : {e}")
             statut = "export_incomplet"
         else:
-            for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences]:
+            for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences,
+                      *srd.contraintes]:
                 e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
             fichiers.append(rap.modele)
-            journal.append(f"SF5 : copie Capella {rap.crees} créés, {rap.repris} repris, "
+            if rap.sauvegarde:
+                journal.append(f"SF5 : sauvegarde du projet avant import direct : {rap.sauvegarde}")
+            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, {rap.repris} repris, "
                            f"relecture {'OK' if rap.ok else 'KO'}")
             journal += [f"SF5 : {err}" for err in rap.erreurs]
             if not rap.ok:

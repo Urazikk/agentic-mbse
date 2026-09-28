@@ -4,7 +4,9 @@ import benchmark.run as run
 BON = {"scenario": "S2", "besoin": "drone",
        "capacites": [{"id": "CAP-001", "nom": "Naviguer", "fonctions": ["FCT-001"]}],
        "fonctions": [{"id": "FCT-001", "nom": "Calculer trajectoire"}, {"id": "FCT-002", "nom": "Transmettre vidéo"}],
-       "echanges": [], "exigences": [{"id": "REQ-001", "nom": "r", "texte": "t"},
+       "echanges": [], "chaines": [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-001"],
+                                    "capacite": "CAP-001"}],
+       "exigences": [{"id": "REQ-001", "nom": "r", "texte": "t"},
                                       {"id": "REQ-002", "nom": "r", "texte": "t"}],
        "liens": [{"exigence": "REQ-001", "fonction": "FCT-001"}]}
 CAS = {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["a", "b", "c", "d"]}
