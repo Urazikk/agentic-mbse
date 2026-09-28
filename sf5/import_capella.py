@@ -99,6 +99,26 @@ def retirer_vues_absentes(aird: pathlib.Path, installes: set[str]) -> list[str]:
     return retires
 
 
+def workspace_verrouille(workspace: pathlib.Path) -> bool:
+    """Vrai si un Capella ouvert tient le verrou du workspace (.metadata/.lock)."""
+    verrou = workspace / ".metadata" / ".lock"
+    if not verrou.is_file():
+        return False
+    try:
+        with open(verrou, "r+b") as f:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.lockf(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.lockf(f, fcntl.LOCK_UN)
+    except OSError:
+        return True
+    return False
+
+
 def preparer_projet(copie: pathlib.Path, workspace: pathlib.Path, nom: str) -> pathlib.Path:
     """Déplace la copie exportée dans le workspace sous le nom du projet et y écrit le .project."""
     cible = workspace / nom
@@ -152,6 +172,9 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     if not installes:
         return RapportImport(projet="", erreurs=[f"Capella introuvable dans {home} (dossier plugins absent : "
                                                  "extraction du zip incomplète ?)"])
+    if workspace_verrouille(workspace):
+        return RapportImport(projet="", erreurs=[f"workspace {workspace} utilisé par un Capella ouvert : fermer "
+                                                 "Capella puis relancer l'export (la copie reste dans les sorties)"])
     projet = preparer_projet(copie_aird.parent, workspace, nom)
     rap = RapportImport(projet=str(projet))
     aird = projet / copie_aird.name
@@ -187,6 +210,16 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     erreurs, rap.avertissements = lire_validation(rapports[0])
     rap.erreurs += [f"validation Capella : {e}" for e in erreurs]
     return rap
+
+
+def ouvrir_capella(home: pathlib.Path, workspace: pathlib.Path) -> None:
+    """Ouvre Capella (fenêtre) sur le workspace, sans attendre sa fermeture : le projet importé est dans
+    l'explorateur. Désactivable avec CAPELLA_OUVRIR=0 dans .env."""
+    exe = home / ("capella.exe" if os.name == "nt" else "capella")
+    options = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} \
+        if os.name == "nt" else {"start_new_session": True}
+    subprocess.Popen([str(exe), "-data", str(workspace)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     **options)
 
 
 if __name__ == "__main__":

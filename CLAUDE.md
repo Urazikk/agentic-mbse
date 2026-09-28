@@ -76,7 +76,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf5/import_capella.py` (SF5, import automatique demandé par le tuteur le 28/09) : Capella n'a pas d'API REST ;
   après l'export, si `CAPELLA_HOME` et `CAPELLA_WORKSPACE` sont dans `.env`, la copie devient un projet du
   workspace (`.project`), puis `capellac.exe` (ligne de commande Capella, sans fenêtre) l'importe, la migre si la
-  version de Capella diffère et la **valide avec les règles de Capella** (rapport HTML, erreurs bloquantes pour
+  version de Capella diffère, la **valide avec les règles de Capella** puis ouvre Capella sur le workspace
+  (`CAPELLA_OUVRIR=0` pour ne pas l'ouvrir ; rapport HTML, erreurs bloquantes pour
   le statut, avertissements comptés). Capella doit être fermé pendant l'import. Vérifié le 28/09 avec Capella 7.1 :
   0 erreur, 48 s. Constats : le modèle vide de py-capellambse déclare la vue Diagram Styler (plugin Thales absent
   d'un Capella standard, « Some extensions are missing ») : retirée de la copie ; un modèle avec exigences exige
@@ -168,7 +169,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (155 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (157 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

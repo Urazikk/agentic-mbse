@@ -65,6 +65,9 @@ def afficher_run(v: dict) -> None:
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
         st.success("Validé et exporté.")
+        for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
+            if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")):
+                st.info(ligne.removeprefix("SF5 : "))
         for f in v["fichiers"]:
             chemin = pathlib.Path(f)
             if chemin.is_file():

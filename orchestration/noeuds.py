@@ -236,7 +236,8 @@ def specification_markdown(srd: EtatSRD) -> str:
 def importer_dans_capella(copie_aird: pathlib.Path, dossier: pathlib.Path) -> tuple[list[str], bool]:
     """Import automatique de la copie dans le workspace Capella (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env),
     puis validation par Capella. Sans configuration : rien, l'ingénieur importe la copie à la main."""
-    from sf5.import_capella import configuration, importer
+    import os
+    from sf5.import_capella import configuration, importer, ouvrir_capella
     conf = configuration()
     if conf is None:
         return [], True
@@ -249,6 +250,12 @@ def importer_dans_capella(copie_aird: pathlib.Path, dossier: pathlib.Path) -> tu
     if ri.ok:
         journal.append(f"SF5 : importé dans Capella ({ri.projet}), validation Capella : 0 erreur, "
                        f"{ri.avertissements} avertissement(s)")
+        if os.getenv("CAPELLA_OUVRIR", "1") != "0":
+            try:
+                ouvrir_capella(*conf)
+                journal.append(f"SF5 : Capella ouvert sur le workspace {conf[1]}")
+            except OSError as e:
+                journal.append(f"SF5 : Capella non ouvert : {e}")
     journal += [f"SF5 : import Capella : {e}" for e in ri.erreurs]
     return journal, ri.ok
 

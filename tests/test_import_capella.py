@@ -106,6 +106,25 @@ def test_export_du_graphe_importe_si_configure(capella, copie, tmp_path, monkeyp
     assert importer_dans_capella(copie, tmp_path / "run1") == ([], True)   # non configuré : rien
     monkeypatch.setenv("CAPELLA_HOME", str(capella))
     monkeypatch.setenv("CAPELLA_WORKSPACE", str(tmp_path / "ws"))
+    ouverts = []
+    monkeypatch.setattr(ic, "ouvrir_capella", lambda home, ws: ouverts.append(ws))
     journal, ok = importer_dans_capella(copie, tmp_path / "run1")
     assert ok and (tmp_path / "ws" / "vide_run1").is_dir()
-    assert journal[-1].startswith("SF5 : importé dans Capella") and "0 erreur, 7 avertissement(s)" in journal[-1]
+    assert journal[-2].startswith("SF5 : importé dans Capella") and "0 erreur, 7 avertissement(s)" in journal[-2]
+    assert ouverts == [tmp_path / "ws"] and journal[-1].startswith("SF5 : Capella ouvert")
+    monkeypatch.setenv("CAPELLA_OUVRIR", "0")
+    assert importer_dans_capella(copie, tmp_path / "run2")[0][-1].startswith("SF5 : importé dans Capella")
+    assert len(ouverts) == 1
+
+
+def test_workspace_verrouille_par_capella_ouvert(capella, copie, tmp_path, monkeypatch):
+    monkeypatch.setattr(ic, "workspace_verrouille", lambda ws: True)
+    monkeypatch.setattr(ic.subprocess, "run", lambda *a, **k: pytest.fail("Capella ne doit pas être lancé"))
+    r = ic.importer(copie, "p", capella, tmp_path / "ws")
+    assert not r.ok and "fermer Capella" in r.erreurs[0] and not (tmp_path / "ws" / "p").exists()
+
+
+def test_workspace_libre(tmp_path):
+    (tmp_path / ".metadata").mkdir()
+    (tmp_path / ".metadata" / ".lock").touch()
+    assert not ic.workspace_verrouille(tmp_path) and not ic.workspace_verrouille(tmp_path / "absent")
