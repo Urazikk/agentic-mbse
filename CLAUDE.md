@@ -86,6 +86,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   GitHub) ; les liens exigence-fonction portent le type de relation « Fonction source » (règle Capella
   REQ_Relation_01, erreur sinon) ; démo drone S2 importée et validée le 29/09 : 0 erreur, 40 avertissements ;
   un zip de Capella extrait dans un chemin long est incomplet sous Windows (extraire dans `C:\Capella`).
+  Règles relevées par Capella sur un vrai run S1 (29/09) : seules les fonctions feuilles sont allouées (export ;
+  DWF_DC_09/15), un échange relie des feuilles (SF3 `ECHANGE_FONCTION_MERE`, DCOM_20) ; rapport de validation de
+  Capella 7.0.1 en cp1252. Poste d'Oscar : Capella 7.0.1 dans `C:\Users\oscar\Capella70`.
   Avertissements Capella utiles : chaîne sans échange entre fonctions (DWF_DF_03), capacité sans le Système
   impliqué (DWF_CA_08).
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
@@ -169,7 +172,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (157 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (160 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

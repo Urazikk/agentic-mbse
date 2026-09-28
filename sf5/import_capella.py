@@ -151,7 +151,12 @@ def _echec(res: subprocess.CompletedProcess) -> str | None:
 
 def lire_validation(rapport: pathlib.Path) -> tuple[list[str], int]:
     """Erreurs (messages) et nombre d'avertissements du rapport HTML de la validation Capella."""
-    lignes = re.findall(r"<tr[^>]*>(.*?)</tr>", rapport.read_text(encoding="utf-8", errors="replace"), re.S)
+    brut = rapport.read_bytes()
+    try:
+        texte = brut.decode("utf-8")
+    except UnicodeDecodeError:   # Capella 7.0.1 écrit le rapport dans l'encodage Windows
+        texte = brut.decode("cp1252", errors="replace")
+    lignes = re.findall(r"<tr[^>]*>(.*?)</tr>", texte, re.S)
     erreurs, avert = [], 0
     for l in lignes:
         cellules = [html.unescape(re.sub(r"<[^>]+>", " ", c)).split() for c in re.findall(r"<td[^>]*>(.*?)</td>", l, re.S)]

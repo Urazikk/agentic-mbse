@@ -58,7 +58,8 @@ Chaque exigence fournie doit être réalisée par au moins une fonction du Syst�
 l'extérieur sont des fonctions des acteurs, reliées au Système par des échanges.
 Règle ARCADIA : ne crée pas de fonction « Échanger ... » (refusée par les contrôles). Une information
 échangée avec un acteur est un échange fonctionnel (liste "echanges") entre une fonction de l'acteur et la
-fonction du Système qui produit ou utilise cette information."""
+fonction du Système qui produit ou utilise cette information.
+Un échange relie deux fonctions sans sous-fonction (feuilles) : jamais une fonction principale décomposée."""
 
 CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles impératives :
 - conserve tous ses éléments avec leurs identifiants et leurs noms, n'en supprime aucun ;

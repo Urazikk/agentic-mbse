@@ -1,0 +1,38 @@
+"""Règles relevées par la validation Capella 7.0.1 sur un vrai run S1 (29/09) : allocation et échanges des
+fonctions feuilles seulement, rapport de validation en encodage Windows."""
+import pathlib
+import pytest
+from sf3.controles import controler
+from sf3.etat import Echange, EtatSRD, Fonction
+
+ETAT = EtatSRD(scenario="S1", fonctions=[
+    Fonction(id="FCT-001", nom="Acquérir des données"),
+    Fonction(id="FCT-002", nom="Mesurer", parent="FCT-001"),
+    Fonction(id="FCT-003", nom="Traiter les données"),
+    Fonction(id="FCT-004", nom="Consulter", allouee_a="Opérateur")],
+    echanges=[Echange(id="EXC-001", nom="Mesures", source_fct="FCT-002", cible_fct="FCT-003"),
+              Echange(id="EXC-002", nom="Données", source_fct="FCT-001", cible_fct="FCT-004")])
+
+
+def test_echange_vers_fonction_mere_signale():
+    anos = [a for a in controler(ETAT).anomalies if a.code == "ECHANGE_FONCTION_MERE"]
+    assert [(a.element, a.niveau) for a in anos] == [("EXC-002", "tracabilite")] and "FCT-001" in anos[0].message
+
+
+def test_seules_les_feuilles_sont_allouees(tmp_path):
+    pytest.importorskip("capellambse")
+    import capellambse
+    from sf5.export_capella import exporter
+    rap = exporter(ETAT, "cas/modeles/vide/empty.aird", tmp_path)
+    m = capellambse.MelodyModel(rap.modele)
+    systeme = {f.uuid for f in m.sa.root_component.allocated_functions}
+    assert rap.uuids["FCT-001"] not in systeme
+    assert {rap.uuids["FCT-002"], rap.uuids["FCT-003"]} <= systeme
+
+
+def test_rapport_validation_en_cp1252(tmp_path):
+    from sf5.import_capella import lire_validation
+    rapport = tmp_path / "validation-results.html"
+    rapport.write_bytes("<table><tr><td>Erreur sur Acquérir des données</td><td>Error</td><td>DWF_DC_09</td></tr>"
+                        "</table>".encode("cp1252"))
+    assert lire_validation(rapport)[0] == ["DWF_DC_09 : Erreur sur Acquérir des données"]

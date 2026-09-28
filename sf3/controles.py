@@ -78,6 +78,7 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
 
     # Niveau 2 : traçabilité
     fct_ids = {f.id for f in etat.fonctions}
+    meres = {f.parent for f in etat.fonctions if f.parent}
     req_ids = {r.id for r in etat.exigences}
     for c in etat.capacites:
         if not c.fonctions:
@@ -91,6 +92,12 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                 anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
             anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
+        # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée
+        for f in (x.source_fct, x.cible_fct):
+            if f in meres:
+                anos.append(Anomalie("tracabilite", "ECHANGE_FONCTION_MERE", x.id,
+                                     f"{f} est décomposée : relie l'échange à celle de ses sous-fonctions qui "
+                                     "produit ou utilise l'information"))
     cap_ids = {c.id for c in etat.capacites}
     for f in etat.fonctions:
         if f.parent and f.parent not in fct_ids:

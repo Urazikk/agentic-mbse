@@ -157,7 +157,9 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
         rap.crees += 1
         return False
 
-    # fonctions : parents d'abord, pour que la décomposition existe au moment de créer les enfants
+    # fonctions : parents d'abord, pour que la décomposition existe au moment de créer les enfants ; seules les
+    # fonctions feuilles sont allouées (règles Capella DWF_DC_09 et DWF_DC_15 : pas d'allocation d'une fonction mère)
+    meres = {f.parent for f in srd.fonctions if f.parent}
     restantes = list(srd.fonctions)
     while restantes:
         pretes = [f for f in restantes if not f.parent or f.parent in obj]
@@ -167,7 +169,8 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
             if not reprendre(f):
                 parent = obj[f.parent] if f.parent else m.sa.root_function
                 obj[f.id] = parent.functions.create("SystemFunction", name=f.nom)
-                _allouer(m, obj[f.id], f.allouee_a)
+                if f.id not in meres:
+                    _allouer(m, obj[f.id], f.allouee_a)
             restantes.remove(f)
 
     for x in srd.echanges:
