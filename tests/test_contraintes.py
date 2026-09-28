@@ -102,6 +102,8 @@ def test_export_ecrit_des_constraints(export):
     assert {e.uuid for e in c3.constrained_elements} == {export.uuids["FCT-002"], export.uuids["CHN-001"]}
     assert texte_contrainte(c3) == BASE["exigences"][2]["texte"]
     assert [r.identifier for r in m.search("Requirement")] == ["REQ-001"]   # seules les fonctionnelles
+    # règle Capella REQ_Relation_01 : chaque lien exigence -> fonction a un type
+    assert [rel.type.long_name for rel in m.search("Requirement")[0].owned_relations] == ["Fonction source"]
 
 
 def test_extracteur_relit_les_contraintes(export):

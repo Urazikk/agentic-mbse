@@ -31,6 +31,10 @@ warnings.filterwarnings("ignore")
 VIEWPOINTS_EXIGENCES = {"org.polarsys.kitalpha.vp.requirements": "0.14.0",
                         "org.polarsys.capella.vp.requirements": "0.14.0"}
 NOM_MODULE = "Exigences système (Agentic MBSE)"
+# type des liens exigence -> fonction : la validation Capella (règle REQ_Relation_01, Requirements Viewpoint)
+# refuse une relation sans type
+NOM_TYPES = "Types (Agentic MBSE)"
+NOM_RELATION = "Fonction source"
 COUCHES_INTERDITES = ("oa", "la", "pa")   # modules capellambse.metamodel.* hors périmètre SA
 
 
@@ -76,6 +80,14 @@ def activer_viewpoints_exigences(aird: pathlib.Path) -> None:
                                {"id": f"_{uuid.uuid4().hex}", "vpId": vp, "version": version})
     ElementTree.indent(arbre, space="  ")
     arbre.write(afm, encoding="UTF-8", xml_declaration=True)
+
+
+def _type_relation(m):
+    for t in m.sa.all_relation_types:
+        if t.long_name == NOM_RELATION:
+            return t
+    dossier = m.sa.requirement_types_folders.create("CapellaTypesFolder", long_name=NOM_TYPES)
+    return dossier.types.create("RelationType", long_name=NOM_RELATION)
 
 
 def _module_exigences(m):
@@ -199,7 +211,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
         obj[ch.id] = chaine
 
     if fonctionnelles:
-        module = _module_exigences(m)
+        module, type_lien = _module_exigences(m), _type_relation(m)
         for r in fonctionnelles:
             if not reprendre(r):
                 obj[r.id] = module.requirements.create("Requirement", identifier=r.id, long_name=r.nom,
@@ -208,7 +220,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
         for lien in (l for l in srd.liens if l.exigence in ids_f):
             req, fct = obj[lien.exigence], obj[lien.fonction]
             if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
-                req.owned_relations.create("CapellaIncomingRelation", target=fct)
+                req.owned_relations.create("CapellaIncomingRelation", target=fct, type=type_lien)
 
     for r_id, elements in elements_contraints(srd).items():
         r = next(r for r in srd.exigences if r.id == r_id)

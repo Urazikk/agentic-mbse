@@ -62,8 +62,12 @@ def configuration() -> tuple[pathlib.Path, pathlib.Path] | None:
 
 
 def plugins(home: pathlib.Path) -> set[str]:
-    """Identifiants des plugins installés (nom de fichier ou dossier sans « _version »)."""
-    return {p.name.split("_", 1)[0] for p in (home / "plugins").iterdir()} if (home / "plugins").is_dir() else set()
+    """Identifiants des plugins installés (nom de fichier ou dossier sans « _version »), add-ons des dropins compris
+    (dropins/<add-on>/plugins ou dropins/<add-on>/eclipse/plugins)."""
+    if not (home / "plugins").is_dir():
+        return set()
+    dossiers = [home / "plugins", *(home / "dropins").glob("*/plugins"), *(home / "dropins").glob("*/eclipse/plugins")]
+    return {p.name.split("_", 1)[0] for d in dossiers for p in d.iterdir()}
 
 
 def version_capella(home: pathlib.Path) -> str | None:

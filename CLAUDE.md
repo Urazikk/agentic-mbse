@@ -80,7 +80,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le statut, avertissements comptés). Capella doit être fermé pendant l'import. Vérifié le 28/09 avec Capella 7.1 :
   0 erreur, 48 s. Constats : le modèle vide de py-capellambse déclare la vue Diagram Styler (plugin Thales absent
   d'un Capella standard, « Some extensions are missing ») : retirée de la copie ; un modèle avec exigences exige
-  l'add-on **Requirements Viewpoint** (sinon « Some viewpoints are missing », message clair avant tout lancement) ;
+  l'add-on **Requirements Viewpoint** (sinon « Some viewpoints are missing », message clair avant tout lancement ;
+  installer le paquet dropins compilé `Requirements-dropins-0.14.0` de download.eclipse.org, pas le zip des sources
+  GitHub) ; les liens exigence-fonction portent le type de relation « Fonction source » (règle Capella
+  REQ_Relation_01, erreur sinon) ; démo drone S2 importée et validée le 29/09 : 0 erreur, 40 avertissements ;
   un zip de Capella extrait dans un chemin long est incomplet sous Windows (extraire dans `C:\Capella`).
   Avertissements Capella utiles : chaîne sans échange entre fonctions (DWF_DF_03), capacité sans le Système
   impliqué (DWF_CA_08).

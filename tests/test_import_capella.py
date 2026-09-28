@@ -80,6 +80,11 @@ def test_exigences_sans_addon_requirements(capella, copie, tmp_path, monkeypatch
     monkeypatch.setattr(ic.subprocess, "run", lambda *a, **k: pytest.fail("Capella ne doit pas être lancé"))
     r = ic.importer(copie, "p", capella, tmp_path / "ws")
     assert not r.ok and "Requirements Viewpoint" in r.erreurs[0]
+    addon = capella / "dropins" / "capella-requirements-vp-0.14.0" / "plugins"   # add-on installé en dropins
+    addon.mkdir(parents=True)
+    (addon / "org.polarsys.capella.vp.requirements_0.14.0.jar").touch()
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella([]))
+    assert ic.importer(copie, "p2", capella, tmp_path / "ws").ok
 
 
 def test_erreur_de_validation_remontee(capella, copie, tmp_path, monkeypatch):
