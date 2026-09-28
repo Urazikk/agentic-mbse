@@ -107,3 +107,55 @@ def test_bouton_demander_une_correction(tmp_path, monkeypatch):
     apres = _cles(at, "valider-")
     assert len(apres) == 1 and apres != avant   # boutons sous la nouvelle bulle seulement
 
+
+
+def test_suivi_des_etapes(tmp_path):
+    """Chaque étape du graphe est signalée dès qu'elle se termine (affichage en direct dans l'interface)."""
+    lignes: list[str] = []
+    run_id = session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path, suivi=lignes.append)
+    assert lignes[0] == "Entrées qualifiées"
+    assert any(l.startswith("Agent SA") for l in lignes) and any(l.startswith("Agent Exigences") for l in lignes)
+    assert lignes[-1].startswith("Contrôles SF3")
+    fin: list[str] = []
+    session.decider(run_id, "accord", sortie=tmp_path, suivi=fin.append)
+    assert fin[0] == "Accord de l'ingénieur" and fin[-1].startswith("Export : ") and "specification.md" in fin[-1]
+
+
+def test_schema_de_la_sa():
+    etat = {"fonctions": [{"id": "FCT-001", "nom": "Se localiser", "allouee_a": "Systeme"},
+                          {"id": "FCT-002", "nom": "Calculer la \"position\"", "parent": "FCT-001", "allouee_a": "Systeme"},
+                          {"id": "FCT-003", "nom": "Piloter", "allouee_a": "Opérateur"}],
+            "echanges": [{"id": "EXC-001", "nom": "Consigne", "source_fct": "FCT-003", "cible_fct": "FCT-001"},
+                         {"id": "EXC-002", "nom": "Fantôme", "source_fct": "FCT-009", "cible_fct": "FCT-001"}],
+            "chaines": [{"id": "CHN-001", "nom": "Guider", "fonctions": ["FCT-003", "FCT-001"]}]}
+    dot = session.schema_dot(etat)
+    assert 'label="Système"' in dot and 'label="Acteur : Opérateur"' in dot
+    assert 'subgraph "cluster_FCT-001"' in dot and '\\"position\\"' in dot   # décomposition, guillemets échappés
+    assert '"FCT-003" -> "FCT-002" [label="Consigne", lhead="cluster_FCT-001"]' in dot   # vers le cadre du parent
+    assert "Fantôme" not in dot and "penwidth=2.2" not in dot
+    assert 'lhead="cluster_FCT-001", color="#0B5394"' in session.schema_dot(etat, "CHN-001")   # chaîne en évidence
+
+
+def test_onglet_schema_affiche(tmp_path, monkeypatch):
+    at, _ = _app_cas_pret(tmp_path, monkeypatch)
+    assert not at.exception
+    assert at.tabs[0].label == "Schéma"
+    assert any(e.label.startswith("Déroulé") for e in at.expander)
+
+
+def test_schema_replie_sur_les_fonctions_principales():
+    etat = {"fonctions": [{"id": "FCT-001", "nom": "Naviguer", "allouee_a": "Systeme"},
+                          {"id": "FCT-002", "nom": "Se localiser", "parent": "FCT-001", "allouee_a": "Systeme"},
+                          {"id": "FCT-003", "nom": "Calculer", "parent": "FCT-002", "allouee_a": "Systeme"},
+                          {"id": "FCT-004", "nom": "Filmer", "allouee_a": "Systeme"}],
+            "echanges": [{"id": "EXC-001", "nom": "Position", "source_fct": "FCT-003", "cible_fct": "FCT-004"},
+                         {"id": "EXC-002", "nom": "Cap", "source_fct": "FCT-002", "cible_fct": "FCT-004"},
+                         {"id": "EXC-003", "nom": "Interne", "source_fct": "FCT-003", "cible_fct": "FCT-001"}],
+            "chaines": [{"id": "CHN-001", "nom": "Suivre", "fonctions": ["FCT-002", "FCT-003", "FCT-004"]}]}
+    r = session.replier(etat)
+    assert [f["id"] for f in r["fonctions"]] == ["FCT-001", "FCT-004"]
+    assert r["fonctions"][0]["nom"] == "Naviguer (+2 sous-fonctions)"
+    assert [(x["source_fct"], x["cible_fct"], x["nom"]) for x in r["echanges"]] == [("FCT-001", "FCT-004", "2 échanges")]
+    assert r["chaines"][0]["fonctions"] == ["FCT-001", "FCT-004"]
+    dot = session.schema_dot(etat, "CHN-001", detail=False)
+    assert "cluster_FCT" not in dot and "Interne" not in dot and "penwidth=2.2" in dot

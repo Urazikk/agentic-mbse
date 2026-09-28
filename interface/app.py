@@ -39,18 +39,30 @@ if "messages" not in st.session_state:
 
 def dire(role: str, texte: str = "", run_id: str | None = None) -> None:
     """Ajoute un message ; avec run_id, la bulle affiche l'état du run à ce moment (proposition ou export)."""
-    st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id,
+    etapes = st.session_state.pop("etapes", []) if role == "assistant" else []
+    st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
                                       "vue": session.lire(run_id) if run_id else None})
 
 
-def afficher_run(v: dict) -> None:
+def afficher_schema(etat: dict, cle: str) -> None:
+    """Schéma de la SA (Système, acteurs, échanges) ; une chaîne choisie est mise en évidence."""
+    chaines = {f'{c["id"]} {c["nom"]}': c["id"] for c in etat.get("chaines", [])}
+    gauche, droite = st.columns([3, 2])
+    choix = gauche.selectbox("Mettre en évidence une chaîne fonctionnelle", ["aucune", *chaines], key=f"chaine-{cle}")
+    detail = droite.toggle("Afficher les sous-fonctions", key=f"detail-{cle}",
+                           value=len(etat.get("fonctions", [])) <= session.SEUIL_DETAIL)
+    st.graphviz_chart(session.schema_dot(etat, chaines.get(choix), detail), width="stretch")
+    st.caption("Cadres : Système et acteurs ; cadre pointillé : fonction décomposée ; flèches : échanges fonctionnels.")
+
+
+def afficher_run(v: dict, cle_bulle: str = "") -> None:
     if v["en_pause"]:
         etat, anomalies = v["pause"]["etat"], v["pause"]["anomalies"]
         st.markdown(f"**Proposition à valider** ({v['corrections']} tour(s) de correction automatique)")
-        cols = st.columns(5)
+        cols = st.columns(6)
         for col, (titre, cle) in zip(cols, [("Capacités", "capacites"), ("Fonctions", "fonctions"),
                                              ("Échanges", "echanges"), ("Chaînes", "chaines"),
-                                             ("Exigences", "exigences")]):
+                                             ("Exigences", "exigences"), ("Contraintes", "contraintes")]):
             col.metric(titre, len(etat.get(cle, [])))
         if anomalies:
             st.warning(f"{len(anomalies)} anomalie(s) à arbitrer")
@@ -60,7 +72,10 @@ def afficher_run(v: dict) -> None:
         else:
             st.success("Aucune anomalie SF3")
         tables = session.tableaux(etat)
-        for onglet, lignes in zip(st.tabs(list(tables)), tables.values()):
+        onglets = st.tabs(["Schéma", *tables])
+        with onglets[0]:
+            afficher_schema(etat, cle_bulle)
+        for onglet, lignes in zip(onglets[1:], tables.values()):
             with onglet:
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
@@ -79,11 +94,19 @@ def afficher_run(v: dict) -> None:
 
 
 def executer(action, attente: str) -> None:
-    """Appel long (agents LLM) avec indicateur d'attente et message lisible en cas d'erreur."""
+    """Appel long (agents LLM) : chaque étape du graphe s'affiche dès qu'elle est terminée, puis le déroulé
+    est rangé sous la réponse suivante. Message lisible en cas d'erreur (clé absente, quota épuisé)."""
+    st.session_state.etapes = []
+
+    def suivi(ligne: str) -> None:
+        st.session_state.etapes.append(ligne)
+        statut.write(ligne)
+
     try:
-        with st.spinner(attente):
-            action()
-    except Exception as e:   # clé absente, quota épuisé : on l'explique dans la conversation
+        with st.status(attente, expanded=True) as statut:
+            action(suivi)
+            statut.update(label="Terminé", state="complete", expanded=False)
+    except Exception as e:
         dire("assistant", f"Je n'ai pas pu aller au bout : {e}")
 
 
@@ -107,8 +130,8 @@ with st.sidebar:
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
         dire("user", f"Cas prêt : {cas_pret}")
-        executer(lambda: st.session_state.update(run_id=session.lancer(cas_pret, llm, chemin_modele,
-                                                                        max_corr, en_place=en_place)),
+        executer(lambda suivi: st.session_state.update(run_id=session.lancer(cas_pret, llm, chemin_modele,
+                                                                        max_corr, en_place=en_place, suivi=suivi)),
                  "Agents SA et Exigences, contrôles SF3...")
         if st.session_state.get("run_id"):
             dire("assistant", run_id=st.session_state.run_id)
@@ -131,10 +154,11 @@ if accueil:
 def repondre(run_id: str, verdict: str, commentaire: str) -> None:
     """Décision de l'ingénieur, qu'elle vienne du chat ou des boutons : accord (export) ou refus commenté."""
     if verdict == "accord":
-        executer(lambda: session.decider(run_id, "accord", commentaire), "Export...")
+        executer(lambda suivi: session.decider(run_id, "accord", commentaire, suivi=suivi), "Export...")
         dire("assistant", run_id=run_id)
     else:
-        executer(lambda: session.decider(run_id, "refus", commentaire), "Correction par les agents...")
+        executer(lambda suivi: session.decider(run_id, "refus", commentaire, suivi=suivi),
+                 "Correction par les agents...")
         dire("assistant", "Correction prise en compte ; voici la nouvelle proposition.", run_id)
 
 
@@ -172,8 +196,11 @@ for i, m in enumerate(messages):
     with st.chat_message(m["role"]):
         if m["texte"]:
             st.markdown(m["texte"])
+        if m.get("etapes"):
+            with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
+                st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
         if m.get("vue"):
-            afficher_run(m["vue"])
+            afficher_run(m["vue"], f"{m['run_id']}-{i}")
             if i == dernier and m["vue"]["en_pause"]:
                 decision = boutons_decision(run_courant, i)
 
@@ -191,8 +218,8 @@ if message := st.chat_input("Votre besoin, vos exigences, ou votre réponse à l
         cas = session.cas_depuis_message(message)
         resume = (f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2" if cas["scenario"] == "S2"
                   else "consigne seule : scénario S1")
-        executer(lambda: st.session_state.update(run_id=session.lancer(cas, llm, chemin_modele,
-                                                                        max_corr, en_place=en_place)),
+        executer(lambda suivi: st.session_state.update(run_id=session.lancer(cas, llm, chemin_modele,
+                                                                        max_corr, en_place=en_place, suivi=suivi)),
                  f"{resume}. Agents SA et Exigences, contrôles SF3...")
         if st.session_state.get("run_id") != run_id:
             dire("assistant", f"J'ai compris : {resume}.", st.session_state.run_id)
