@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Literal
 from pydantic import ValidationError
-from .etat import EtatSRD
+from .etat import SYSTEME, EtatSRD
 
 Niveau = Literal["structure", "tracabilite"]
 
@@ -59,13 +59,14 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
     """importe : modèle d'entrée (S3), dont chaque élément doit être conservé par la proposition.
     fournies : nombre d'exigences fournies en entrée, numérotées REQ-001... ; chacune doit être reprise."""
     anos: list[Anomalie] = []
-    tous = etat.capacites + etat.fonctions + etat.echanges + etat.chaines + etat.exigences
+    tous = etat.capacites + etat.fonctions + etat.echanges + etat.chaines + etat.exigences + etat.contraintes
 
     # Niveau 1 : structure
     for id_, n in Counter(e.id for e in tous).items():
         if n > 1:
             anos.append(Anomalie("structure", "DOUBLON_ID", id_, f"identifiant présent {n} fois"))
-    prefixes = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines": "CHN", "exigences": "REQ"}
+    prefixes = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines": "CHN", "exigences": "REQ",
+                "contraintes": "CTR"}
     for champ, pfx in prefixes.items():
         for e in getattr(etat, champ):
             if not e.id.startswith(pfx):
@@ -112,7 +113,23 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
     for r in etat.exigences:
         if r.id not in exig_liees:
             anos.append(Anomalie("tracabilite", "EXIGENCE_ORPHELINE", r.id, "aucune fonction source"))
+    # Contraintes (exigences non fonctionnelles) : allouées au système, à des capacités, chaînes ou fonctions
+    cibles = {SYSTEME} | fct_ids | cap_ids | {ch.id for ch in etat.chaines}
+    for ct in etat.contraintes:
+        if not ct.elements:
+            anos.append(Anomalie("tracabilite", "CONTRAINTE_NON_ALLOUEE", ct.id,
+                                 "à allouer au système (\"Systeme\"), à une capacité, une chaîne ou une fonction"))
+        for el in ct.elements:
+            if el not in cibles:
+                anos.append(Anomalie("structure", "REF_INCONNUE", ct.id, f"élément contraint {el} inexistant"))
+    # Cadrage Thales : une capacité est décrite par des chaînes fonctionnelles
+    decrites = {ch.capacite for ch in etat.chaines if ch.capacite}
+    for c in etat.capacites:
+        if c.id not in decrites:
+            anos.append(Anomalie("tracabilite", "CAPACITE_SANS_CHAINE", c.id,
+                                 "aucune chaîne fonctionnelle ne décrit cette capacité"))
     fct_utilisees = ({f for c in etat.capacites for f in c.fonctions} | {l.fonction for l in etat.liens}
+                     | {e for ct in etat.contraintes for e in ct.elements}
                      | {f for ch in etat.chaines for f in ch.fonctions}
                      | {f.parent for f in etat.fonctions if f.parent})
     for f in etat.fonctions:
@@ -126,7 +143,7 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                                  f"« {f.nom} » décrit une interface, pas une fonction : supprime-la, remplace-la par "
                                  "des échanges fonctionnels entre la fonction de l'acteur et la fonction du Système "
                                  "qui produit ou utilise l'information, et relie ses exigences à cette fonction"))
-    req_ids = {r.id for r in etat.exigences}
+    req_ids = {r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
     anos += [Anomalie("tracabilite", "EXIGENCE_FOURNIE_ABSENTE", f"REQ-{i:03d}",
                       "exigence fournie absente de la proposition : reprends-la avec cet identifiant")
              for i in range(1, fournies + 1) if f"REQ-{i:03d}" not in req_ids]

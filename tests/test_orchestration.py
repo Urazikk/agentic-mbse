@@ -61,7 +61,7 @@ def test_anomalie_sa_relance_les_deux_agents(tmp_path):
 
 
 @pytest.mark.parametrize("element, agent", [
-    ("REQ-001", "agent_exigences"), ("sortie_exigences", "agent_exigences"),
+    ("REQ-001", "agent_exigences"), ("CTR-001", "agent_exigences"), ("sortie_exigences", "agent_exigences"),
     ("liens.0.fonction", "agent_exigences"), ("FCT-003", "agent_sa"),
     ("sortie_sa", "agent_sa"), ("fonctions.2.id", "agent_sa"),
 ])
@@ -168,3 +168,19 @@ def test_consommation_mesuree_si_fournie():
                                                                  "total_tokens": 150})
     texte, conso = appeler(LLMMesure(), [HumanMessage("x")], "SA")
     assert texte == '{"a": 1}' and conso == {"agent": "SA", "entree": 120, "sortie": 30, "estime": False}
+
+
+def test_contraintes_dans_specification_et_catalogue():
+    from orchestration.noeuds import specification_markdown
+    from orchestration.prompts import catalogue_fonctions
+    from sf3.etat import EtatSRD
+    srd = EtatSRD.model_validate({
+        "scenario": "S2", "capacites": [{"id": "CAP-001", "nom": "Voler", "fonctions": ["FCT-001"]}],
+        "fonctions": [{"id": "FCT-001", "nom": "Décoller"}],
+        "chaines": [{"id": "CHN-001", "nom": "Vol", "fonctions": ["FCT-001"], "capacite": "CAP-001"}],
+        "contraintes": [{"id": "CTR-001", "nom": "Masse", "texte": "Masse < 2 kg.", "origine": "REQ-001",
+                         "elements": ["Systeme", "CAP-001"]}]})
+    spec = specification_markdown(srd)
+    assert "## Contraintes" in spec and "CTR-001" in spec and "CAP-001 Voler" in spec
+    assert "CHN-001 Vol (décrit CAP-001)" in spec
+    assert "CHN-001 : Vol" in catalogue_fonctions(srd.model_dump_json())

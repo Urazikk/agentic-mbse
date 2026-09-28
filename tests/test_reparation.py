@@ -13,7 +13,7 @@ SA_MALADROIT = """Voici l'analyse demandée :
  "fonctions": [{"id": "FCT-1", "name": "Décoller", "allouee_a": "System", "parent": ""},
                {"id": "FCT_2", "nom": "Atterrir", "allouee_a": "le système"}],
  "echanges": [{"id": "EXC1", "nom": "Ordre", "source_fct": "FCT-1", "cible_fct": "Atterrir"}],
- "chaines": null}
+ "chaines": [{"id": "CHN-1", "nom": "Vol", "fonctions": ["FCT-1", "FCT_2"], "capacite": "cap-1"}]}
 J'espère que cela convient."""
 EXIG_MALADROIT = """{"exigences": [{"id": "REQ-1", "name": "Vol", "text": "Le système doit voler.",
                    "fonctions": ["FCT-01", "FCT-2"]}]}"""
@@ -74,3 +74,17 @@ def test_json_tronque_relance_agent(tmp_path):
     res = g.invoke({"cas": CAS}, CONFIG)
     assert res["__interrupt__"][0].value["anomalies"] == []
     assert [a["agent"] for a in llm.appels] == ["SA", "EXIGENCES", "SA", "EXIGENCES"]
+
+
+def test_contraintes_reparees():
+    d = {"fonctions": [{"id": "FCT-001", "nom": "Décoller", "allouee_a": "Systeme"}],
+         "capacites": [{"id": "CAP-001", "nom": "Voler", "fonctions": ["FCT-001"]}],
+         "contraintes": [{"id": "CTR-1", "nom": "Masse", "texte": "Masse < 2 kg.", "origine": "REQ-3",
+                          "elements": "System"},
+                         {"id": "ctr_2", "nom": "Délai", "texte": "Décollage < 5 s.", "origine": "",
+                          "elements": ["Décoller", "cap-1"]}]}
+    notes = reparer(d)
+    assert notes
+    c1, c2 = d["contraintes"]
+    assert c1 == {**c1, "id": "CTR-001", "origine": "REQ-003", "elements": ["Systeme"]}
+    assert c2 == {**c2, "id": "CTR-002", "origine": None, "elements": ["FCT-001", "CAP-001"]}

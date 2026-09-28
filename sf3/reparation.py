@@ -8,7 +8,8 @@ from __future__ import annotations
 import json
 import re
 
-PREFIXES = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines": "CHN", "exigences": "REQ"}
+PREFIXES = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines": "CHN", "exigences": "REQ",
+            "contraintes": "CTR"}
 ALIAS = {"name": "nom", "label": "nom", "titre": "nom", "text": "texte", "description": "texte",
          "statement": "texte"}
 SYSTEME = {"systeme", "système", "system", "le systeme", "le système", "the system"}
@@ -78,6 +79,16 @@ def reparer(d: dict) -> list[str]:
                     n_alloc += 1
                 elif alloc in (None, ""):
                     e.pop("allouee_a", None)
+            if champ == "contraintes":
+                if isinstance(e.get("elements"), str):
+                    e["elements"] = [e["elements"]]
+                if isinstance(e.get("elements"), list):
+                    avant = list(e["elements"])
+                    e["elements"] = ["Systeme" if isinstance(x, str) and x.strip().lower() in SYSTEME else x
+                                     for x in e["elements"]]
+                    n_alloc += sum(1 for a, b in zip(avant, e["elements"]) if a != b)
+                if e.get("origine") in ("", "null", "None", "aucune"):
+                    e["origine"] = None
     for champ in ("liens",):
         if d.get(champ) is None and champ in d:
             d[champ] = []
@@ -146,6 +157,16 @@ def _identifiants(d: dict) -> list[str]:
     for l in d.get("liens") or []:
         if isinstance(l, dict):
             l["exigence"], l["fonction"] = ref(l.get("exigence"), "REQ"), ref(l.get("fonction"), "FCT")
+    for e in d.get("contraintes") or []:
+        if not isinstance(e, dict):
+            continue
+        if isinstance(e.get("elements"), list):
+            e["elements"] = [ref(x, m.group(1).upper()) if isinstance(x, str) and (m := _ID.match(x))
+                             and m.group(1).upper() in ("CAP", "CHN", "FCT") else x for x in e["elements"]]
+        origine = normaliser_id(e.get("origine"), "REQ")   # l'exigence fournie n'est pas dans la liste
+        if origine and origine != e.get("origine"):
+            e["origine"] = origine
+            n += 1
     return [f"{n} identifiant(s) ou référence(s) remis au format PREFIXE-nnn"] if n else []
 
 
@@ -176,4 +197,7 @@ def _references_par_nom(d: dict) -> list[str]:
     for l in d.get("liens") or []:
         if isinstance(l, dict):
             l["fonction"] = ref(l.get("fonction"))
+    for e in d.get("contraintes") or []:
+        if isinstance(e, dict) and isinstance(e.get("elements"), list):
+            e["elements"] = [ref(x) for x in e["elements"]]
     return [f"{n} fonction(s) citée(s) par leur nom remplacée(s) par leur identifiant"] if n else []

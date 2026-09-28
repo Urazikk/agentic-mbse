@@ -27,7 +27,8 @@ def lister_cas(dossier: pathlib.Path = DEFINITIONS) -> list[str]:
 def _graphe(meta: dict, sortie: pathlib.Path, run_id: str):
     cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
     llm = creer_llm(meta["llm"], reponses_faux=reponses_par_defaut(pathlib.Path(meta["cas"]), cas))
-    g = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie), modele=meta["modele"])
+    g = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie), modele=meta["modele"],
+                          en_place=meta.get("en_place", False))
     return g, cas, {"configurable": {"thread_id": run_id}}
 
 
@@ -58,7 +59,7 @@ def est_accord(message: str) -> bool:
 
 
 def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_corrections: int = 3,
-           sortie: pathlib.Path | None = None) -> str:
+           sortie: pathlib.Path | None = None, en_place: bool = False) -> str:
     """Lance la chaîne jusqu'à la pause humaine (ou jusqu'à l'échec) et renvoie l'identifiant du run.
     nom_cas : nom d'un cas de cas/definitions, ou cas écrit dans le chat (enregistré avec le run)."""
     sortie = sortie or SORTIE
@@ -70,7 +71,8 @@ def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_correct
     else:
         chemin = DEFINITIONS / f"{nom_cas}.json"
     cas = json.loads(chemin.read_text(encoding="utf-8"))
-    meta = {"cas": str(chemin), "llm": llm, "modele": modele, "max_corrections": max_corrections,
+    meta = {"cas": str(chemin), "llm": llm, "modele": modele, "en_place": bool(en_place and modele),
+            "max_corrections": max_corrections,
             "reponses": str(reponses_par_defaut(chemin, cas)), "origine": "interface"}   # format de run.py
     (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     g, cas, config = _graphe(meta, sortie, run_id)
@@ -118,4 +120,7 @@ def tableaux(etat: dict) -> dict[str, list[dict]]:
                     for c in etat.get("chaines", [])],
         "Exigences": [{"id": r["id"], "texte": r["texte"], "fonctions sources": " ; ".join(sources.get(r["id"], []))
                        or "AUCUNE"} for r in etat.get("exigences", [])],
+        "Contraintes": [{"id": c["id"], "texte": c["texte"], "origine": c.get("origine") or "",
+                         "éléments contraints": " ; ".join(c.get("elements", [])) or "AUCUN"}
+                        for c in etat.get("contraintes", [])],
     }

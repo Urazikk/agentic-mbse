@@ -583,6 +583,26 @@
       "FCT-025"
      ],
      "capacite": "CAP-002"
+    },
+    {
+     "id": "CHN-008",
+     "nom": "Control Access",
+     "fonctions": [
+      "FCT-043",
+      "FCT-029",
+      "FCT-028"
+     ],
+     "capacite": "CAP-012"
+    },
+    {
+     "id": "CHN-009",
+     "nom": "Apply Aircraft Constraints",
+     "fonctions": [
+      "FCT-017",
+      "FCT-043",
+      "FCT-028"
+     ],
+     "capacite": "CAP-013"
     }
    ]
   }

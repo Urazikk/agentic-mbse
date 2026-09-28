@@ -29,7 +29,7 @@ def apres_qualification(etat: EtatGraphe) -> str:
 def agent_responsable(anomalie: dict) -> str:
     """Exigences et liens -> agent Exigences ; le reste -> agent SA (qui relance aussi Exigences)."""
     el = anomalie["element"]
-    if el.startswith("REQ-") or el == "sortie_exigences" or el.split(".")[0] in noeuds.CHAMPS_EXIGENCES:
+    if el.startswith(("REQ-", "CTR-")) or el == "sortie_exigences" or el.split(".")[0] in noeuds.CHAMPS_EXIGENCES:
         return "agent_exigences"
     return "agent_sa"
 
@@ -53,9 +53,10 @@ def apres_validation(etat: EtatGraphe) -> str:
 
 def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None,
                       remplacements: dict[str, Callable] | None = None,
-                      modele: str | pathlib.Path | None = None):
+                      modele: str | pathlib.Path | None = None, en_place: bool = False):
     """llm : modèle chat LangChain (FauxLLM ou vrai). remplacements : {nom_noeud: fonction(etat) -> dict}.
-    modele : .aird Capella ; s'il est donné, l'export écrit l'état approuvé dans une copie."""
+    modele : .aird Capella ; s'il est donné, l'export écrit l'état approuvé dans une copie, ou directement
+    dans le projet si en_place (import automatique après sauvegarde)."""
     n: dict[str, Callable] = {
         "qualifier": noeuds.qualifier,
         "agent_sa": functools.partial(noeuds.agent_sa, llm=llm),
@@ -63,7 +64,7 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
         "controle": noeuds.controle,
         "validation_humaine": noeuds.validation_humaine,
         "export": functools.partial(noeuds.export, dossier=pathlib.Path(dossier_sortie),
-                                    modele=pathlib.Path(modele) if modele else None),
+                                    modele=pathlib.Path(modele) if modele else None, en_place=en_place),
         "echec": echec,
     }
     inconnus = set(remplacements or {}) - set(n)

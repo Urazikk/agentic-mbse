@@ -1,12 +1,15 @@
 """SF5 : écrire l'état approuvé dans une COPIE du modèle Capella via capellambse, puis relire la copie.
 
-Le modèle d'origine n'est jamais modifié. Les éléments qui ont déjà un uuid_capella (S3) sont repris
+Par défaut le modèle d'origine n'est jamais modifié. Import automatique (cadrage tuteur du 28/09) :
+exporter_en_place() écrit directement dans le projet de l'ingénieur, après son accord et après une
+sauvegarde complète du projet ; l'ingénieur rafraîchit (F5) ou rouvre le projet dans Capella puis l'adapte.
+Les contraintes (exigences non fonctionnelles) deviennent des « Constraints » Capella de la SA. Les éléments qui ont déjà un uuid_capella (S3) sont repris
 tels quels (une capacité ou une chaîne reprise reçoit les nouvelles fonctions qui lui sont ajoutées ;
 les liens existants d'une chaîne reprise ne sont pas modifiés) ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
 les éléments créés n'apparaissent dans aucun diagramme (à créer dans Capella).
 Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
 sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
-Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie
+Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie [--en-place]
 """
 from __future__ import annotations
 import pathlib
@@ -14,10 +17,11 @@ import shutil
 import sys
 import uuid
 import warnings
+from datetime import datetime
 from xml.etree import ElementTree
 from dataclasses import dataclass, field
 import capellambse
-from sf3.etat import EtatSRD
+from sf3.etat import SYSTEME, EtatSRD
 
 warnings.filterwarnings("ignore")
 
@@ -35,6 +39,7 @@ class RapportExport:
     crees: int = 0
     repris: int = 0
     erreurs: list[str] = field(default_factory=list)     # relecture de la copie
+    sauvegarde: str | None = None                        # import direct : copie du projet avant écriture
 
     @property
     def ok(self) -> bool:
@@ -172,6 +177,19 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
             if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
                 req.owned_relations.create("CapellaIncomingRelation", target=fct)
 
+    # Contraintes (exigences non fonctionnelles) : « Constraint » de la SA, allouée au système, à des capacités,
+    # des chaînes ou des fonctions (cadrage du tuteur Thales, 28/09)
+    for ct in srd.contraintes:
+        if not reprendre(ct):
+            obj[ct.id] = m.sa.constraints.create(
+                "Constraint", name=ct.nom, description=ct.texte,
+                summary=f"{ct.id}" + (f" (exigence d'origine {ct.origine})" if ct.origine else ""))
+        deja = {e.uuid for e in obj[ct.id].constrained_elements}
+        for el in ct.elements:
+            cible = m.sa.root_component if el == SYSTEME else obj[el]
+            if cible.uuid not in deja:
+                obj[ct.id].constrained_elements.append(cible)
+
     m.save()
     rap.uuids = {k: v.uuid for k, v in obj.items()}
     rap.erreurs = relire(srd, aird_copie, rap.uuids)
@@ -202,6 +220,13 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
         if c.id in uuids:
             impliquees = {f.uuid for f in m.by_uuid(uuids[c.id]).involved_functions}
             erreurs += [f"{c.id} n'implique pas {f}" for f in c.fonctions if uuids.get(f) not in impliquees]
+    for ct in srd.contraintes:
+        if ct.id in uuids:
+            contraints = {e.uuid for e in m.by_uuid(uuids[ct.id]).constrained_elements}
+            for el in ct.elements:
+                attendu = m.sa.root_component.uuid if el == SYSTEME else uuids.get(el)
+                if attendu not in contraints:
+                    erreurs.append(f"{ct.id} ne contraint pas {el} après relecture")
     for ch in srd.chaines:
         if ch.id in uuids:
             dans_chaine = {f.uuid for f in m.by_uuid(uuids[ch.id]).involved_functions}
@@ -215,9 +240,41 @@ def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path
     return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier)))
 
 
+CAS_PUBLICS = pathlib.Path(__file__).resolve().parent.parent / "cas"   # modèles de référence du dépôt
+
+
+def sauvegarder(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
+    """Copie complète du projet avant import direct : dossier/sauvegarde_<projet>_<date>."""
+    src = aird.resolve().parent
+    horodatage = datetime.now().strftime("%Y%m%d_%H%M%S")
+    dst = (dossier / f"sauvegarde_{src.name}_{horodatage}").resolve()
+    if src in dst.parents:
+        raise ValueError(f"la sauvegarde {dst} doit être hors du projet {src}")
+    shutil.copytree(src, dst)
+    return dst
+
+
+def exporter_en_place(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path) -> RapportExport:
+    """Import automatique dans le projet de l'ingénieur, après sauvegarde. Refusé sur les modèles du dépôt."""
+    aird = pathlib.Path(aird).resolve()
+    if not aird.is_file():
+        raise ValueError(f"modèle introuvable : {aird}")
+    if CAS_PUBLICS in aird.parents:
+        raise ValueError(f"import direct refusé sur un modèle de référence du dépôt ({aird}) : utiliser la copie")
+    dossier = pathlib.Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+    sauvegarde = sauvegarder(aird, dossier)
+    rap = ecrire(srd, aird)
+    rap.sauvegarde = str(sauvegarde)
+    return rap
+
+
 if __name__ == "__main__":
     etat = EtatSRD.model_validate_json(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-    r = exporter(etat, sys.argv[2], sys.argv[3])
-    print(f"Copie : {r.modele}\n{r.crees} éléments créés, {r.repris} repris")
+    en_place = "--en-place" in sys.argv[4:]
+    r = (exporter_en_place if en_place else exporter)(etat, sys.argv[2], sys.argv[3])
+    print(f"{'Projet modifié' if en_place else 'Copie'} : {r.modele}\n{r.crees} éléments créés, {r.repris} repris")
+    if r.sauvegarde:
+        print(f"Sauvegarde : {r.sauvegarde}")
     print("\n".join(r.erreurs) or "Relecture OK")
     sys.exit(0 if r.ok else 1)

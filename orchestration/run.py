@@ -8,6 +8,7 @@ Usage :
   python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux   # S3 : compléter IFE
   python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux   # S1 : consigne seule
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
+  python -m orchestration.run --cas ... --modele ~/capella/Projet/Projet.aird --en-place   # import direct après accord (sauvegarde avant)
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
 LLM par défaut : codestral (Mistral), secours ministral-14b. Les clés API sont lues dans .env (voir .env.exemple).
@@ -79,6 +80,9 @@ def main() -> None:
     p.add_argument("--reponses", help="jeu de réponses du faux LLM (défaut selon le scénario)")
     p.add_argument("--sortie", default="sorties")
     p.add_argument("--modele", help=".aird Capella : l'état approuvé est écrit dans une copie")
+    p.add_argument("--en-place", action="store_true",
+                   help="avec --modele : import automatique dans le projet lui-même après accord, "
+                        "le projet étant sauvegardé avant écriture (sinon : copie)")
     p.add_argument("--max-corrections", type=int, default=3)
     p.add_argument("--auto", choices=["accord", "refus"])
     p.add_argument("--decisions", help="décisions rejouées dans l'ordre, ex. 'refus:ajouter X,accord' "
@@ -101,7 +105,10 @@ def main() -> None:
             raise SystemExit("Erreur : --cas est obligatoire (sauf avec --reprendre)")
         run_id = uuid.uuid4().hex[:8]
         cas_brut = json.loads(pathlib.Path(a.cas).read_text(encoding="utf-8"))
-        meta = {"cas": a.cas, "llm": a.llm, "modele": a.modele, "max_corrections": a.max_corrections,
+        if a.en_place and not a.modele:
+            raise SystemExit("Erreur : --en-place demande --modele")
+        meta = {"cas": a.cas, "llm": a.llm, "modele": a.modele, "en_place": a.en_place,
+                "max_corrections": a.max_corrections,
                 "reponses": str(a.reponses or reponses_par_defaut(pathlib.Path(a.cas), cas_brut))}
         (sortie / "reprise").mkdir(parents=True, exist_ok=True)
         (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -111,7 +118,7 @@ def main() -> None:
     except (ValueError, RuntimeError) as e:
         raise SystemExit(f"Erreur : {e}")
     graphe = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie),
-                               modele=meta["modele"])
+                               modele=meta["modele"], en_place=meta.get("en_place", False))
     config = {"configurable": {"thread_id": run_id}}
 
     decisions = lire_decisions(a.decisions)
