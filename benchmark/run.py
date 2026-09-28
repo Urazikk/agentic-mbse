@@ -39,7 +39,7 @@ def evaluer(texte: str, cas: dict, ref: EtatSRD | None = None) -> dict:
     if etat is None:
         return {"json_valide": False, "nb_structure": len(rapport.anomalies), "nb_tracabilite": 0}
     r = controler(etat)
-    liees = {l.exigence for l in etat.liens}
+    liees = {l.exigence for l in etat.liens} | {c.exigence for c in etat.contraintes}
     n_req = len(etat.exigences)
     comp = {}
     if ref is not None:

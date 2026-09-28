@@ -96,5 +96,8 @@ def comparer_liens(ref: EtatSRD, gen: EtatSRD, m_all: dict[str, str]) -> dict:
             vus.add(courant)
             courant = parents.get(courant)
         return "?" + fct
-    proposes = {(l.exigence, en_ref(l.fonction)) for l in gen.liens if l.exigence in notees}
+    # une contrainte (exigence non fonctionnelle) allouée à une fonction vaut lien vers cette fonction
+    liens = [(l.exigence, l.fonction) for l in gen.liens] + [(c.exigence, c.element) for c in gen.contraintes
+                                                             if c.element.startswith("FCT")]
+    proposes = {(e, en_ref(f)) for e, f in liens if e in notees}
     return _score(len(attendus & proposes), len(attendus), len(proposes))

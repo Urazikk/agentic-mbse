@@ -21,12 +21,13 @@ SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la
 À partir des exigences fournies et du modèle SA, tu identifies chaque exigence système et tu la relies
 à ses fonctions sources. Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
 {
-  "exigences": [{"id": "REQ-001", "nom": str, "texte": str}],
-  "liens":     [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}]
+  "exigences":   [{"id": "REQ-001", "nom": str, "texte": str, "nature": "fonctionnelle" | "non_fonctionnelle"}],
+  "liens":       [{"exigence": "REQ-xxx", "fonction": "FCT-xxx"}],
+  "contraintes": [{"exigence": "REQ-xxx", "element": "Systeme" | "CAP-xxx" | "FCT-xxx" | "CHN-xxx"}]
 }
 Règles : reprends le texte et l'identifiant (REQ-nnn) de CHAQUE exigence fournie, sans en fusionner ni en
 omettre ; si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
-(« Le système doit ... ») ; chaque exigence est reliée à au moins une fonction ; n'utilise que les
+(« Le système doit ... ») ; chaque exigence fonctionnelle est reliée à au moins une fonction ; n'utilise que les
 identifiants du catalogue des fonctions, n'en invente pas ; les liens vont dans la liste "liens", pas à
 l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON.
 Méthode pour relier une exigence à ses fonctions sources :
@@ -37,7 +38,13 @@ Méthode pour relier une exigence à ses fonctions sources :
 3. ne relie jamais une exigence système à une fonction d'acteur ; une exigence d'interface (informations
    échangées avec un acteur) se relie aux fonctions du Système qui produisent ou utilisent ces informations ;
 4. si une fonction est décomposée, relie la sous-fonction la plus précise qui convient ;
-5. une à trois fonctions par exigence : ne relie pas « par précaution » une fonction seulement voisine."""
+5. une à trois fonctions par exigence : ne relie pas « par précaution » une fonction seulement voisine.
+Exigences non fonctionnelles (contraintes Capella) :
+- "nature": "non_fonctionnelle" pour une qualité globale qui ne décrit aucune action du système : sûreté de
+  fonctionnement, fiabilité, taux de panne, disponibilité, sécurité, maintenabilité, environnement, masse,
+  réglementation ; toute autre exigence (action, précision ou délai d'un résultat) est "fonctionnelle" ;
+- une exigence non fonctionnelle n'a pas de lien : alloue-la dans "contraintes" à l'élément qu'elle contraint,
+  "Systeme" si elle vaut pour tout le système, sinon la capacité, la chaîne ou la fonction concernée."""
 
 CONSIGNE_S1 = """Aucune exigence ni modèle n'est fourni : déduis du seul besoin les capacités attendues
 du système, puis les fonctions, échanges et chaînes qui les réalisent. Distingue les fonctions du système
@@ -111,4 +118,4 @@ def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent
            f"Modèle SA proposé :\n{sortie_sa}\n")
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
-    return txt + _retour(retour) + "\n\nProduis les exigences identifiées et les liens exigence-fonction."
+    return txt + _retour(retour) + "\n\nProduis les exigences identifiées, les liens exigence-fonction et les contraintes."

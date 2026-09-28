@@ -90,7 +90,7 @@ def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 
     }
     if etat:
         srd = EtatSRD.model_validate(etat)
-        liees = {l.exigence for l in srd.liens}
+        liees = {l.exigence for l in srd.liens} | {c.exigence for c in srd.contraintes}
         ligne |= {"nb_fonctions": len(srd.fonctions), "nb_exigences": len(srd.exigences),
                   "exigences_liees": round(len(liees & {r.id for r in srd.exigences}) / len(srd.exigences), 2)
                   if srd.exigences else None}

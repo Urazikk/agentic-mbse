@@ -12,6 +12,11 @@ PREFIXES = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines"
 ALIAS = {"name": "nom", "label": "nom", "titre": "nom", "text": "texte", "description": "texte",
          "statement": "texte"}
 SYSTEME = {"systeme", "système", "system", "le systeme", "le système", "the system"}
+NATURES = {"fonctionnelle": "fonctionnelle", "functional": "fonctionnelle", "fonctionnel": "fonctionnelle",
+           "non_fonctionnelle": "non_fonctionnelle", "non fonctionnelle": "non_fonctionnelle",
+           "non-fonctionnelle": "non_fonctionnelle", "non_functional": "non_fonctionnelle",
+           "non-functional": "non_fonctionnelle", "non functional": "non_fonctionnelle", "nfr": "non_fonctionnelle",
+           "contrainte": "non_fonctionnelle", "constraint": "non_fonctionnelle"}
 _ID = re.compile(r"^\s*([A-Za-z]{3})[\s_-]*0*(\d+)\s*$")
 
 
@@ -57,7 +62,7 @@ def normaliser_id(brut: object, prefixe: str) -> str | None:
 def reparer(d: dict) -> list[str]:
     """Répare en place un état brut (dict issu du JSON des agents). Renvoie les notes de réparation."""
     notes: list[str] = []
-    n_alias = n_vide = n_alloc = 0
+    n_alias = n_vide = n_alloc = n_nature = 0
     for champ in PREFIXES:
         if d.get(champ) is None and champ in d:
             d[champ] = []
@@ -78,19 +83,49 @@ def reparer(d: dict) -> list[str]:
                     n_alloc += 1
                 elif alloc in (None, ""):
                     e.pop("allouee_a", None)
-    for champ in ("liens",):
+            if champ == "exigences":
+                if "type" in e and "nature" not in e:
+                    e["nature"] = e.pop("type")
+                nature = e.get("nature")
+                if isinstance(nature, str) and NATURES.get(nature.strip().lower()) not in (None, nature):
+                    e["nature"] = NATURES[nature.strip().lower()]
+                    n_nature += 1
+                elif nature in (None, ""):
+                    e.pop("nature", None)
+    for champ in ("liens", "contraintes"):
         if d.get(champ) is None and champ in d:
             d[champ] = []
+    for ct in d.get("contraintes") or []:
+        if isinstance(ct, dict):
+            el = ct.get("element")
+            if isinstance(el, str) and el.strip().lower() in SYSTEME and el != "Systeme":
+                ct["element"] = "Systeme"
+                n_alloc += 1
     if n_alias:
         notes.append(f"{n_alias} champ(s) renommé(s) (name, text…)")
     if n_vide:
         notes.append(f"{n_vide} liste(s) nulle(s) remplacée(s) par une liste vide")
     if n_alloc:
         notes.append(f"{n_alloc} allocation(s) au système normalisée(s)")
+    if n_nature:
+        notes.append(f"{n_nature} nature(s) d'exigence normalisée(s)")
     notes += _liens_imbriques(d)
     notes += _identifiants(d)
     notes += _references_par_nom(d)
+    notes += _nature_deduite(d)
     return notes
+
+
+def _nature_deduite(d: dict) -> list[str]:
+    """Exigence sans nature déclarée, allouée comme contrainte et sans aucun lien : non fonctionnelle."""
+    liees = {l.get("exigence") for l in d.get("liens") or [] if isinstance(l, dict)}
+    allouees = {c.get("exigence") for c in d.get("contraintes") or [] if isinstance(c, dict)}
+    n = 0
+    for r in d.get("exigences") or []:
+        if isinstance(r, dict) and "nature" not in r and r.get("id") in allouees - liees:
+            r["nature"] = "non_fonctionnelle"
+            n += 1
+    return [f"{n} exigence(s) allouée(s) comme contrainte déclarée(s) non fonctionnelle(s)"] if n else []
 
 
 def _liens_imbriques(d: dict) -> list[str]:
@@ -146,6 +181,11 @@ def _identifiants(d: dict) -> list[str]:
     for l in d.get("liens") or []:
         if isinstance(l, dict):
             l["exigence"], l["fonction"] = ref(l.get("exigence"), "REQ"), ref(l.get("fonction"), "FCT")
+    for ct in d.get("contraintes") or []:
+        if isinstance(ct, dict):
+            ct["exigence"] = ref(ct.get("exigence"), "REQ")
+            for pfx in ("CAP", "FCT", "CHN"):
+                ct["element"] = ref(ct.get("element"), pfx)
     return [f"{n} identifiant(s) ou référence(s) remis au format PREFIXE-nnn"] if n else []
 
 
@@ -176,4 +216,7 @@ def _references_par_nom(d: dict) -> list[str]:
     for l in d.get("liens") or []:
         if isinstance(l, dict):
             l["fonction"] = ref(l.get("fonction"))
+    for ct in d.get("contraintes") or []:
+        if isinstance(ct, dict) and ct.get("element") != "Systeme":
+            ct["element"] = ref(ct.get("element"))
     return [f"{n} fonction(s) citée(s) par leur nom remplacée(s) par leur identifiant"] if n else []

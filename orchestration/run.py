@@ -29,7 +29,8 @@ from .llm import PAR_DEFAUT, creer_llm, erreur_api
 def afficher(pause: dict) -> None:
     e = pause["etat"]
     print(f"\n{len(e['capacites'])} capacités, {len(e['fonctions'])} fonctions, "
-          f"{len(e['echanges'])} échanges, {len(e['exigences'])} exigences, {len(e['liens'])} liens")
+          f"{len(e['echanges'])} échanges, {len(e['exigences'])} exigences, {len(e['liens'])} liens, "
+          f"{len(e.get('contraintes', []))} contraintes")
     for a in pause["anomalies"]:
         print(f"  [{a['code']}] {a['element']} : {a['message']}"
               + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else ""))

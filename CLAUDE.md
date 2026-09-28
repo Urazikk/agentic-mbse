@@ -49,22 +49,29 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 ## État du code
 - `sf3/etat.py` : schéma pydantic de l'état partagé `EtatSRD`. IDs `CAP|FCT|EXC|CHN|REQ-nnn`.
   C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
+  Exigence `nature` : `fonctionnelle` (liée à ses fonctions sources par `liens`) ou `non_fonctionnelle`
+  (sûreté, taux de panne, réglementation... : consigne du tuteur du 28/09, écrite comme **Constraint** Capella,
+  allouée par `contraintes` au `Systeme`, à une capacité, une chaîne ou une fonction).
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
   ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
-  demandée). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
+  demandée ; contraintes : `CONTRAINTE_NON_ALLOUEE`, `CONTRAINTE_SUR_FONCTIONNELLE`, `REF_INCONNUE` sur un
+  élément contraint inexistant). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
-  unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences). Chaque réparation est
+  unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences, nature d'exigence
+  « non-functional »..., nature déduite d'une exigence allouée comme contrainte sans lien). Chaque réparation est
   journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent.
 - `spikes/spike_capellambse.py` : premier essai d'écriture. Corrigé : sans type explicite, `create()`
   de capellambse 0.8 créait des `LogicalFunction` (LA) dans la SA.
 - `sf5/export_capella.py` (SF5) : écrit l'état approuvé dans une **copie** du modèle (fonctions et
-  décomposition, allocation système ou acteur, échanges, capacités, chaînes, module d'exigences et liens),
+  décomposition, allocation système ou acteur, échanges, capacités, chaînes, module d'exigences et liens,
+  exigences non fonctionnelles en `Constraint` de la SA avec éléments contraints et texte en spécification),
   puis relit la copie (éléments présents, couche SA, liens exigence-fonction). Éléments avec
   `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
   toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
-  Exigences déclaré dans le `.afm`. Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
+  Exigences déclaré dans le `.afm`, texte d'une `Constraint` écrit en XML (`bodies`/`languages`).
+  L'extracteur relit ces Constraints (S3). Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
   (aucun diagramme), réouverture dans Capella encore à vérifier à la main.
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
@@ -147,7 +154,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (137 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (147 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

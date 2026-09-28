@@ -4,11 +4,15 @@ Le modèle d'origine n'est jamais modifié. Les éléments qui ont déjà un uui
 tels quels (une capacité ou une chaîne reprise reçoit les nouvelles fonctions qui lui sont ajoutées ;
 les liens existants d'une chaîne reprise ne sont pas modifiés) ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
 les éléments créés n'apparaissent dans aucun diagramme (à créer dans Capella).
+Exigences non fonctionnelles (consigne du tuteur) : écrites comme Constraint de la SA, avec pour éléments contraints
+le Système, des capacités, des chaînes ou des fonctions ; capellambse 0.8 n'écrit pas le texte d'une
+OpaqueExpression (mapping muet, attributs bodies/languages en erreur) : on ajoute ses balises XML nous-mêmes.
 Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
 sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
 Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie
 """
 from __future__ import annotations
+import html
 import pathlib
 import shutil
 import sys
@@ -17,6 +21,8 @@ import warnings
 from xml.etree import ElementTree
 from dataclasses import dataclass, field
 import capellambse
+from capellambse.metamodel import capellacore
+from lxml import etree
 from sf3.etat import EtatSRD
 
 warnings.filterwarnings("ignore")
@@ -79,6 +85,36 @@ def _module_exigences(m):
     return m.sa.requirement_modules.create("CapellaModule", long_name=NOM_MODULE)
 
 
+def _creer_contrainte(m, r):
+    """Constraint de la SA nommée « REQ-nnn nom », texte de l'exigence en spécification (linkedText, HTML)."""
+    c = m.sa.constraints.create("Constraint", name=f"{r.id} {r.nom}")
+    spec = capellacore.Constraint.specification.wrapped.__get__(c, type(c)).create("OpaqueExpression")
+    etree.SubElement(spec._element, "bodies").text = html.escape(r.texte, quote=False)
+    etree.SubElement(spec._element, "languages").text = "capella:linkedText"
+    return c
+
+
+def texte_contrainte(c) -> str:
+    """Texte brut d'une Constraint (spécification linkedText), vide si absente."""
+    spec = c.specification
+    try:
+        return html.unescape(str(spec["capella:linkedText"])) if spec is not None else ""
+    except (KeyError, TypeError):
+        return ""
+
+
+def elements_contraints(srd: EtatSRD) -> dict[str, list[str]]:
+    """Exigence non fonctionnelle -> éléments contraints ("Systeme" ou ID). Un lien vers une fonction, s'il
+    en reste un sur une exigence non fonctionnelle, vaut contrainte sur cette fonction."""
+    nf = {r.id for r in srd.exigences if r.nature == "non_fonctionnelle"}
+    res: dict[str, list[str]] = {r: [] for r in nf}
+    for exigence, element in ([(c.exigence, c.element) for c in srd.contraintes]
+                              + [(l.exigence, l.fonction) for l in srd.liens]):
+        if exigence in nf and element not in res[exigence]:
+            res[exigence].append(element)
+    return res
+
+
 def _allouer(m, fonction, allouee_a: str) -> None:
     if allouee_a == "Systeme":
         m.sa.root_component.allocated_functions.append(fonction)
@@ -90,7 +126,8 @@ def _allouer(m, fonction, allouee_a: str) -> None:
 
 
 def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
-    if srd.exigences:
+    fonctionnelles = [r for r in srd.exigences if r.nature == "fonctionnelle"]
+    if fonctionnelles:
         activer_viewpoints_exigences(aird_copie)
     m = capellambse.MelodyModel(str(aird_copie))
     rap = RapportExport(modele=str(aird_copie))
@@ -161,16 +198,30 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
                                                        involved=chaine)
         obj[ch.id] = chaine
 
-    if srd.exigences:
+    if fonctionnelles:
         module = _module_exigences(m)
-        for r in srd.exigences:
+        for r in fonctionnelles:
             if not reprendre(r):
                 obj[r.id] = module.requirements.create("Requirement", identifier=r.id, long_name=r.nom,
                                                        text=r.texte)
-        for lien in srd.liens:
+        ids_f = {r.id for r in fonctionnelles}
+        for lien in (l for l in srd.liens if l.exigence in ids_f):
             req, fct = obj[lien.exigence], obj[lien.fonction]
             if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
                 req.owned_relations.create("CapellaIncomingRelation", target=fct)
+
+    for r_id, elements in elements_contraints(srd).items():
+        r = next(r for r in srd.exigences if r.id == r_id)
+        if not reprendre(r):
+            obj[r_id] = _creer_contrainte(m, r)
+        elif not isinstance(obj[r_id], capellacore.Constraint):
+            raise ValueError(f"{r_id} est un {type(obj[r_id]).__name__} dans le modèle, pas une Constraint : "
+                             "une exigence importée ne change pas de nature")
+        deja = {e.uuid for e in obj[r_id].constrained_elements}
+        for el in elements:
+            cible = m.sa.root_component if el == "Systeme" else obj[el]
+            if cible.uuid not in deja:
+                obj[r_id].constrained_elements.append(cible)
 
     m.save()
     rap.uuids = {k: v.uuid for k, v in obj.items()}
@@ -191,8 +242,19 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
         couche = type(o).__module__.rsplit(".", 1)[-1]
         if couche in COUCHES_INTERDITES:
             erreurs.append(f"{id_} écrit comme {type(o).__name__} ({couche.upper()}) au lieu de la SA")
+    for r_id, elements in elements_contraints(srd).items():
+        if r_id not in uuids:
+            continue
+        c = m.by_uuid(uuids[r_id])
+        if not isinstance(c, capellacore.Constraint):
+            erreurs.append(f"{r_id} écrit comme {type(c).__name__} au lieu d'une Constraint")
+            continue
+        contraints = {e.uuid for e in c.constrained_elements}
+        for el in elements:
+            if (m.sa.root_component.uuid if el == "Systeme" else uuids.get(el)) not in contraints:
+                erreurs.append(f"contrainte {r_id} -> {el} absente après relecture")
     for r in srd.exigences:
-        if r.id not in uuids:
+        if r.id not in uuids or r.nature != "fonctionnelle":
             continue
         cibles = {rel.target.uuid for rel in m.by_uuid(uuids[r.id]).relations}
         for lien in (l for l in srd.liens if l.exigence == r.id):

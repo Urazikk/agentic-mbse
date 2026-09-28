@@ -41,11 +41,20 @@ class Chaine(Element):
 
 class Exigence(Element):
     texte: str = Field(min_length=1)
+    # non fonctionnelle (sûreté, fiabilité, taux de panne, environnement...) : écrite comme Constraint Capella,
+    # allouée par "contraintes" ; fonctionnelle : requirement relié à ses fonctions sources par "liens"
+    nature: Literal["fonctionnelle", "non_fonctionnelle"] = "fonctionnelle"
 
 
 class Lien(BaseModel):
     exigence: str
     fonction: str
+
+
+class Contrainte(BaseModel):
+    """Allocation d'une exigence non fonctionnelle (Constraint Capella) à un élément contraint."""
+    exigence: str
+    element: str                    # "Systeme" ou ID CAP, FCT ou CHN
 
 
 class Decision(BaseModel):
@@ -63,6 +72,7 @@ class EtatSRD(BaseModel):
     chaines: list[Chaine] = []
     exigences: list[Exigence] = []
     liens: list[Lien] = []
+    contraintes: list[Contrainte] = []
     decisions: list[Decision] = []
     journal: list[str] = []
     iteration: int = 0

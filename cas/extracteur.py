@@ -8,7 +8,7 @@ Usage : python -m cas.extracteur "modele.aird" cas/references/ife_sa.json
 from __future__ import annotations
 import json, pathlib, sys, warnings
 import capellambse
-from sf3.etat import Capacite, Chaine, Echange, EtatSRD, Exigence, Fonction, Lien, Scenario
+from sf3.etat import Capacite, Chaine, Contrainte, Echange, EtatSRD, Exigence, Fonction, Lien, Scenario
 
 warnings.filterwarnings("ignore")
 
@@ -70,8 +70,22 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
             if tgt is not None and tgt.uuid in ids and ids[tgt.uuid].startswith("FCT"):
                 liens.append(Lien(exigence=rid, fonction=ids[tgt.uuid]))
 
+    # exigences non fonctionnelles : Constraints de la SA (celles qu'écrit sf5), éléments contraints SA seulement
+    from sf5.export_capella import texte_contrainte
+    contraintes = []
+    for c in sa.constraints:
+        rid = nid(c, "REQ")
+        nom = c.name.split(" ", 1)[1] if c.name.startswith(("REQ-", "REQ ")) and " " in c.name else c.name
+        exigences.append(Exigence(id=rid, nom=nom or rid, texte=texte_contrainte(c) or c.name or rid,
+                                  nature="non_fonctionnelle", source="import", uuid_capella=c.uuid))
+        for e in c.constrained_elements:
+            if e.uuid == sa.root_component.uuid:
+                contraintes.append(Contrainte(exigence=rid, element="Systeme"))
+            elif e.uuid in ids and not ids[e.uuid].startswith(("EXC", "REQ")):
+                contraintes.append(Contrainte(exigence=rid, element=ids[e.uuid]))
+
     return EtatSRD(scenario=Scenario.S3, besoin=besoin, capacites=caps, fonctions=etat_fcts,
-                   echanges=echs, chaines=chaines, exigences=exigences, liens=liens)
+                   echanges=echs, chaines=chaines, exigences=exigences, liens=liens, contraintes=contraintes)
 
 
 if __name__ == "__main__":

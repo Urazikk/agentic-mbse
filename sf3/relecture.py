@@ -17,7 +17,8 @@ from sf3.etat import EtatSRD
 
 
 def _fonctions_sources(etat: EtatSRD, exigence: str) -> list[str]:
-    return [l.fonction for l in etat.liens if l.exigence == exigence]
+    return ([l.fonction for l in etat.liens if l.exigence == exigence]
+            + [c.element for c in etat.contraintes if c.exigence == exigence and c.element.startswith("FCT")])
 
 
 def fiche(etat: EtatSRD, ref: EtatSRD, seuil: float = 0.5) -> str:

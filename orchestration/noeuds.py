@@ -35,7 +35,7 @@ class EtatGraphe(TypedDict, total=False):
 
 
 CHAMPS_SA = ("capacites", "fonctions", "echanges", "chaines")
-CHAMPS_EXIGENCES = ("exigences", "liens")
+CHAMPS_EXIGENCES = ("exigences", "liens", "contraintes")
 
 
 # SF1 : importer et qualifier les entrées
@@ -218,9 +218,17 @@ def specification_markdown(srd: EtatSRD) -> str:
     lignes += [f"- {c.id} {c.nom} : {', '.join(c.fonctions)}" for c in srd.capacites]
     lignes += ["\n## Fonctions"] + [f"- {f.id} {f.nom} (allouée à {f.allouee_a})" for f in srd.fonctions]
     lignes += ["\n## Exigences"]
-    for r in srd.exigences:
+    for r in (r for r in srd.exigences if r.nature == "fonctionnelle"):
         sources = [f"{l.fonction} {fct.get(l.fonction, '?')}" for l in srd.liens if l.exigence == r.id]
         lignes.append(f"- **{r.id}** {r.texte}\n  - Fonctions sources : {', '.join(sources)}")
+    nf = [r for r in srd.exigences if r.nature == "non_fonctionnelle"]
+    if nf:
+        noms = fct | {c.id: c.nom for c in srd.capacites} | {ch.id: ch.nom for ch in srd.chaines}
+        lignes += ["\n## Contraintes (exigences non fonctionnelles)"]
+        for r in nf:
+            elements = ["Système" if c.element == "Systeme" else f"{c.element} {noms.get(c.element, '?')}"
+                        for c in srd.contraintes if c.exigence == r.id]
+            lignes.append(f"- **{r.id}** {r.texte}\n  - Allouée à : {', '.join(elements)}")
     return "\n".join(lignes) + "\n"
 
 

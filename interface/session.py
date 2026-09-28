@@ -107,6 +107,10 @@ def tableaux(etat: dict) -> dict[str, list[dict]]:
     sources: dict[str, list[str]] = {}
     for l in etat.get("liens", []):
         sources.setdefault(l["exigence"], []).append(f'{l["fonction"]} {fct.get(l["fonction"], "?")}')
+    noms = fct | {c["id"]: c["nom"] for c in etat.get("capacites", []) + etat.get("chaines", [])}
+    for c in etat.get("contraintes", []):   # exigence non fonctionnelle : élément contraint (Constraint Capella)
+        sources.setdefault(c["exigence"], []).append(
+            "Système" if c["element"] == "Systeme" else f'{c["element"]} {noms.get(c["element"], "?")}')
     return {
         "Capacités": [{"id": c["id"], "nom": c["nom"], "fonctions": ", ".join(c["fonctions"])}
                       for c in etat.get("capacites", [])],
@@ -116,6 +120,8 @@ def tableaux(etat: dict) -> dict[str, list[dict]]:
                       "cible": f'{e["cible_fct"]} {fct.get(e["cible_fct"], "?")}'} for e in etat.get("echanges", [])],
         "Chaînes": [{"id": c["id"], "nom": c["nom"], "fonctions": " > ".join(c["fonctions"])}
                     for c in etat.get("chaines", [])],
-        "Exigences": [{"id": r["id"], "texte": r["texte"], "fonctions sources": " ; ".join(sources.get(r["id"], []))
-                       or "AUCUNE"} for r in etat.get("exigences", [])],
+        "Exigences": [{"id": r["id"], "texte": r["texte"],
+                       "nature": "contrainte" if r.get("nature") == "non_fonctionnelle" else "fonctionnelle",
+                       "fonctions sources": " ; ".join(sources.get(r["id"], [])) or "AUCUNE"}
+                      for r in etat.get("exigences", [])],
     }

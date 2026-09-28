@@ -108,11 +108,28 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             anos.append(Anomalie("structure", "REF_INCONNUE", l.exigence, "exigence inexistante"))
         if l.fonction not in fct_ids:
             anos.append(Anomalie("structure", "REF_INCONNUE", l.exigence, f"fonction {l.fonction} inexistante"))
+    contraignables = {"Systeme"} | cap_ids | fct_ids | {ch.id for ch in etat.chaines}
+    for ct in etat.contraintes:
+        if ct.exigence not in req_ids:
+            anos.append(Anomalie("structure", "REF_INCONNUE", ct.exigence, "exigence inexistante"))
+        if ct.element not in contraignables:
+            anos.append(Anomalie("structure", "REF_INCONNUE", ct.exigence,
+                                 f"élément contraint {ct.element} inexistant (Systeme, CAP, FCT ou CHN attendu)"))
     exig_liees = {l.exigence for l in etat.liens}
+    exig_allouees = {ct.exigence for ct in etat.contraintes}
     for r in etat.exigences:
-        if r.id not in exig_liees:
+        if r.nature == "fonctionnelle" and r.id not in exig_liees:
             anos.append(Anomalie("tracabilite", "EXIGENCE_ORPHELINE", r.id, "aucune fonction source"))
+        if r.nature == "non_fonctionnelle" and r.id not in exig_allouees:
+            anos.append(Anomalie("tracabilite", "CONTRAINTE_NON_ALLOUEE", r.id,
+                                 "exigence non fonctionnelle allouée à aucun élément : ajoute-la dans "
+                                 "\"contraintes\" (Systeme, capacité, fonction ou chaîne)"))
+        if r.nature == "fonctionnelle" and r.id in exig_allouees:
+            anos.append(Anomalie("tracabilite", "CONTRAINTE_SUR_FONCTIONNELLE", r.id,
+                                 "exigence fonctionnelle allouée comme contrainte : relie-la à ses fonctions "
+                                 "sources dans \"liens\", ou déclare-la non_fonctionnelle"))
     fct_utilisees = ({f for c in etat.capacites for f in c.fonctions} | {l.fonction for l in etat.liens}
+                     | {ct.element for ct in etat.contraintes}
                      | {f for ch in etat.chaines for f in ch.fonctions}
                      | {f.parent for f in etat.fonctions if f.parent})
     for f in etat.fonctions:
