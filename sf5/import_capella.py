@@ -1,0 +1,198 @@
+"""SF5 : import automatique de la copie exportée dans le workspace Capella de l'ingénieur (consigne du tuteur du 28/09).
+
+Capella n'a pas d'API REST : on passe par sa ligne de commande (capellac.exe, application
+org.polarsys.capella.core.commandline.core), sans ouvrir de fenêtre :
+  1. la copie (déjà écrite par sf5.export_capella, jamais le modèle d'origine) est déplacée dans le workspace
+     et devient un projet Eclipse (.project, nature Capella) ;
+  2. import dans le workspace (-import), migration si la version de Capella diffère de celle du modèle ;
+  3. validation Capella du modèle (règles de Capella) : rapport HTML, erreurs et avertissements comptés.
+L'ingénieur ouvre ensuite Capella sur ce workspace : le projet est déjà dans l'explorateur.
+Capella doit être fermé pendant l'import (le workspace est verrouillé par une instance ouverte).
+Configuration (.env) : CAPELLA_HOME (dossier de capellac.exe) et CAPELLA_WORKSPACE.
+Usage : python -m sf5.import_capella dossier_copie nom_projet
+"""
+from __future__ import annotations
+import html
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+
+APPLICATION = "org.polarsys.capella.core.commandline.core"
+MIGRATION = "org.polarsys.capella.migration"
+VALIDATION = "org.polarsys.capella.core.validation.commandline"
+PLUGIN_VERSION = "org.polarsys.capella.core.data.gen"
+PLUGIN_EXIGENCES = "org.polarsys.capella.vp.requirements"
+DUREE_MAX = 600   # secondes par commande Capella
+PROJET = """<?xml version="1.0" encoding="UTF-8"?>
+<projectDescription>
+	<name>{nom}</name>
+	<comment>Exporté par Agentic MBSE</comment>
+	<projects>
+	</projects>
+	<buildSpec>
+	</buildSpec>
+	<natures>
+		<nature>org.polarsys.capella.project.nature</nature>
+	</natures>
+</projectDescription>
+"""
+
+
+@dataclass
+class RapportImport:
+    projet: str                                          # dossier du projet dans le workspace
+    erreurs: list[str] = field(default_factory=list)     # import impossible ou erreurs de validation Capella
+    avertissements: int = 0                              # avertissements de la validation Capella
+    notes: list[str] = field(default_factory=list)       # migration, vues retirées
+    rapport_validation: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return not self.erreurs
+
+
+def configuration() -> tuple[pathlib.Path, pathlib.Path] | None:
+    """(CAPELLA_HOME, CAPELLA_WORKSPACE) si les deux sont définis, sinon None (import automatique désactivé)."""
+    home, ws = os.getenv("CAPELLA_HOME"), os.getenv("CAPELLA_WORKSPACE")
+    return (pathlib.Path(home), pathlib.Path(ws)) if home and ws else None
+
+
+def plugins(home: pathlib.Path) -> set[str]:
+    """Identifiants des plugins installés (nom de fichier ou dossier sans « _version »)."""
+    return {p.name.split("_", 1)[0] for p in (home / "plugins").iterdir()} if (home / "plugins").is_dir() else set()
+
+
+def version_capella(home: pathlib.Path) -> str | None:
+    for p in (home / "plugins").glob(f"{PLUGIN_VERSION}_*"):
+        m = re.match(rf"{re.escape(PLUGIN_VERSION)}_(\d+\.\d+\.\d+)", p.name)
+        if m:
+            return m.group(1)
+    return None
+
+
+def version_modele(aird: pathlib.Path) -> str | None:
+    m = re.search(r"Capella_Version_(\d+\.\d+\.\d+)", aird.with_suffix(".capella").read_text(encoding="utf-8")[:500])
+    return m.group(1) if m else None
+
+
+def retirer_vues_absentes(aird: pathlib.Path, installes: set[str]) -> list[str]:
+    """Retire du .aird (de la copie) les vues dont le viewpoint vient d'un plugin absent de l'installation :
+    Capella refuse sinon d'ouvrir le modèle (« Some extensions are missing »). Cas du modèle vide de
+    py-capellambse, qui déclare le Diagram Styler de Thales. Renvoie les plugins concernés."""
+    texte = aird.read_text(encoding="utf-8")
+    retires = []
+    for m in list(re.finditer(r'\s*<ownedViews[^>]*uid="([^"]+)">\s*<viewpoint[^>]*href="platform:/plugin/([^/"]+)/'
+                              r'[^>]*/>\s*</ownedViews>', texte)):
+        if m.group(2) not in installes:
+            texte = texte.replace(m.group(0), "").replace(f" {m.group(1)}", "").replace(f'"{m.group(1)} ', '"')
+            retires.append(m.group(2))
+    if retires:
+        aird.write_text(texte, encoding="utf-8")
+    return retires
+
+
+def preparer_projet(copie: pathlib.Path, workspace: pathlib.Path, nom: str) -> pathlib.Path:
+    """Déplace la copie exportée dans le workspace sous le nom du projet et y écrit le .project."""
+    cible = workspace / nom
+    if cible.exists():
+        raise FileExistsError(f"le projet {cible} existe déjà dans le workspace")
+    workspace.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(copie, cible)
+    (cible / ".project").write_text(PROJET.format(nom=html.escape(nom)), encoding="utf-8")
+    return cible
+
+
+def lancer(home: pathlib.Path, workspace: pathlib.Path, appid: str, *args: str) -> subprocess.CompletedProcess:
+    """Une commande Capella sans fenêtre. Chemins du workspace en « /projet/... » (relatifs au workspace)."""
+    cmd = [str(home / "capellac.exe" if os.name == "nt" else home / "capella"), "-nosplash", "-consolelog",
+           "-application", APPLICATION, "-appid", appid, "-data", str(workspace), *args]
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=DUREE_MAX)
+
+
+def _echec(res: subprocess.CompletedProcess) -> str | None:
+    """Message d'erreur lisible d'une commande Capella, None si elle a réussi."""
+    sortie = res.stdout + res.stderr
+    erreurs = [l.split("ERROR", 1)[1].strip() for l in sortie.splitlines() if " ERROR " in f" {l} "]
+    if "workspace" in sortie.lower() and ("in use" in sortie.lower() or "locked" in sortie.lower()):
+        return "workspace utilisé par un Capella ouvert : fermer Capella puis relancer l'export"
+    if res.returncode != 0 or erreurs:
+        return "; ".join(erreurs) or f"code retour {res.returncode}"
+    return None
+
+
+def lire_validation(rapport: pathlib.Path) -> tuple[list[str], int]:
+    """Erreurs (messages) et nombre d'avertissements du rapport HTML de la validation Capella."""
+    lignes = re.findall(r"<tr[^>]*>(.*?)</tr>", rapport.read_text(encoding="utf-8", errors="replace"), re.S)
+    erreurs, avert = [], 0
+    for l in lignes:
+        cellules = [html.unescape(re.sub(r"<[^>]+>", " ", c)).split() for c in re.findall(r"<td[^>]*>(.*?)</td>", l, re.S)]
+        cellules = [" ".join(c) for c in cellules]
+        if len(cellules) < 3:
+            continue
+        niveau = cellules[1].lower()
+        if niveau in ("error", "erreur", "fatal"):
+            erreurs.append(f"{cellules[2]} : {cellules[0]}")
+        elif niveau in ("warning", "avertissement"):
+            avert += 1
+    return erreurs, avert
+
+
+def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, workspace: pathlib.Path) -> RapportImport:
+    copie_aird = pathlib.Path(copie_aird)
+    installes = plugins(home)
+    if not installes:
+        return RapportImport(projet="", erreurs=[f"Capella introuvable dans {home} (dossier plugins absent : "
+                                                 "extraction du zip incomplète ?)"])
+    projet = preparer_projet(copie_aird.parent, workspace, nom)
+    rap = RapportImport(projet=str(projet))
+    aird = projet / copie_aird.name
+    afm = aird.with_suffix(".afm").read_text(encoding="utf-8")
+    if PLUGIN_EXIGENCES in afm and PLUGIN_EXIGENCES not in installes:
+        rap.erreurs.append("le modèle contient des exigences : installer l'add-on Requirements Viewpoint dans Capella "
+                           f"({home / 'dropins'})")
+        return rap
+    rap.notes += [f"vue du plugin absent {p} retirée" for p in retirer_vues_absentes(aird, installes)]
+
+    capella, modele = version_capella(home), version_modele(aird)
+    if capella and modele and capella != modele:
+        res = lancer(home, workspace, MIGRATION, "-import", str(projet), "-input", f"/{nom}")
+        if (e := _echec(res)) or "has been successful" not in res.stdout + res.stderr:
+            rap.erreurs.append(f"migration {modele} -> {capella} : {e or 'non confirmée'}")
+            return rap
+        rap.notes.append(f"modèle migré de Capella {modele} vers {capella}")
+        importe = []
+    else:
+        importe = ["-import", str(projet)]
+
+    (projet / "validation").mkdir(exist_ok=True)
+    res = lancer(home, workspace, VALIDATION, *importe, "-input", f"/{nom}/{aird.name}",
+                 "-outputfolder", f"/{nom}/validation")
+    if e := _echec(res):
+        rap.erreurs.append(f"validation Capella : {e}")
+        return rap
+    rapports = list((projet / "validation").rglob("validation-results.html"))
+    if not rapports:
+        rap.erreurs.append("validation Capella : rapport introuvable")
+        return rap
+    rap.rapport_validation = str(rapports[0])
+    erreurs, rap.avertissements = lire_validation(rapports[0])
+    rap.erreurs += [f"validation Capella : {e}" for e in erreurs]
+    return rap
+
+
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv()
+    conf = configuration()
+    if conf is None:
+        sys.exit("définir CAPELLA_HOME et CAPELLA_WORKSPACE dans .env")
+    aird = next(pathlib.Path(sys.argv[1]).glob("*.aird"))
+    r = importer(aird, sys.argv[2], *conf)
+    print(f"Projet : {r.projet}\n" + "\n".join(r.notes))
+    print("\n".join(r.erreurs) or f"Validation Capella : 0 erreur, {r.avertissements} avertissement(s)")
+    sys.exit(0 if r.ok else 1)

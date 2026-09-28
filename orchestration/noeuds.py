@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import operator
 import pathlib
+import subprocess
 from dataclasses import asdict
 from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -232,6 +233,26 @@ def specification_markdown(srd: EtatSRD) -> str:
     return "\n".join(lignes) + "\n"
 
 
+def importer_dans_capella(copie_aird: pathlib.Path, dossier: pathlib.Path) -> tuple[list[str], bool]:
+    """Import automatique de la copie dans le workspace Capella (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env),
+    puis validation par Capella. Sans configuration : rien, l'ingénieur importe la copie à la main."""
+    from sf5.import_capella import configuration, importer
+    conf = configuration()
+    if conf is None:
+        return [], True
+    nom = f"{copie_aird.parent.name}_{dossier.name}"   # un projet par run, jamais écrasé
+    try:
+        ri = importer(copie_aird, nom, *conf)
+    except (OSError, FileExistsError, subprocess.TimeoutExpired) as e:
+        return [f"SF5 : import Capella impossible : {e}"], False
+    journal = [f"SF5 : {n}" for n in ri.notes]
+    if ri.ok:
+        journal.append(f"SF5 : importé dans Capella ({ri.projet}), validation Capella : 0 erreur, "
+                       f"{ri.avertissements} avertissement(s)")
+    journal += [f"SF5 : import Capella : {e}" for e in ri.erreurs]
+    return journal, ri.ok
+
+
 def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None) -> dict:
     """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>)."""
     srd = EtatSRD.model_validate(etat["etat"])
@@ -255,6 +276,11 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
             journal += [f"SF5 : {err}" for err in rap.erreurs]
             if not rap.ok:
                 statut = "export_incomplet"
+            else:
+                journal_import, ok = importer_dans_capella(pathlib.Path(rap.modele), dossier)
+                journal += journal_import
+                if not ok:
+                    statut = "export_incomplet"
     srd.journal = list(etat.get("journal", [])) + journal
     json_ = dossier / "etat_approuve.json"
     spec = dossier / "specification.md"
