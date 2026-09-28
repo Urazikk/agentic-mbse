@@ -72,11 +72,17 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   puis relit la copie (éléments présents, couche SA, liens exigence-fonction). Éléments avec
   `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
   toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
-  Exigences déclaré dans le `.afm`. Contraintes écrites en `Constraint` SA (`constrained_elements`).
+  Exigences déclaré dans le `.afm`, vue « Diagram Styler » (plugin Thales absent du Capella public) retirée du `.aird`
+  de la copie. Contraintes écrites en `Constraint` SA (`constrained_elements`).
   Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
   l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet.
-  `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ». Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
-  (aucun diagramme), réouverture dans Capella encore à vérifier à la main.
+  `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
+  Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
+  (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
+  Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
+  `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
+  ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
+  `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
@@ -158,7 +164,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (148 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (157 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
