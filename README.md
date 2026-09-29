@@ -144,7 +144,10 @@ une par ligne (« - Le système doit ... », scénario S2), ou partez d'un cas p
 L'assistant répond avec la proposition : capacités, fonctions, échanges, chaînes, exigences et leurs fonctions
 sources, anomalies SF3. Sous la proposition, **Valider et exporter** donne l'accord et propose les exports au
 téléchargement ; **Demander une correction** ouvre un commentaire (obligatoire), transmis aux agents comme refus.
-Le chat reste possible : **ok** vaut accord, tout autre message est un refus commenté.
+Le chat reste possible, au clavier ou au micro : un message fait seulement de mots d'accord (**ok**,
+« Ok, c'est bon. », « Oui, je valide. ») vaut accord ; tout autre message est une demande de correction, sans
+passer par le bouton (« ok mais ajoute... » reste une correction : dans le doute, rien n'est écrit).
+Le message envoyé s'affiche tout de suite dans la conversation, avec la mention « dicté au micro » s'il a été dicté.
 **Dictée** : le bouton micro de la barre de saisie remplace le clavier (besoin, exigences, réponse à une
 proposition). L'audio est transcrit par Voxtral de Mistral (même clé `MISTRAL_API_KEY`, environ 1 s), une phrase
 par ligne : dicter « Le système doit ... . Le système doit ... » donne deux exigences (S2). Le navigateur demande

@@ -169,7 +169,13 @@ def _meta(sortie: pathlib.Path, run_id: str) -> dict:
     return json.loads((sortie / "reprise" / f"{run_id}.json").read_text(encoding="utf-8"))
 
 
-ACCORDS = {"ok", "oui", "accord", "valide", "validé", "je valide", "d'accord", "c'est bon", "go", "parfait"}
+# Accord : message fait uniquement de ces mots (« Ok, c'est bon. », « Oui, je valide. », souvent dictés), dont au
+# moins un mot clé. Au moindre autre mot (« ok mais ajoute... », « pas ok »), c'est un refus commenté : dans le doute,
+# rien n'est écrit dans le modèle (critère 3).
+MOTS_CLES_ACCORD = {"ok", "okay", "oui", "accord", "d'accord", "valide", "validé", "valider", "validée", "approuve",
+                    "approuvé", "j'approuve", "parfait", "go", "exporte", "exporter", "bon", "nickel", "top"}
+MOTS_ACCORD = MOTS_CLES_ACCORD | {"je", "j'ai", "c'est", "ça", "ca", "me", "va", "très", "bien", "tout", "est",
+                                  "et", "vas-y", "allez", "merci", "super", "parfaitement", "le", "la", "modèle"}
 
 
 def cas_depuis_message(texte: str) -> dict:
@@ -188,7 +194,8 @@ def cas_depuis_message(texte: str) -> dict:
 
 
 def est_accord(message: str) -> bool:
-    return message.strip().lower().rstrip(" !.") in ACCORDS
+    mots = re.findall(r"[\w'-]+", message.lower().replace("\u2019", "'"))
+    return bool(mots) and set(mots) <= MOTS_ACCORD and bool(set(mots) & MOTS_CLES_ACCORD)
 
 
 def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_corrections: int = 3,
