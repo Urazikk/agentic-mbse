@@ -124,9 +124,11 @@ def agent_exigences(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
         precedent = {k: etat["etat"][k] for k in CHAMPS_EXIGENCES}
+    # S3 : exigences, liens et contraintes du modèle d'entrée, sans quoi l'agent les perd ou réutilise leurs IDs
+    existant = {k: etat["importe"][k] for k in CHAMPS_EXIGENCES} if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
-                                                      precedent))]
+                                                      precedent, existant))]
     texte, conso = appeler(llm, msg, "EXIGENCES")
     return {"sortie_exigences": texte, "consommation": [conso],
             "journal": ["SF2 : agent Exigences"] + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
@@ -279,18 +281,20 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
                 nom = nom_projet(srd.besoin or " ".join(r.texte for r in srd.exigences[:1]), dossier.name)
                 titre = None if srd.scenario is Scenario.S3 else nom.rsplit("_", 1)[0].replace("_", " ").capitalize()
                 rap = exporter(srd, modele, dossier, nom=nom, titre=titre)
-        except (ValueError, FileExistsError) as e:
-            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} impossible : {e}")
+        except Exception as erreur:   # toute erreur d'écriture : l'état approuvé est tout de même enregistré
+            detail = str(erreur) if isinstance(erreur, ValueError | FileExistsError) else \
+                f"{type(erreur).__name__} : {erreur}"
+            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} impossible : {detail}")
             statut = "export_incomplet"
         else:
-            for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences,
-                      *srd.contraintes]:
-                e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
+            for el in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences,
+                       *srd.contraintes]:
+                el.uuid_capella = rap.uuids.get(el.id, el.uuid_capella)
             fichiers.append(rap.modele)
             if rap.sauvegarde:
                 journal.append(f"SF5 : sauvegarde du projet avant import direct : {rap.sauvegarde}")
-            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, {rap.repris} repris, "
-                           f"relecture {'OK' if rap.ok else 'KO'}")
+            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, "
+                           f"{rap.repris} repris, relecture {'OK' if rap.ok else 'KO'}")
             journal += [f"SF5 : {err}" for err in rap.erreurs]
             if not rap.ok:
                 statut = "export_incomplet"
@@ -304,5 +308,5 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     spec = dossier / "specification.md"
     json_.write_text(srd.model_dump_json(indent=2), encoding="utf-8")
     spec.write_text(specification_markdown(srd), encoding="utf-8")
-    return {"statut": statut, "fichiers": [str(json_), str(spec)] + fichiers,
-            "journal": journal + ["SF5 : export"]}
+    return {"statut": statut, "fichiers": [str(json_), str(spec), *fichiers],
+            "journal": [*journal, "SF5 : export"]}

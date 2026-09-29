@@ -184,3 +184,15 @@ def test_contraintes_dans_specification_et_catalogue():
     assert "## Contraintes" in spec and "CTR-001" in spec and "CAP-001 Voler" in spec
     assert "CHN-001 Vol (décrit CAP-001)" in spec
     assert "CHN-001 : Vol" in catalogue_fonctions(srd.model_dump_json())
+
+
+def test_catalogue_fonction_sans_allocation_est_du_systeme():
+    """allouee_a absent (valeur par défaut "Systeme") : la fonction est une source possible, pas une fonction
+    d'acteur à ne pas relier."""
+    from orchestration.prompts import catalogue_fonctions
+    cat = catalogue_fonctions(json.dumps({"fonctions": [
+        {"id": "FCT-001", "nom": "Voler"}, {"id": "FCT-002", "nom": "Piloter", "allouee_a": "Télépilote"},
+        {"id": "FCT-003", "nom": "Filmer", "allouee_a": "System"}]}))
+    systeme, acteurs = cat.split("Fonctions des acteurs")[:2]
+    assert "FCT-001" in systeme and "FCT-003" in systeme and "FCT-002" not in systeme
+    assert "FCT-002 : Piloter [Télépilote]" in acteurs and "FCT-001" not in acteurs

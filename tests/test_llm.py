@@ -1,4 +1,5 @@
 import json
+import pathlib
 import httpx
 import pytest
 from langgraph.types import Command
@@ -7,7 +8,7 @@ from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm, erreur_api, extraire_json
 
 DRONE = json.loads((REPONSES / "drone_s2.json").read_text(encoding="utf-8"))
-CAS = json.loads(open("cas/definitions/drone_s2_provisoire.json", encoding="utf-8").read())
+CAS = json.loads(pathlib.Path("cas/definitions/drone_s2_provisoire.json").read_text(encoding="utf-8"))
 
 
 def faux_serveur(requetes):

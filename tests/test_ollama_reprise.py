@@ -1,5 +1,6 @@
 """Modèles locaux (taille de contexte, alerte de troncature) et reprise d'une validation interrompue."""
 import json
+import pathlib
 import sys
 import pytest
 from langchain_core.messages import HumanMessage
@@ -31,7 +32,7 @@ def test_alerte_journalisee_dans_le_graphe(tmp_path):
     from orchestration.faux_llm import REPONSES, depuis_fichier
     from orchestration.graphe import construire_graphe
     llm = depuis_fichier(REPONSES / "scenarios" / "s2_valide.json").with_config(metadata={"contexte": 2048})
-    cas = json.loads(open(DRONE, encoding="utf-8").read())
+    cas = json.loads(pathlib.Path(DRONE).read_text(encoding="utf-8"))
     res = construire_graphe(llm, tmp_path).invoke({"cas": cas}, {"configurable": {"thread_id": "t"}})
     assert any(l.startswith("SF7 : alerte") for l in res["journal"])
 

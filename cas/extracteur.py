@@ -6,11 +6,21 @@ Usages :
 Usage : python -m cas.extracteur "modele.aird" cas/references/ife_sa.json
 """
 from __future__ import annotations
-import json, pathlib, sys, warnings
+import html
+import pathlib
+import re
+import sys
+import warnings
 import capellambse
-from sf3.etat import Capacite, Chaine, Echange, EtatSRD, Exigence, Fonction, Lien, Scenario
+from sf3.etat import SYSTEME, Capacite, Chaine, Contrainte, Echange, EtatSRD, Exigence, Fonction, Lien, Scenario
 
 warnings.filterwarnings("ignore")
+
+
+def _texte(riche: object) -> str:
+    """Texte riche de Capella (HTML) -> texte brut : balises retirées, entités décodées. Sans cela, une exigence
+    « < 2 s » exportée par SF5 revient « &lt; 2 s » en S3."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", str(riche or ""))).split())
 
 
 def _alloc(f) -> str:
@@ -26,8 +36,9 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
     root = sa.root_function
     fonctions = [f for f in sa.all_functions if f.uuid != root.uuid]
     ids: dict[str, str] = {}
+    compteur: dict[str, int] = {}   # dernier numéro attribué par préfixe
 
-    def nid(obj, pfx, compteur={}):
+    def nid(obj, pfx):
         if obj.uuid not in ids:
             compteur[pfx] = compteur.get(pfx, 0) + 1
             ids[obj.uuid] = f"{pfx}-{compteur[pfx]:03d}"
@@ -36,7 +47,7 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
     fcts = []
     for f in fonctions:
         parent = f.parent if getattr(f, "parent", None) is not None and f.parent.uuid != root.uuid else None
-        fcts.append(dict(obj=f, parent=parent))
+        fcts.append({"obj": f, "parent": parent})
     etat_fcts = [Fonction(id=nid(x["obj"], "FCT"), nom=x["obj"].name, source="import",
                           uuid_capella=x["obj"].uuid, allouee_a=_alloc(x["obj"])) for x in fcts]
     for ef, x in zip(etat_fcts, fcts):
@@ -63,20 +74,34 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
     exigences, liens = [], []
     for r in m.search("Requirement"):
         rid = nid(r, "REQ")
-        exigences.append(Exigence(id=rid, nom=r.long_name or r.identifier or rid, texte=r.text or r.long_name or "",
-                                  source="import", uuid_capella=r.uuid))
+        nom = r.long_name or r.identifier or rid   # une exigence sans texte ne doit pas rendre le modèle illisible
+        exigences.append(Exigence(id=rid, nom=nom, texte=_texte(r.text) or nom, source="import", uuid_capella=r.uuid))
         for rel in getattr(r, "relations", []):
             tgt = getattr(rel, "target", None)
             if tgt is not None and tgt.uuid in ids and ids[tgt.uuid].startswith("FCT"):
                 liens.append(Lien(exigence=rid, fonction=ids[tgt.uuid]))
 
+    # contraintes de la SA (exigences non fonctionnelles, écrites par SF5 sous m.sa.constraints)
+    racine = sa.root_component.uuid
+    contraintes = []
+    for c in sa.constraints:
+        cid = nid(c, "CTR")
+        origine = re.search(r"exigence d'origine (REQ-\d{3,})", c.summary or "")
+        elements = [SYSTEME if e.uuid == racine else ids[e.uuid] for e in c.constrained_elements
+                    if e.uuid == racine or ids.get(e.uuid, "")[:3] in ("CAP", "CHN", "FCT")]
+        contraintes.append(Contrainte(id=cid, nom=c.name or cid, texte=_texte(c.description) or c.name or cid,
+                                      origine=origine.group(1) if origine else None, elements=elements,
+                                      source="import", uuid_capella=c.uuid))
+
     return EtatSRD(scenario=Scenario.S3, besoin=besoin, capacites=caps, fonctions=etat_fcts,
-                   echanges=echs, chaines=chaines, exigences=exigences, liens=liens)
+                   echanges=echs, chaines=chaines, exigences=exigences, liens=liens, contraintes=contraintes)
 
 
 if __name__ == "__main__":
     etat = extraire(sys.argv[1], besoin=sys.argv[3] if len(sys.argv) > 3 else "")
-    out = pathlib.Path(sys.argv[2]); out.parent.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(sys.argv[2])
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(etat.model_dump_json(indent=2, exclude_none=True), encoding="utf-8")
     print(f"{out} : {len(etat.capacites)} capacités, {len(etat.fonctions)} fonctions, "
-          f"{len(etat.echanges)} échanges, {len(etat.chaines)} chaînes, {len(etat.exigences)} exigences")
+          f"{len(etat.echanges)} échanges, {len(etat.chaines)} chaînes, {len(etat.exigences)} exigences, "
+          f"{len(etat.contraintes)} contraintes")

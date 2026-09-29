@@ -63,7 +63,8 @@ def _saisie(texte="", audio=None):
 
 
 def test_lire_saisie_ecrite_dictee_ou_les_deux():
-    dicter = lambda audio: "Le système doit voler."
+    def dicter(audio):
+        return "Le système doit voler."
     assert voix.lire("ok") == ("ok", None) and voix.lire(None) == (None, None)
     assert voix.lire(_saisie("Drone."), dicter) == ("Drone.", None)
     assert voix.lire(_saisie(audio=b"RIFF"), dicter) == ("Le système doit voler.", None)

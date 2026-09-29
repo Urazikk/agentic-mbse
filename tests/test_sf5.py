@@ -191,7 +191,8 @@ def test_viewpoint_exigences_manquant_et_couche_la_ajoutee(export_drone, tmp_pat
     from sf5.verification import verifier
     aird = _copie_a_abimer(export_drone, tmp_path)
     afm = aird.with_suffix(".afm")
-    afm.write_text(afm.read_text(encoding="utf-8").replace("org.polarsys.capella.vp.requirements", "autre"), encoding="utf-8")
+    afm.write_text(afm.read_text(encoding="utf-8").replace("org.polarsys.capella.vp.requirements", "autre"),
+                   encoding="utf-8")
     capella = aird.with_suffix(".capella")
     texte = capella.read_text(encoding="utf-8")
     capella.write_text(texte.replace('xsi:type="org.polarsys.capella.core.data.la:',
@@ -238,3 +239,53 @@ def test_vue_selectionnee_inexistante_detectee(export_drone, tmp_path):
     texte = aird.read_text(encoding="utf-8")
     aird.write_text(texte.replace('selectedViews="', 'selectedViews="_vue_absente ', 1), encoding="utf-8")
     assert any("_vue_absente" in p for p in verifier(aird))
+
+
+def test_aller_retour_export_extraction(tmp_path):
+    """S3 sur une copie exportée : l'extracteur rend le texte brut (Capella stocke du HTML : « < » devient « &lt; »)
+    et les contraintes, avec leur exigence d'origine et leurs éléments contraints."""
+    from cas.extracteur import extraire
+    e = etat_avec_contraintes()
+    e.exigences[0].texte = 'Le système doit répondre en < 2 s & sans "erreur".'
+    rap = exporter(e, VIDE, tmp_path)
+    assert rap.ok, rap.erreurs
+    x = extraire(rap.modele)
+    assert {r.texte for r in x.exigences} == {r.texte for r in e.exigences}
+    def liens(s):   # par texte d'exigence et nom de fonction : l'extracteur renumérote les identifiants
+        req, fonctions = {r.id: r.texte for r in s.exigences}, {f.id: f.nom for f in s.fonctions}
+        return {(req[l.exigence], fonctions[l.fonction]) for l in s.liens}
+    assert liens(x) == liens(e)
+    fct = {f.id: f.nom for f in x.fonctions}
+    ct = {c.uuid_capella: c for c in x.contraintes}
+    ct1, ct2 = ct[rap.uuids["CTR-001"]], ct[rap.uuids["CTR-002"]]
+    assert (ct1.nom, ct1.texte, ct1.origine, ct1.elements) == ("Fiabilité", "Taux de panne < 1e-5 par heure.",
+                                                               "REQ-001", ["Systeme"])
+    assert ct2.origine is None and len(ct2.elements) == 2
+    assert {fct.get(el) for el in ct2.elements} >= {next(f.nom for f in e.fonctions if f.allouee_a == "Systeme")}
+
+
+def test_import_direct_interrompu_restaure_le_projet(tmp_path, monkeypatch):
+    """Échec pendant l'écriture (fichier verrouillé, erreur capellambse) : projet remis à l'identique, état approuvé
+    tout de même enregistré par le nœud d'export."""
+    import shutil
+    import sf5.export_capella as ec
+    projet = tmp_path / "ingenieur" / "vide"
+    shutil.copytree(VIDE.parent, projet)
+    avant = empreinte(projet)
+
+    def ecrire_puis_echouer(srd, aird, titre=None):
+        ec.activer_viewpoints_exigences(aird)   # le .afm est déjà modifié quand l'erreur survient
+        raise PermissionError("fichier verrouillé")
+    monkeypatch.setattr(ec, "ecrire", ecrire_puis_echouer)
+    with pytest.raises(PermissionError):
+        exporter_en_place(etat_drone(), projet / VIDE.name, tmp_path / "sortie")
+    assert empreinte(projet) == avant
+
+    g = construire_graphe(depuis_fichier(REPONSES / "drone_s2.json"), tmp_path / "sortie2",
+                          modele=projet / VIDE.name, en_place=True)
+    config = {"configurable": {"thread_id": "t"}}
+    g.invoke({"cas": {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["x"]}}, config)
+    res = g.invoke(Command(resume={"verdict": "accord"}), config)
+    assert res["statut"] == "export_incomplet" and empreinte(projet) == avant
+    assert any("PermissionError : fichier verrouillé" in l for l in res["journal"])
+    assert (tmp_path / "sortie2" / "etat_approuve.json").is_file()

@@ -16,6 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    # règles dans pyproject.toml ; version figée : une nouvelle version de ruff ajoute des règles par défaut
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.16.9
+      - run: ruff check . --output-format github
+
   tests:
     strategy:
       fail-fast: false

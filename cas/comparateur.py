@@ -6,12 +6,13 @@ qui correspondent à la référence. Métrique volontairement simple et explicab
 elle ne juge pas le sens métier (revue humaine).
 """
 from __future__ import annotations
-import re, unicodedata
+import re
+import unicodedata
 from difflib import SequenceMatcher
 from sf3.etat import EtatSRD
 
 MOTS_VIDES = {"the", "a", "an", "of", "to", "on", "in", "and", "for", "with", "le", "la", "les",
-              "de", "des", "du", "un", "une", "et", "a", "au", "aux", "en", "sur", "pour"}
+              "de", "des", "du", "un", "une", "et", "au", "aux", "en", "sur", "pour"}
 
 
 def _norm(s: str) -> str:
@@ -35,7 +36,9 @@ def apparier(ref: list, gen: list, seuil: float) -> dict[str, str]:
         if s < seuil:
             break
         if r not in pris_r and g not in pris_g:
-            res[r] = g; pris_r.add(r); pris_g.add(g)
+            res[r] = g
+            pris_r.add(r)
+            pris_g.add(g)
     return res
 
 
@@ -71,7 +74,7 @@ def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool 
     scores = {"capacites": _score(len(m_cap), len(ref.capacites), len(gen.capacites)),
               "fonctions": _score(len(m_fct), len(rf), len(gf)),
               "echanges": _score(ex_ok, len(ref.echanges), len(gen.echanges)),
-              "paires_fonctions": {r: g for r, g in m_fct.items()}}
+              "paires_fonctions": dict(m_fct)}
     if ref.liens:
         scores["liens"] = comparer_liens(ref, gen, m_fct)   # fonctions du Système seulement
     return scores

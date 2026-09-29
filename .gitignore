@@ -6,3 +6,4 @@ benchmark/resultats/
 .pytest_cache/
 sorties/
 .venv/
+.coverage

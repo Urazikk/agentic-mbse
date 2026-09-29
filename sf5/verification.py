@@ -90,7 +90,8 @@ def verifier(aird: str | pathlib.Path, origine: str | pathlib.Path | None = None
                       for vp in VIEWPOINTS_EXIGENCES if vp not in textes[".afm"]]
 
     if origine is not None:
-        avant, apres = elements_la_pa(pathlib.Path(origine).with_suffix(".capella")), elements_la_pa(fichiers[".capella"])
+        avant = elements_la_pa(pathlib.Path(origine).with_suffix(".capella"))
+        apres = elements_la_pa(fichiers[".capella"])
         if apres != avant:
             problemes.append(f"éléments LA ou PA : {avant} dans le modèle d'origine, {apres} dans la copie "
                              "(le projet se limite à la SA)")

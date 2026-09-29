@@ -9,7 +9,7 @@ S1, S2 et S3 suivent le même chemin ; seules l'entrée et la consigne de l'agen
 from __future__ import annotations
 import functools
 import pathlib
-from typing import Callable
+from collections.abc import Callable
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from . import noeuds

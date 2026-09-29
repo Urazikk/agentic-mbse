@@ -3,10 +3,11 @@
 Par défaut le modèle d'origine n'est jamais modifié. Import automatique (cadrage tuteur du 28/09) :
 exporter_en_place() écrit directement dans le projet de l'ingénieur, après son accord et après une
 sauvegarde complète du projet ; l'ingénieur rafraîchit (F5) ou rouvre le projet dans Capella puis l'adapte.
-Les contraintes (exigences non fonctionnelles) deviennent des « Constraints » Capella de la SA. Les éléments qui ont déjà un uuid_capella (S3) sont repris
-tels quels (une capacité ou une chaîne reprise reçoit les nouvelles fonctions qui lui sont ajoutées ;
-les liens existants d'une chaîne reprise ne sont pas modifiés) ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
-les éléments créés n'apparaissent dans aucun diagramme (à créer dans Capella).
+Les contraintes (exigences non fonctionnelles) deviennent des « Constraints » Capella de la SA.
+Les éléments qui ont déjà un uuid_capella (S3) sont repris tels quels (une capacité ou une chaîne reprise reçoit
+les nouvelles fonctions qui lui sont ajoutées ; les liens existants d'une chaîne reprise ne sont pas modifiés) ;
+les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour, les éléments créés
+n'apparaissent dans aucun diagramme (à créer dans Capella).
 Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
 sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
 Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie [--en-place]
@@ -20,6 +21,7 @@ import unicodedata
 import uuid
 import warnings
 from datetime import datetime
+from itertools import pairwise
 from xml.etree import ElementTree
 from dataclasses import dataclass, field
 import capellambse
@@ -65,7 +67,7 @@ def nom_projet(texte: str, run: str, mots: int = 3) -> str:
     6122dfdb donnent drone_surveillance_autonome_6122dfdb (sans accent ni espace, unique par run)."""
     ascii_ = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
     utiles = [w for w in re.findall(r"[a-z0-9]+", ascii_) if w not in MOTS_VIDES and len(w) > 1]
-    return "_".join(utiles[:mots] + [run]) if utiles else f"modele_{run}"
+    return "_".join([*utiles[:mots], run]) if utiles else f"modele_{run}"
 
 
 def copier_modele(aird: pathlib.Path, dossier: pathlib.Path, nom: str | None = None) -> pathlib.Path:
@@ -251,7 +253,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
         involv = [chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
                   for f in ch.fonctions]
-        for (a, b), (ia, ib) in zip(zip(ch.fonctions, ch.fonctions[1:]), zip(involv, involv[1:])):
+        for (a, b), (ia, ib) in zip(pairwise(ch.fonctions), pairwise(involv)):
             if (a, b) in echange_entre:
                 chaine.involvements.create("FunctionalChainInvolvementLink",
                                            involved=echange_entre[(a, b)], source=ia, target=ib)
@@ -295,11 +297,11 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
     """Recharge la copie et vérifie chaque élément et chaque lien exigence-fonction (critère 2)."""
     m = capellambse.MelodyModel(str(aird))
     erreurs = []
-    for id_, uuid in uuids.items():
+    for id_, uid in uuids.items():
         try:
-            o = m.by_uuid(uuid)
+            o = m.by_uuid(uid)
         except KeyError:
-            erreurs.append(f"{id_} ({uuid}) introuvable après relecture")
+            erreurs.append(f"{id_} ({uid}) introuvable après relecture")
             continue
         couche = type(o).__module__.rsplit(".", 1)[-1]
         if couche in COUCHES_INTERDITES:
@@ -353,7 +355,8 @@ def sauvegarder(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
 
 
 def exporter_en_place(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path) -> RapportExport:
-    """Import automatique dans le projet de l'ingénieur, après sauvegarde. Refusé sur les modèles du dépôt."""
+    """Import automatique dans le projet de l'ingénieur, après sauvegarde. Refusé sur les modèles du dépôt.
+    Si l'écriture échoue, le projet est restauré depuis la sauvegarde avant de propager l'erreur."""
     aird = pathlib.Path(aird).resolve()
     if not aird.is_file():
         raise ValueError(f"modèle introuvable : {aird}")
@@ -362,7 +365,12 @@ def exporter_en_place(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pat
     dossier = pathlib.Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     sauvegarde = sauvegarder(aird, dossier)
-    rap = ecrire(srd, aird)
+    try:
+        rap = ecrire(srd, aird)
+    except Exception:
+        # écriture interrompue (le .afm est modifié avant le modèle) : le projet reprend son état d'avant
+        shutil.copytree(sauvegarde, aird.parent, dirs_exist_ok=True)
+        raise
     rap.sauvegarde = str(sauvegarde)
     return rap
 

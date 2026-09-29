@@ -8,7 +8,8 @@ Usage :
   python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux   # S3 : compléter IFE
   python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux   # S1 : consigne seule
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
-  python -m orchestration.run --cas ... --modele ~/capella/Projet/Projet.aird --en-place   # import direct après accord (sauvegarde avant)
+  python -m orchestration.run --cas ... --modele ~/capella/Projet/Projet.aird --en-place
+                                                            # import direct après accord (sauvegarde avant)
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
 LLM par défaut : codestral (Mistral), secours ministral-14b. Les clés API sont lues dans .env (voir .env.exemple).
@@ -116,7 +117,7 @@ def main() -> None:
     try:
         llm = creer_llm(meta["llm"], reponses_faux=meta["reponses"])
     except (ValueError, RuntimeError) as e:
-        raise SystemExit(f"Erreur : {e}")
+        raise SystemExit(f"Erreur : {e}") from None
     graphe = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie),
                                modele=meta["modele"], en_place=meta.get("en_place", False))
     config = {"configurable": {"thread_id": run_id}}
@@ -196,4 +197,4 @@ if __name__ == "__main__":
         message = erreur_api(e)
         if message is None:
             raise
-        raise SystemExit(f"Erreur LLM : {message}\n({type(e).__name__} : {e})")
+        raise SystemExit(f"Erreur LLM : {message}\n({type(e).__name__} : {e})") from e

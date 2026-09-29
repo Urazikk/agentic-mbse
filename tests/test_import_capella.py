@@ -87,7 +87,8 @@ def test_exigences_sans_addon_requirements(capella, copie, tmp_path, monkeypatch
 
 def test_erreur_de_validation_remontee(capella, copie, tmp_path, monkeypatch):
     rapport = tmp_path / "r.html"
-    rapport.write_text("<table><tr><td>Élément invalide</td><td>Error</td><td>DWF_X</td></tr></table>", encoding="utf-8")
+    rapport.write_text("<table><tr><td>Élément invalide</td><td>Error</td><td>DWF_X</td></tr></table>",
+                       encoding="utf-8")
     monkeypatch.setattr(ic.subprocess, "run", faux_capella([], rapport))
     r = ic.importer(copie, "p", capella, tmp_path / "ws")
     assert r.erreurs == ["validation Capella : DWF_X : Élément invalide"]

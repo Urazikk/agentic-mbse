@@ -1,4 +1,5 @@
-import json, pathlib
+import json
+import pathlib
 from sf3.etat import EtatSRD
 from cas.comparateur import comparer, similarite
 
@@ -93,7 +94,8 @@ def test_catalogue_fonctions_pour_agent_exigences():
                                    {"id": "FCT-003", "nom": "Programmer la mission", "allouee_a": "Télépilote"}]})
     cat = catalogue_fonctions(sa)
     systeme, acteurs = cat.split("Fonctions des acteurs")
-    assert "FCT-001 : Acquérir des images" in systeme and "FCT-002 : Régler la caméra (sous-fonction de FCT-001)" in systeme
+    assert "FCT-001 : Acquérir des images" in systeme
+    assert "FCT-002 : Régler la caméra (sous-fonction de FCT-001)" in systeme
     assert "FCT-003" in acteurs and "FCT-003" not in systeme
     assert catalogue_fonctions("pas du json") == ""
     assert "Catalogue" in utilisateur_exigences({"exigences_fournies": ["A"]}, sa)

@@ -5,15 +5,25 @@ Types passés explicitement à create() : sans eux capellambse 0.8 crée des Log
 Version complète et intégrée au graphe : sf5/export_capella.py.
 Étape manuelle ensuite : ouvrir la copie dans Capella et vérifier (Project Explorer + diagrammes).
 """
-import hashlib, pathlib, shutil, sys, warnings
+import hashlib
+import pathlib
+import shutil
+import sys
+import warnings
 import capellambse
 warnings.filterwarnings("ignore")
 
 src = pathlib.Path(sys.argv[1]).parent
 dst = src.parent / (src.name + "_copie_spike")
-shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst)
+shutil.rmtree(dst, ignore_errors=True)
+shutil.copytree(src, dst)
 aird = dst / pathlib.Path(sys.argv[1]).name
-md5 = lambda p: hashlib.md5(p.read_bytes()).hexdigest()
+
+
+def md5(p: pathlib.Path) -> str:
+    return hashlib.md5(p.read_bytes()).hexdigest()
+
+
 avant = md5(aird)
 
 m = capellambse.MelodyModel(str(aird))

@@ -119,8 +119,9 @@ def lancer(home: pathlib.Path, workspace: pathlib.Path, appid: str, *args: str) 
     cmd = [str(home / "capellac.exe" if os.name == "nt" else home / "capella"), "-nosplash", "-consolelog",
            "-application", APPLICATION, "-appid", appid, "-data", str(workspace), *args]
     sans_fenetre = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}   # pas de console
+    # check=False : le code de retour et la sortie sont analysés par _echec, avec un message lisible
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **sans_fenetre,
-                          timeout=DUREE_MAX)
+                          timeout=DUREE_MAX, check=False)
 
 
 def _echec(res: subprocess.CompletedProcess) -> str | None:
@@ -144,7 +145,8 @@ def lire_validation(rapport: pathlib.Path) -> tuple[list[str], int]:
     lignes = re.findall(r"<tr[^>]*>(.*?)</tr>", texte, re.S)
     erreurs, avert = [], 0
     for l in lignes:
-        cellules = [html.unescape(re.sub(r"<[^>]+>", " ", c)).split() for c in re.findall(r"<td[^>]*>(.*?)</td>", l, re.S)]
+        cellules = [html.unescape(re.sub(r"<[^>]+>", " ", c)).split()
+                    for c in re.findall(r"<td[^>]*>(.*?)</td>", l, re.S)]
         cellules = [" ".join(c) for c in cellules]
         if len(cellules) < 3:
             continue

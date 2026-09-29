@@ -10,7 +10,7 @@ import json
 import pathlib
 import re
 import uuid
-from typing import Callable
+from collections.abc import Callable
 from langgraph.types import Command
 from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm

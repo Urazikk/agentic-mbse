@@ -89,7 +89,8 @@ def test_fiche_de_relecture_des_liens():
 
 
 def test_relecture_sans_liens_de_reference(capsys, monkeypatch):
-    import sys, pytest
+    import sys
+    import pytest
     from sf3 import relecture
     monkeypatch.setattr(sys, "argv", ["relecture", "--cas", "cas/definitions/ife_s3.json",
                                       "--etat", "cas/references/ife_sa.json"])
@@ -134,3 +135,13 @@ def test_fonction_seulement_contrainte_non_orpheline():
     d = etat(fonctions=VALIDE["fonctions"] + [{"id": "FCT-003", "nom": "Surveiller batterie"}],
              contraintes=[{**CONTRAINTE, "elements": ["FCT-003"]}])
     assert "FONCTION_ORPHELINE" not in codes(controler(d))
+
+
+def test_decomposition_cyclique_bloque():
+    """Parent en boucle (ou fonction mère d'elle-même) : l'export ne pourrait pas créer les fonctions."""
+    f = [{"id": "FCT-001", "nom": "a", "parent": "FCT-002"}, {"id": "FCT-002", "nom": "b", "parent": "FCT-001"},
+         {"id": "FCT-003", "nom": "c", "parent": "FCT-003"}]
+    r = controler(etat(fonctions=f))
+    cycliques = {a.element for a in r.anomalies if a.code == "DECOMPOSITION_CYCLIQUE"}
+    assert r.bloquant and cycliques == {"FCT-001", "FCT-002", "FCT-003"}
+    assert "DECOMPOSITION_CYCLIQUE" not in codes(controler(etat()))

@@ -100,9 +100,18 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                                      f"{f} est décomposée : relie l'échange à celle de ses sous-fonctions qui "
                                      "produit ou utilise l'information"))
     cap_ids = {c.id for c in etat.capacites}
+    parents = {f.id: f.parent for f in etat.fonctions}
     for f in etat.fonctions:
         if f.parent and f.parent not in fct_ids:
             anos.append(Anomalie("structure", "REF_INCONNUE", f.id, f"parent {f.parent} inexistant"))
+        # une fonction ne peut pas être sa propre ancêtre : l'export ne saurait pas dans quel ordre la créer
+        vus, p = {f.id}, f.parent
+        while p in parents and p not in vus:
+            vus.add(p)
+            p = parents[p]
+        if p == f.id:
+            anos.append(Anomalie("structure", "DECOMPOSITION_CYCLIQUE", f.id,
+                                 "la fonction est sa propre ancêtre (parent en boucle) : corrige les parents"))
     for ch in etat.chaines:
         if len(ch.fonctions) < 2:
             anos.append(Anomalie("tracabilite", "CHAINE_COURTE", ch.id, "moins de 2 fonctions"))
@@ -160,11 +169,24 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
 
 
 def controler_conservation(etat: EtatSRD, importe: EtatSRD) -> list[Anomalie]:
-    """S3 : l'agent complète le modèle, il ne supprime aucun élément existant (niveau traçabilité)."""
+    """S3 : l'agent complète le modèle, il ne supprime aucun élément existant ni aucun lien exigence-fonction, et
+    ne change pas le texte d'une exigence ou d'une contrainte importée (niveau traçabilité). Un élément importé
+    garde son uuid Capella et l'export le reprend tel quel : un identifiant réutilisé pour une autre exigence
+    rattacherait ses liens à l'exigence existante du modèle."""
     anos = []
-    for champ in ("capacites", "fonctions", "echanges", "chaines", "exigences"):
-        presents = {e.id for e in getattr(etat, champ)}
-        anos += [Anomalie("tracabilite", "ELEMENT_IMPORTE_SUPPRIME", e.id,
-                          f"élément du modèle d'entrée ({e.nom}) absent de la proposition")
-                 for e in getattr(importe, champ) if e.id not in presents]
+    for champ in ("capacites", "fonctions", "echanges", "chaines", "exigences", "contraintes"):
+        presents = {e.id: e for e in getattr(etat, champ)}
+        for e in getattr(importe, champ):
+            p = presents.get(e.id)
+            if p is None:
+                anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_SUPPRIME", e.id,
+                                     f"élément du modèle d'entrée ({e.nom}) absent de la proposition"))
+            elif hasattr(e, "texte") and " ".join(e.texte.split()) != " ".join(p.texte.split()):
+                anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_MODIFIE", e.id,
+                                     f"texte différent de celui du modèle d'entrée (« {e.texte[:80]} ») : "
+                                     "reprends-le tel quel ; une nouvelle exigence prend un nouvel identifiant"))
+    liens = {(l.exigence, l.fonction) for l in etat.liens}
+    anos += [Anomalie("tracabilite", "LIEN_IMPORTE_SUPPRIME", l.exigence,
+                      f"lien vers {l.fonction} du modèle d'entrée absent de la proposition")
+             for l in importe.liens if (l.exigence, l.fonction) not in liens]
     return anos
