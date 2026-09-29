@@ -1,7 +1,8 @@
 """Dictée vocale dans l'interface : alternative au clavier pour décrire le besoin, dicter des exigences ou
 répondre à une proposition. L'audio enregistré par le micro du navigateur (st.chat_input(accept_audio=True))
 est transcrit par Voxtral de Mistral (même clé que le LLM, offre gratuite, environ 1 s pour une phrase),
-puis traité comme un message écrit. Seul appel sortant ajouté : l'audio part chez Mistral, comme le texte
+puis remis dans la zone de saisie sans être envoyé : l'ingénieur relit, corrige une erreur de transcription ou
+complète, puis envoie par Entrée (depouiller). Seul appel sortant ajouté : l'audio part chez Mistral, comme le texte
 du message partirait au LLM.
 Modèle : TRANSCRIPTION_MODELE dans .env (voxtral-mini-latest par défaut).
 """
@@ -67,6 +68,19 @@ def transcrire(audio: bytes, nom: str = "dictee.wav", essais: int = 3) -> str:
             raise DicteeImpossible("rien n'a été compris : parler plus près du micro puis réessayer")
         return texte
     raise DicteeImpossible("quota Mistral atteint : réessayer dans quelques secondes")
+
+
+def depouiller(saisie, transcrire=transcrire) -> tuple[str | None, str | None, str | None]:
+    """Valeur de st.chat_input -> (message à envoyer, texte à remettre dans la zone de saisie, erreur de dictée).
+    Un message tapé est envoyé tel quel. Une dictée n'est jamais envoyée directement : sa transcription, après le
+    texte déjà tapé, revient dans la zone de saisie pour être relue, corrigée ou complétée, puis envoyée par
+    Entrée. Si la transcription échoue, le texte tapé revient dans la zone (rien n'est perdu ni envoyé)."""
+    if saisie is None or isinstance(saisie, str):
+        return saisie or None, None, None
+    if getattr(saisie, "audio", None) is None:
+        return (getattr(saisie, "text", "") or "").strip() or None, None, None
+    texte, erreur = lire(saisie, transcrire)
+    return None, texte, erreur
 
 
 def lire(saisie, transcrire=transcrire) -> tuple[str | None, str | None]:

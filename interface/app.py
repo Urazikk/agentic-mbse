@@ -75,7 +75,7 @@ def montrer_tout_de_suite(texte: str, dicte: bool = False) -> None:
     with st.chat_message("user"):
         st.markdown(texte)
         if dicte:
-            st.caption(":material/mic: dicté au micro")
+            st.caption(":material/mic: dicté au micro, relu avant l'envoi")
 
 
 @st.fragment
@@ -297,19 +297,31 @@ def boutons_decision(run_id: str, i: int) -> tuple[str, str] | None:
 
 
 def lire_saisie(saisie) -> tuple[str | None, bool]:
-    """Texte du chat : écrit, ou dicté au micro (transcrit par interface.voix) et ajouté au texte écrit. Renvoie
-    aussi si la dictée a réussi ; une erreur de dictée est gardée pour être affichée après le réaffichage."""
+    """Message à traiter et s'il vient d'une dictée. Une dictée n'est pas envoyée : sa transcription est remise
+    dans la zone de saisie (réaffichage), l'ingénieur la relit, la corrige ou la complète, puis l'envoie par
+    Entrée. Une erreur de dictée est gardée pour être affichée après le réaffichage."""
     audio = getattr(saisie, "audio", None) is not None
     with st.spinner("Transcription de la dictée...") if audio else nullcontext():
-        texte, erreur = voix.lire(saisie)
-    if erreur:
-        st.session_state.erreur_dictee = erreur
-    return texte, audio and not erreur
+        message, a_remplir, erreur = voix.depouiller(saisie)
+    if a_remplir or erreur:   # dictée : rien n'est envoyé, le texte revient dans la zone de saisie
+        if erreur:
+            st.session_state.erreur_dictee = erreur
+        if a_remplir:
+            st.session_state.a_remplir = a_remplir
+            st.session_state.dictee_a_relire = not erreur
+        st.rerun()
+    return message, bool(message) and st.session_state.pop("dictee_a_relire", False)
 
 
+# Dictée transcrite au tour précédent : remise dans la zone de saisie, avant la création du widget (Streamlit
+# refuse de changer la valeur d'un widget déjà affiché)
+if "a_remplir" in st.session_state:
+    st.session_state["saisie"] = st.session_state.pop("a_remplir")
+    if st.session_state.get("dictee_a_relire"):
+        st.toast("Dictée transcrite : relisez ou complétez, puis Entrée pour l'envoyer.", icon=":material/mic:")
 # Saisie lue avant l'affichage (la barre reste en bas de page) : l'écran d'accueil disparaît dès l'envoi
 saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier ou micro)",
-                       accept_audio=voix.disponible())
+                       key="saisie", accept_audio=voix.disponible())
 message, dicte = lire_saisie(saisie)
 accueil = (len(st.session_state.messages) == 1 and not message and not st.session_state.get("cas_a_lancer")
            and not st.session_state.get("run_id"))
@@ -333,7 +345,7 @@ for i, m in enumerate(messages):
         if m["texte"]:
             st.markdown(m["texte"])
         if m.get("dicte"):
-            st.caption(":material/mic: dicté au micro")
+            st.caption(":material/mic: dicté au micro, relu avant l'envoi")
         if m.get("etapes"):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
