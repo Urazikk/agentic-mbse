@@ -61,12 +61,21 @@ class RapportExport:
 
 
 MOTS_VIDES = {"le", "la", "les", "de", "des", "du", "d", "l", "un", "une", "et", "pour", "a", "au", "aux", "en",
-              "sur", "par", "avec", "qui", "que", "dans", "systeme", "doit", "doivent", "etre", "the", "of", "for"}
+              "sur", "par", "avec", "qui", "que", "dans", "systeme", "doit", "doivent", "etre", "the", "of", "for",
+              # tournures d'une demande parlée (dictée) : « Je souhaite qu'on fasse... », « On va faire... »
+              "je", "j", "on", "nous", "vous", "il", "qu", "ce", "cet", "cette", "ca", "c", "y", "s", "n", "ne",
+              "pas", "est", "sont", "souhaite", "souhaiterais", "souhaitons", "voudrais", "voudrait", "voulons",
+              "veux", "veut", "aimerais", "aimerions", "vais", "va", "allons", "vont", "faire", "fasse", "fassions",
+              "fait", "concevoir", "creer", "developper", "realiser", "modeliser", "construire", "imaginer",
+              "avoir", "ai", "avons", "besoin", "faut", "projet", "idee", "objectif", "but", "notre", "nos", "mon",
+              "ma", "mes", "bonjour", "salut", "alors", "donc", "euh", "bon", "ben", "voila", "ok", "disons",
+              "genre", "juste", "simplement", "aujourd", "hui", "peut", "permet", "permettre", "capable"}
 
 
 def nom_projet(texte: str, run: str, mots: int = 3) -> str:
     """Nom de projet Capella lisible tiré de la demande : « Drone de surveillance autonome pour... » et le run
-    6122dfdb donnent drone_surveillance_autonome_6122dfdb (sans accent ni espace, unique par run)."""
+    6122dfdb donnent drone_surveillance_autonome_6122dfdb (sans accent ni espace, unique par run) ; « Je souhaite
+    qu'on fasse un drone qui inspecte des lignes » donne drone_inspecte_lignes_<run>."""
     ascii_ = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
     utiles = [w for w in re.findall(r"[a-z0-9]+", ascii_) if w not in MOTS_VIDES and len(w) > 1]
     return "_".join([*utiles[:mots], run]) if utiles else f"modele_{run}"

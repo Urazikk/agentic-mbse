@@ -179,6 +179,8 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
             d = dedans[0]
         notes += [f"{cle} : {x}" for x in n]
         base.update({k: d.get(k, []) for k in champs})
+        if cle == "sortie_sa" and isinstance(d.get("titre"), str) and d["titre"].strip():
+            base["titre"] = d["titre"].strip()[:80]   # nom du projet Capella (sujet_projet)
     notes += reparer(base)
     notes += retablir_textes_fournis(base, etat["cas"].get("exigences_fournies", []))
     # l'uuid Capella d'un élément vient du modèle importé, jamais du LLM : un uuid recopié ferait « reprendre » à
@@ -285,6 +287,14 @@ def specification_markdown(srd: EtatSRD) -> str:
     return "\n".join(lignes) + "\n"
 
 
+def sujet_projet(srd: EtatSRD) -> str:
+    """Idée principale du système, pour nommer le projet Capella : titre de l'agent SA, sinon le besoin (les
+    tournures orales d'une dictée, « je souhaite que... », sont filtrées par nom_projet), sinon la première
+    capacité ou la première exigence."""
+    return (srd.titre or srd.besoin or " ".join(c.nom for c in srd.capacites[:1])
+            or " ".join(r.texte for r in srd.exigences[:1]))
+
+
 def importer_dans_capella(copie_aird: pathlib.Path) -> tuple[list[str], bool]:
     """Import automatique de la copie dans le workspace Capella (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env),
     validation par Capella puis ouverture de Capella. Sans configuration : rien, la copie s'importe à la main."""
@@ -327,8 +337,9 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
             if en_place:
                 rap = exporter_en_place(srd, modele, dossier)
             else:   # copie nommée d'après la demande et le run ; racine du modèle renommée hors S3
-                nom = nom_projet(srd.besoin or " ".join(r.texte for r in srd.exigences[:1]), dossier.name)
-                titre = None if srd.scenario is Scenario.S3 else nom.rsplit("_", 1)[0].replace("_", " ").capitalize()
+                nom = nom_projet(sujet_projet(srd), dossier.name)
+                titre = None if srd.scenario is Scenario.S3 else (
+                    srd.titre or nom.rsplit("_", 1)[0].replace("_", " ").capitalize())
                 rap = exporter(srd, modele, dossier, nom=nom, titre=titre)
         except Exception as erreur:   # toute erreur d'écriture : l'état approuvé est tout de même enregistré
             detail = str(erreur) if isinstance(erreur, ValueError | FileExistsError) else \
