@@ -238,3 +238,20 @@ def test_vue_selectionnee_inexistante_detectee(export_drone, tmp_path):
     texte = aird.read_text(encoding="utf-8")
     aird.write_text(texte.replace('selectedViews="', 'selectedViews="_vue_absente ', 1), encoding="utf-8")
     assert any("_vue_absente" in p for p in verifier(aird))
+
+
+def test_projet_nomme_d_apres_le_titre_de_l_agent_sa(tmp_path):
+    """Demande dictée (« Je souhaite qu'on fasse... ») : le projet prend le titre proposé par l'agent SA."""
+    import capellambse
+    reponses = json.loads(json.dumps(DRONE))
+    reponses["SA"][0]["titre"] = "Drone d'inspection de lignes"
+    fichier = tmp_path / "reponses.json"
+    fichier.write_text(json.dumps(reponses, ensure_ascii=False), encoding="utf-8")
+    g = construire_graphe(depuis_fichier(fichier), tmp_path / "run1", modele=VIDE)
+    config = {"configurable": {"thread_id": "t"}}
+    g.invoke({"cas": {"scenario": "S2", "besoin": "Je souhaite qu'on fasse un truc pour les lignes",
+                      "exigences_fournies": ["x"]}}, config)
+    res = g.invoke(Command(resume={"verdict": "accord"}), config)
+    aird = next(f for f in res["fichiers"] if f.endswith(".aird"))
+    assert pathlib.Path(aird).name == "drone_inspection_lignes_run1.aird"
+    assert capellambse.MelodyModel(aird).project.model_root.name == "Drone d'inspection de lignes"
