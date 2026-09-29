@@ -1,4 +1,5 @@
-import json, sys
+import json
+import sys
 import benchmark.run as run
 
 BON = {"scenario": "S2", "besoin": "drone",
@@ -16,7 +17,7 @@ def test_evaluer_valide():
     r = run.evaluer(json.dumps(BON), CAS)
     assert r["json_valide"] and r["nb_structure"] == 0
     assert r["nb_tracabilite"] == 2  # REQ-002 orpheline, FCT-002 orpheline
-    assert r["couverture_exigences"] == 0.5
+    assert r["couverture_exigences"] == 0.5 and r["exigences_liees"] == 0.5   # REQ-001 et 002 sur 4 ; REQ-001 liée
 
 
 def test_evaluer_json_casse():
@@ -50,3 +51,13 @@ def test_evaluer_avec_reference():
 def test_prompt_s3_contient_modele():
     from benchmark.prompts import utilisateur
     assert "FCT-001" in utilisateur({"scenario": "S3", "besoin": "x"}, '{"fonctions":[{"id":"FCT-001"}]}')
+
+
+def test_couverture_par_identifiant():
+    """Couverture = exigences fournies retrouvées par identifiant (ou origine d'une contrainte), pas leur nombre."""
+    autre = dict(BON, exigences=[{"id": "REQ-007", "nom": "r", "texte": "t"},
+                                 {"id": "REQ-008", "nom": "r", "texte": "t"}],
+                 liens=[], contraintes=[{"id": "CTR-001", "nom": "m", "texte": "t", "origine": "REQ-003",
+                                         "elements": ["Systeme"]}])
+    r = run.evaluer(json.dumps(autre), CAS)
+    assert r["couverture_exigences"] == 0.25 and r["exigences_liees"] == 0.0

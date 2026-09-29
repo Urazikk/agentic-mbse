@@ -27,7 +27,7 @@ cd agentic-mbse
 powershell -ExecutionPolicy Bypass -File installer.ps1
 ```
 
-Le script vérifie Python, crée `.venv`, installe `requirements.txt`, crée `.env` depuis `.env.exemple`
+Le script vérifie Python, crée `.venv`, installe `requirements.txt` aux versions figées de `constraints.txt`, crée `.env` depuis `.env.exemple`
 (sans jamais écraser un `.env` existant), lance le diagnostic puis la démo S2 hors ligne (faux LLM). Il
 s'arrête à la première erreur avec un message et peut être relancé sans risque. Il se termine par les
 prochaines étapes : renseigner `MISTRAL_API_KEY` dans `.env`, activer `.venv`, lancer
@@ -41,7 +41,7 @@ git clone https://github.com/Urazikk/agentic-mbse.git
 cd agentic-mbse
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt
 ```
 
 **Windows (PowerShell)**
@@ -50,7 +50,7 @@ git clone https://github.com/Urazikk/agentic-mbse.git
 cd agentic-mbse
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt
 ```
 Si PowerShell refuse d'activer l'environnement : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -270,7 +270,7 @@ Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`
 | Symptôme | Solution |
 |---|---|
 | `variable MISTRAL_API_KEY absente` | créer `.env` depuis `.env.exemple` |
-| `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt` |
+| `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt -c constraints.txt` |
 | Délai dépassé, erreur de connexion | vérifier `HTTPS_PROXY`, ou tester `--llm faux` |
 | `429 Too Many Requests` | quota gratuit atteint : attendre ou changer de fournisseur |
 | `export_incomplet`, « utilisé par un Capella ouvert » | fermer Capella puis relancer l'export |

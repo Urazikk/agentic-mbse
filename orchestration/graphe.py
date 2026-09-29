@@ -8,10 +8,12 @@ S1, S2 et S3 suivent le même chemin ; seules l'entrée et la consigne de l'agen
 """
 from __future__ import annotations
 import functools
+import json
 import pathlib
-from typing import Callable
+from collections.abc import Callable
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from sf3.reparation import charger_json
 from . import noeuds
 from .noeuds import EtatGraphe
 
@@ -26,6 +28,16 @@ def apres_qualification(etat: EtatGraphe) -> str:
     return "agent_sa"
 
 
+def apres_agent_sa(etat: EtatGraphe) -> str:
+    """Réponse SA illisible (JSON cassé ou tronqué) : l'agent Exigences n'a pas de modèle sur lequel travailler,
+    on économise son appel et SF3 renvoie directement la correction à l'agent SA."""
+    try:
+        d, _ = charger_json(etat.get("sortie_sa") or "")
+    except json.JSONDecodeError:
+        return "controle"
+    return "agent_exigences" if isinstance(d, dict) else "controle"
+
+
 def agent_responsable(anomalie: dict) -> str:
     """Exigences et liens -> agent Exigences ; le reste -> agent SA (qui relance aussi Exigences)."""
     el = anomalie["element"]
@@ -35,11 +47,12 @@ def agent_responsable(anomalie: dict) -> str:
 
 
 def apres_controle(etat: EtatGraphe) -> str:
-    # les défauts préexistants du modèle d'entrée (S3) sont montrés à l'ingénieur, pas corrigés en boucle
-    anomalies = [a for a in etat.get("anomalies", []) if not a.get("preexistante")]
+    # les défauts préexistants de traçabilité du modèle d'entrée (S3) sont montrés à l'ingénieur, pas corrigés en
+    # boucle ; un défaut de structure l'est toujours (il ne peut pas être écrit dans Capella)
+    anomalies = [a for a in etat.get("anomalies", []) if not a.get("preexistante") or a["niveau"] == "structure"]
     if not anomalies:
         return "validation_humaine"
-    if etat["corrections"] <= etat["max_corrections"]:
+    if etat["corrections"] <= etat.get("plafond", etat["max_corrections"]):
         agents = {agent_responsable(a) for a in anomalies}
         return "agent_sa" if "agent_sa" in agents else "agent_exigences"
     if any(a["niveau"] == "structure" for a in anomalies):
@@ -77,7 +90,7 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
         g.add_node(nom, fn)
     g.add_edge(START, "qualifier")
     g.add_conditional_edges("qualifier", apres_qualification, ["agent_sa", END])
-    g.add_edge("agent_sa", "agent_exigences")
+    g.add_conditional_edges("agent_sa", apres_agent_sa, ["agent_exigences", "controle"])
     g.add_edge("agent_exigences", "controle")
     g.add_conditional_edges("controle", apres_controle,
                             ["agent_sa", "agent_exigences", "validation_humaine", "echec"])

@@ -8,7 +8,8 @@ Usage :
   python -m orchestration.run --cas cas/definitions/ife_s3.json --llm faux   # S3 : compléter IFE
   python -m orchestration.run --cas cas/definitions/ife_s1.json --llm faux   # S1 : consigne seule
   python -m orchestration.run --cas ... --modele cas/modeles/vide/empty.aird   # + copie Capella
-  python -m orchestration.run --cas ... --modele ~/capella/Projet/Projet.aird --en-place   # import direct après accord (sauvegarde avant)
+  python -m orchestration.run --cas ... --modele ~/capella/Projet/Projet.aird --en-place
+                                                            # import direct après accord (sauvegarde avant)
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
 LLM par défaut : codestral (Mistral), secours ministral-14b. Les clés API sont lues dans .env (voir .env.exemple).
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import uuid
 from dotenv import load_dotenv
 from langgraph.types import Command
@@ -25,21 +27,33 @@ from sf3.etat import EtatSRD
 from .faux_llm import REPONSES
 from .graphe import construire_graphe
 from .llm import PAR_DEFAUT, creer_llm, erreur_api
+from .noeuds import specification_markdown
 
 
-def afficher(pause: dict) -> None:
+def afficher(pause: dict, dossier: pathlib.Path | None = None) -> None:
+    """Résumé de la proposition à la pause ; la proposition complète est écrite dans dossier/proposition.md pour
+    être lue avant de répondre (sans elle, l'accord se donnait sur de simples compteurs)."""
     e = pause["etat"]
     print(f"\n{len(e['capacites'])} capacités, {len(e['fonctions'])} fonctions, "
           f"{len(e['echanges'])} échanges, {len(e['exigences'])} exigences, {len(e['liens'])} liens")
     for a in pause["anomalies"]:
         print(f"  [{a['code']}] {a['element']} : {a['message']}"
               + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else ""))
+    if dossier is not None:
+        dossier.mkdir(parents=True, exist_ok=True)
+        anomalies = [f"- [{a['code']}] {a['element']} : {a['message']}" for a in pause["anomalies"]]
+        texte = specification_markdown(EtatSRD.model_validate(e)).replace(
+            "# Spécification système", "# Proposition à valider (rien n'est encore écrit)", 1)
+        (dossier / "proposition.md").write_text(texte + ("\n## Anomalies restantes\n" + "\n".join(anomalies) + "\n"
+                                                        if anomalies else ""), encoding="utf-8")
+        print(f"Proposition complète à relire : {dossier / 'proposition.md'}")
 
 
 def lire_decisions(texte: str | None) -> list[dict]:
-    """'refus:ajouter une fonction,accord' -> décisions à rejouer dans l'ordre aux pauses humaines."""
+    """'refus:ajouter une fonction, puis la tester,accord' -> décisions à rejouer dans l'ordre aux pauses humaines.
+    Une virgule ne sépare deux décisions que devant accord ou refus : un commentaire peut en contenir."""
     decisions = []
-    for brut in filter(None, (x.strip() for x in (texte or "").split(","))):
+    for brut in filter(None, (x.strip() for x in re.split(r",(?=\s*(?:accord|refus)\b)", texte or ""))):
         verdict, _, commentaire = brut.partition(":")
         if verdict.strip() not in ("accord", "refus"):
             raise SystemExit(f"Erreur : décision {brut!r}, attendu accord ou refus[:commentaire]")
@@ -112,16 +126,19 @@ def main() -> None:
                 "reponses": str(a.reponses or reponses_par_defaut(pathlib.Path(a.cas), cas_brut))}
         (sortie / "reprise").mkdir(parents=True, exist_ok=True)
         (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    decisions = lire_decisions(a.decisions)
+    if meta.get("en_place") and (a.auto == "accord" or any(d["verdict"] == "accord" for d in decisions)):
+        raise SystemExit("Erreur : l'import direct écrit dans votre projet Capella ; l'accord se donne après lecture "
+                         "de la proposition (saisie, ou --differer puis --reprendre), jamais à l'avance")
     cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
     try:
         llm = creer_llm(meta["llm"], reponses_faux=meta["reponses"])
     except (ValueError, RuntimeError) as e:
-        raise SystemExit(f"Erreur : {e}")
+        raise SystemExit(f"Erreur : {e}") from None
     graphe = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie),
                                modele=meta["modele"], en_place=meta.get("en_place", False))
     config = {"configurable": {"thread_id": run_id}}
 
-    decisions = lire_decisions(a.decisions)
     if a.reprendre:
         instantane = graphe.get_state(config)
         if not instantane.next:
@@ -133,7 +150,7 @@ def main() -> None:
     else:
         res = graphe.invoke({"cas": cas, "max_corrections": meta["max_corrections"]}, config)
     while "__interrupt__" in res:
-        afficher(res["__interrupt__"][0].value)
+        afficher(res["__interrupt__"][0].value, sortie / run_id)
         decision = demander(a.auto, decisions, a.differer)
         if decision is None:
             option = f" --sortie {a.sortie}" if a.sortie != "sorties" else ""
@@ -196,4 +213,4 @@ if __name__ == "__main__":
         message = erreur_api(e)
         if message is None:
             raise
-        raise SystemExit(f"Erreur LLM : {message}\n({type(e).__name__} : {e})")
+        raise SystemExit(f"Erreur LLM : {message}\n({type(e).__name__} : {e})") from e

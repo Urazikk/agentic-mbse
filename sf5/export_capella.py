@@ -3,15 +3,17 @@
 Par défaut le modèle d'origine n'est jamais modifié. Import automatique (cadrage tuteur du 28/09) :
 exporter_en_place() écrit directement dans le projet de l'ingénieur, après son accord et après une
 sauvegarde complète du projet ; l'ingénieur rafraîchit (F5) ou rouvre le projet dans Capella puis l'adapte.
-Les contraintes (exigences non fonctionnelles) deviennent des « Constraints » Capella de la SA. Les éléments qui ont déjà un uuid_capella (S3) sont repris
-tels quels (une capacité ou une chaîne reprise reçoit les nouvelles fonctions qui lui sont ajoutées ;
-les liens existants d'une chaîne reprise ne sont pas modifiés) ; les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour,
-les éléments créés n'apparaissent dans aucun diagramme (à créer dans Capella).
+Les contraintes (exigences non fonctionnelles) deviennent des « Constraints » Capella de la SA.
+Les éléments qui ont déjà un uuid_capella (S3) sont repris tels quels (une capacité ou une chaîne reprise reçoit
+les nouvelles fonctions qui lui sont ajoutées ; les liens existants d'une chaîne reprise ne sont pas modifiés) ;
+les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour, les éléments créés
+n'apparaissent dans aucun diagramme (à créer dans Capella).
 Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
 sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
 Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie [--en-place]
 """
 from __future__ import annotations
+import os
 import pathlib
 import re
 import shutil
@@ -20,6 +22,8 @@ import unicodedata
 import uuid
 import warnings
 from datetime import datetime
+from urllib.parse import quote
+from itertools import pairwise
 from xml.etree import ElementTree
 from dataclasses import dataclass, field
 import capellambse
@@ -74,7 +78,7 @@ def nom_projet(texte: str, run: str, mots: int = 3) -> str:
     qu'on fasse un drone qui inspecte des lignes » donne drone_inspecte_lignes_<run>."""
     ascii_ = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
     utiles = [w for w in re.findall(r"[a-z0-9]+", ascii_) if w not in MOTS_VIDES and len(w) > 1]
-    return "_".join(utiles[:mots] + [run]) if utiles else f"modele_{run}"
+    return "_".join([*utiles[:mots], run]) if utiles else f"modele_{run}"
 
 
 def copier_modele(aird: pathlib.Path, dossier: pathlib.Path, nom: str | None = None) -> pathlib.Path:
@@ -96,7 +100,8 @@ def copier_modele(aird: pathlib.Path, dossier: pathlib.Path, nom: str | None = N
 
 def renommer_fichiers(dossier: pathlib.Path, stem: str, nom: str) -> pathlib.Path:
     """empty.aird, .capella, .afm (et leurs .license) -> <nom>.* ; le .aird référence le .capella et le .afm
-    par leur nom. Un modèle fragmenté (.capellafragment) garde ses noms."""
+    par leur nom, encodé en URL par Capella dès qu'il contient un espace ou un accent (« In-Flight%20... »).
+    Un modèle fragmenté (.capellafragment) garde ses noms."""
     if nom == stem or any(dossier.rglob("*.capellafragment")):
         return dossier / f"{stem}.aird"
     for f in list(dossier.iterdir()):
@@ -105,7 +110,8 @@ def renommer_fichiers(dossier: pathlib.Path, stem: str, nom: str) -> pathlib.Pat
     aird = dossier / f"{nom}.aird"
     texte = aird.read_text(encoding="utf-8")
     for ext in (".capella", ".afm"):
-        texte = re.sub(rf'(?<![\w.-]){re.escape(stem + ext)}(?=[<#"])', nom + ext, texte)
+        for ancien, nouveau in ((stem + ext, nom + ext), (quote(stem + ext), quote(nom + ext))):
+            texte = re.sub(rf'(?<![\w.%-]){re.escape(ancien)}(?=[<#"])', nouveau, texte)
     aird.write_text(texte, encoding="utf-8")
     return aird
 
@@ -229,14 +235,28 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
                 if f.id not in meres:
                     _allouer(m, obj[f.id], f.allouee_a)
             restantes.remove(f)
+    # S3 : une fonction feuille importée que l'agent a décomposée devient mère, elle n'est plus allouée
+    composants = {c.uuid: c for c in (m.sa.root_component, *m.sa.all_components)}.values()
+    for f in srd.fonctions:
+        if f.uuid_capella and f.id in meres:
+            for comp in composants:
+                if obj[f.id].uuid in {a.uuid for a in comp.allocated_functions}:
+                    comp.allocated_functions.remove(obj[f.id])
 
     for x in srd.echanges:
+        src, cib = obj[x.source_fct], obj[x.cible_fct]
         if not reprendre(x):
-            src, cib = obj[x.source_fct], obj[x.cible_fct]
             obj[x.id] = m.sa.root_function.exchanges.create(
                 "FunctionalExchange", name=x.nom,
                 source=src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x)),
                 target=cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x)))
+            continue
+        # échange importé rebranché par l'agent (typiquement sur une sous-fonction, règle DCOM_20) : nouveau port
+        # sur la nouvelle fonction ; l'ancien port reste, un diagramme du .aird peut le référencer
+        if obj[x.id].source.parent.uuid != src.uuid:
+            obj[x.id].source = src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x))
+        if obj[x.id].target.parent.uuid != cib.uuid:
+            obj[x.id].target = cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x))
 
     for c in srd.capacites:
         if not reprendre(c):
@@ -256,11 +276,15 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
             for f in ch.fonctions:
                 if obj[f].uuid not in deja:
                     obj[ch.id].involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
+            # chaîne importée rattachée à une capacité (correction de CAPACITE_SANS_CHAINE)
+            if ch.capacite and obj[ch.id].uuid not in {c.uuid for c in obj[ch.capacite].involved_chains}:
+                obj[ch.capacite].chain_involvements.create("FunctionalChainAbstractCapabilityInvolvement",
+                                                           involved=obj[ch.id])
             continue
         chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
         involv = [chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
                   for f in ch.fonctions]
-        for (a, b), (ia, ib) in zip(zip(ch.fonctions, ch.fonctions[1:]), zip(involv, involv[1:])):
+        for (a, b), (ia, ib) in zip(pairwise(ch.fonctions), pairwise(involv)):
             if (a, b) in echange_entre:
                 chaine.involvements.create("FunctionalChainInvolvementLink",
                                            involved=echange_entre[(a, b)], source=ia, target=ib)
@@ -271,14 +295,17 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         obj[ch.id] = chaine
 
     if srd.exigences:
-        module, type_lien = _module_exigences(m), _type_relation(m)
+        # module et type créés seulement s'il y a quelque chose de nouveau à y mettre (S3 : exigences importées)
+        module = type_lien = None
         for r in srd.exigences:
             if not reprendre(r):
+                module = module or _module_exigences(m)
                 obj[r.id] = module.requirements.create("Requirement", identifier=r.id, long_name=r.nom,
                                                        text=r.texte)
         for lien in srd.liens:
             req, fct = obj[lien.exigence], obj[lien.fonction]
             if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
+                type_lien = type_lien or _type_relation(m)
                 req.owned_relations.create("CapellaIncomingRelation", target=fct, type=type_lien)
 
     # Contraintes (exigences non fonctionnelles) : « Constraint » de la SA, allouée au système, à des capacités,
@@ -304,11 +331,11 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
     """Recharge la copie et vérifie chaque élément et chaque lien exigence-fonction (critère 2)."""
     m = capellambse.MelodyModel(str(aird))
     erreurs = []
-    for id_, uuid in uuids.items():
+    for id_, uid in uuids.items():
         try:
-            o = m.by_uuid(uuid)
+            o = m.by_uuid(uid)
         except KeyError:
-            erreurs.append(f"{id_} ({uuid}) introuvable après relecture")
+            erreurs.append(f"{id_} ({uid}) introuvable après relecture")
             continue
         couche = type(o).__module__.rsplit(".", 1)[-1]
         if couche in COUCHES_INTERDITES:
@@ -320,6 +347,14 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
         for lien in (l for l in srd.liens if l.exigence == r.id):
             if uuids.get(lien.fonction) not in cibles:
                 erreurs.append(f"lien {r.id} -> {lien.fonction} absent après relecture")
+    for x in srd.echanges:   # extrémités, y compris d'un échange importé rebranché
+        if x.id in uuids:
+            e = m.by_uuid(uuids[x.id])
+            if (e.source.parent.uuid, e.target.parent.uuid) != (uuids.get(x.source_fct), uuids.get(x.cible_fct)):
+                erreurs.append(f"{x.id} ne relie pas {x.source_fct} à {x.cible_fct} après relecture")
+    alloues = {a.uuid for comp in (m.sa.root_component, *m.sa.all_components) for a in comp.allocated_functions}
+    erreurs += [f"{f.id} est décomposée mais encore allouée (règles Capella DWF_DC_09 et DWF_DC_15)"
+                for f in srd.fonctions if f.id in {g.parent for g in srd.fonctions} and uuids.get(f.id) in alloues]
     for c in srd.capacites:
         if c.id in uuids:
             impliquees = {f.uuid for f in m.by_uuid(uuids[c.id]).involved_functions}
@@ -362,16 +397,23 @@ def sauvegarder(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
 
 
 def exporter_en_place(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path) -> RapportExport:
-    """Import automatique dans le projet de l'ingénieur, après sauvegarde. Refusé sur les modèles du dépôt."""
+    """Import automatique dans le projet de l'ingénieur, après sauvegarde. Refusé sur les modèles du dépôt.
+    Si l'écriture échoue, le projet est restauré depuis la sauvegarde avant de propager l'erreur."""
     aird = pathlib.Path(aird).resolve()
     if not aird.is_file():
         raise ValueError(f"modèle introuvable : {aird}")
-    if CAS_PUBLICS in aird.parents:
+    # samefile : sur un système de fichiers insensible à la casse (macOS, Windows), « CAS/ » désigne aussi cas/
+    if any(p.is_dir() and os.path.samefile(p, CAS_PUBLICS) for p in aird.parents):
         raise ValueError(f"import direct refusé sur un modèle de référence du dépôt ({aird}) : utiliser la copie")
     dossier = pathlib.Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     sauvegarde = sauvegarder(aird, dossier)
-    rap = ecrire(srd, aird)
+    try:
+        rap = ecrire(srd, aird)
+    except Exception:
+        # écriture interrompue (le .afm est modifié avant le modèle) : le projet reprend son état d'avant
+        shutil.copytree(sauvegarde, aird.parent, dirs_exist_ok=True)
+        raise
     rap.sauvegarde = str(sauvegarde)
     return rap
 

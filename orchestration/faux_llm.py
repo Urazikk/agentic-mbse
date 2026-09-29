@@ -10,6 +10,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from pydantic import Field
 
 REPONSES = pathlib.Path(__file__).parent / "reponses_faux_llm"
 
@@ -21,7 +22,7 @@ def agent_de(messages: list[BaseMessage]) -> str:
 
 class FauxLLM(BaseChatModel):
     reponses: dict[str, list[str]]
-    appels: list[dict] = []   # historique (agent, messages) pour les tests
+    appels: list[dict] = Field(default_factory=list)   # historique (agent, messages) pour les tests
 
     @property
     def _llm_type(self) -> str:

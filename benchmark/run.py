@@ -6,7 +6,14 @@ Usage :
 Sortie : benchmark/resultats/<date>.csv + tableau récapitulatif.
 """
 from __future__ import annotations
-import argparse, csv, datetime, json, os, pathlib, statistics, time
+import argparse
+import csv
+import datetime
+import json
+import os
+import pathlib
+import statistics
+import time
 import requests
 from sf3.controles import charger, controler
 from sf3.etat import EtatSRD
@@ -16,7 +23,7 @@ from .prompts import SYSTEME, utilisateur
 
 CHAMPS = ["cas", "fournisseur", "modele", "run", "statut", "latence_s", "tokens_in", "tokens_out",
           "json_valide", "nb_structure", "nb_tracabilite", "nb_fonctions", "nb_exigences",
-          "couverture_exigences", "f1_capacites", "f1_fonctions", "rappel_echanges", "erreur"]
+          "couverture_exigences", "exigences_liees", "f1_capacites", "f1_fonctions", "rappel_echanges", "erreur"]
 
 
 def appeler(nom: str, messages: list[dict], timeout: int = 180) -> tuple[str, dict, float]:
@@ -41,6 +48,9 @@ def evaluer(texte: str, cas: dict, ref: EtatSRD | None = None) -> dict:
     r = controler(etat)
     liees = {l.exigence for l in etat.liens}
     n_req = len(etat.exigences)
+    # exigences fournies (S2), numérotées REQ-001... : reprises comme exigence ou comme origine d'une contrainte
+    fournies = [f"REQ-{i:03d}" for i in range(1, len(cas.get("exigences_fournies", [])) + 1)]
+    reprises = {r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
     comp = {}
     if ref is not None:
         c = comparer(ref, etat)
@@ -52,9 +62,9 @@ def evaluer(texte: str, cas: dict, ref: EtatSRD | None = None) -> dict:
         "nb_tracabilite": sum(a.niveau == "tracabilite" for a in r.anomalies),
         "nb_fonctions": len(etat.fonctions),
         "nb_exigences": n_req,
-        # part des exigences fournies retrouvées dans la sortie (S2)
-        "couverture_exigences": round(min(n_req, len(cas.get("exigences_fournies", []))) /
-                                      max(1, len(cas.get("exigences_fournies", []))), 2),
+        # part des exigences fournies retrouvées par leur identifiant (S2), et part des exigences reliées
+        "couverture_exigences": round(sum(f in reprises for f in fournies) / max(1, len(fournies)), 2),
+        "exigences_liees": round(len(liees & {r.id for r in etat.exigences}) / max(1, n_req), 2),
     }
 
 
@@ -66,14 +76,15 @@ def main():
     p.add_argument("--pause", type=float, default=2.0, help="secondes entre appels (quotas gratuits)")
     a = p.parse_args()
 
-    lire = lambda p: pathlib.Path(p).read_text(encoding="utf-8")
     noms = a.fournisseurs or disponibles()
-    sortie = pathlib.Path("benchmark/resultats"); sortie.mkdir(parents=True, exist_ok=True)
+    sortie = pathlib.Path("benchmark/resultats")
+    sortie.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
     lignes = []
 
     for chemin_cas in a.cas:
-      cas = json.loads(lire(chemin_cas)); nom_cas = pathlib.Path(chemin_cas).stem
+      cas = json.loads(lire(chemin_cas))
+      nom_cas = pathlib.Path(chemin_cas).stem
       modele = lire(cas["modele_entree"]) if cas.get("modele_entree") else None
       ref = EtatSRD.model_validate_json(lire(cas["reference"])) if cas.get("reference") else None
       messages = [{"role": "system", "content": SYSTEME}, {"role": "user", "content": utilisateur(cas, modele)}]
@@ -93,9 +104,19 @@ def main():
             time.sleep(a.pause)
 
     with open(sortie / f"{stamp}.csv", "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=CHAMPS); w.writeheader()
-        for l in lignes: w.writerow({k: l.get(k, "") for k in CHAMPS})
+        w = csv.DictWriter(fh, fieldnames=CHAMPS)
+        w.writeheader()
+        for l in lignes:
+            w.writerow({k: l.get(k, "") for k in CHAMPS})
     resume(lignes)
+
+
+def lire(chemin: str) -> str:
+    return pathlib.Path(chemin).read_text(encoding="utf-8")
+
+
+def moyenne(cle: str, lignes: list[dict]) -> float | str:
+    return round(statistics.mean(x[cle] for x in lignes), 1) if lignes else "-"
 
 
 def resume(lignes: list[dict]):
@@ -104,10 +125,10 @@ def resume(lignes: list[dict]):
         ls = [l for l in lignes if (l["cas"], l["fournisseur"]) == cle]
         ok = [l for l in ls if l.get("statut") == "ok"]
         val = [l for l in ok if l.get("json_valide")]
-        moy = lambda k, xs: round(statistics.mean(x[k] for x in xs), 1) if xs else "-"
         f1 = [x for x in val if x.get("f1_fonctions") is not None]
         print(f"{cle[0]:22}{cle[1]:16}{len(ok):>5}{round(100*len(val)/max(1,len(ls))):>6}%"
-              f"{moy('latence_s', ok):>9}{moy('nb_structure', val):>8}{moy('nb_tracabilite', val):>7}{moy('f1_fonctions', f1):>8}")
+              f"{moyenne('latence_s', ok):>9}{moyenne('nb_structure', val):>8}{moyenne('nb_tracabilite', val):>7}"
+              f"{moyenne('f1_fonctions', f1):>8}")
 
 
 if __name__ == "__main__":

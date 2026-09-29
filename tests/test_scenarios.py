@@ -73,6 +73,28 @@ def test_lire_decisions():
     assert lire_decisions(None) == []
     with pytest.raises(SystemExit):
         lire_decisions("peut-être")
+    # une virgule dans un commentaire ne coupe pas la décision
+    assert lire_decisions("refus:ajouter X, puis Y,accord") == [
+        {"verdict": "refus", "commentaire": "ajouter X, puis Y"}, {"verdict": "accord", "commentaire": ""}]
+
+
+def test_import_direct_jamais_avec_un_accord_donne_a_l_avance(tmp_path, monkeypatch):
+    """--en-place écrit dans le projet de l'ingénieur : --auto accord ou une décision « accord » scriptée sont
+    refusés avant tout appel au LLM ; la proposition est écrite dans proposition.md à la pause."""
+    import sys
+    from orchestration import run
+    base = ["run", "--cas", "cas/definitions/drone_s2_provisoire.json", "--llm", "faux", "--sortie", str(tmp_path),
+            "--modele", str(VIDE), "--en-place"]
+    for options in (["--auto", "accord"], ["--decisions", "refus:x,accord"]):
+        monkeypatch.setattr(sys, "argv", base + options)
+        with pytest.raises(SystemExit, match="jamais à l'avance"):
+            run.main()
+    monkeypatch.setattr(sys, "argv", [*base, "--differer"])
+    with pytest.raises(SystemExit) as fin:
+        run.main()
+    assert fin.value.code == 0
+    proposition = next(tmp_path.glob("*/proposition.md")).read_text(encoding="utf-8")
+    assert "rien n'est encore écrit" in proposition and "REQ-001" in proposition
 
 
 def test_compter_reparations():

@@ -24,10 +24,19 @@ def disponible() -> bool:
     return bool(os.getenv(CLE))
 
 
+ABREVIATIONS = {"m", "mm", "mme", "mmes", "mlle", "dr", "pr", "st", "ste", "cf", "etc", "ex", "réf", "no", "vol"}
+
+
 def en_lignes(texte: str) -> str:
     """Une phrase par ligne : des exigences dictées à la suite (« Le système doit ... . Le système doit ... »)
-    deviennent des lignes distinctes, que le chat lit comme autant d'exigences (scénario S2)."""
-    return re.sub(r"(?<=[.!?;])\s+(?=[A-ZÀ-ÖØ-Ý])", "\n", texte.strip())
+    deviennent des lignes distinctes, que le chat lit comme autant d'exigences (scénario S2). Pas de coupure
+    après une abréviation (« M. Dupont ») ou une initiale."""
+    def couper(m: re.Match) -> str:
+        avant = re.search(r"(\w+)[.]$", m.string[:m.start()])
+        if avant and (avant.group(1).lower() in ABREVIATIONS or len(avant.group(1)) == 1):
+            return m.group(0)
+        return "\n"
+    return re.sub(r"(?<=[.!?;])\s+(?=[A-ZÀ-ÖØ-Ý])", couper, texte.strip())
 
 
 def transcrire(audio: bytes, nom: str = "dictee.wav", essais: int = 3) -> str:
@@ -43,12 +52,17 @@ def transcrire(audio: bytes, nom: str = "dictee.wav", essais: int = 3) -> str:
                               timeout=60)
         except requests.RequestException as e:
             raise DicteeImpossible(f"dictée impossible, Mistral injoignable : {e}") from None
-        if r.status_code == 429 and essai < essais - 1:   # offre gratuite : environ 1 requête par seconde
-            time.sleep(2)
-            continue
+        if r.status_code == 429:   # offre gratuite : environ 1 requête par seconde
+            if essai < essais - 1:
+                time.sleep(2)
+                continue
+            raise DicteeImpossible("quota Mistral atteint : réessayer dans quelques secondes")
         if r.status_code != 200:
             raise DicteeImpossible(f"dictée refusée par Mistral (HTTP {r.status_code}) : {r.text[:200]}")
-        texte = en_lignes(r.json().get("text", ""))
+        try:
+            texte = en_lignes(str(r.json().get("text") or ""))
+        except (ValueError, AttributeError):   # réponse qui n'est pas l'objet JSON attendu
+            raise DicteeImpossible("réponse de transcription illisible : réessayer") from None
         if not texte:
             raise DicteeImpossible("rien n'a été compris : parler plus près du micro puis réessayer")
         return texte

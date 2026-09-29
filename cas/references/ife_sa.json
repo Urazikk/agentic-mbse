@@ -135,7 +135,7 @@
       "nom": "Perform Cabin Management Activities",
       "source": "import",
       "uuid_capella": "3398fdbf-3415-4d03-a457-477324d2e091",
-      "allouee_a": "Systeme"
+      "allouee_a": "Cabin Crew"
     },
     {
       "id": "FCT-002",
@@ -158,7 +158,7 @@
       "nom": "Entertain with IFE System",
       "source": "import",
       "uuid_capella": "3688cf59-97ee-4446-8041-7941cee6c767",
-      "allouee_a": "Systeme"
+      "allouee_a": "Passenger"
     },
     {
       "id": "FCT-005",
@@ -205,7 +205,7 @@
       "nom": "Provide Aircraft Information, Commands and Means",
       "source": "import",
       "uuid_capella": "7de3b04b-6291-4098-afbd-2fb72cd25022",
-      "allouee_a": "Systeme"
+      "allouee_a": "Aircraft"
     },
     {
       "id": "FCT-011",
@@ -268,7 +268,7 @@
       "nom": "Perform Maintenance, Configuration and Test Operations",
       "source": "import",
       "uuid_capella": "cd62e8fb-8a89-4f33-bd0f-a2bb935a5e08",
-      "allouee_a": "Systeme"
+      "allouee_a": "Ground Operator"
     },
     {
       "id": "FCT-019",

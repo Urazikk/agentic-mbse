@@ -15,13 +15,15 @@ python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm
 python -m orchestration.run --cas cas/definitions/aida_s2.json --auto accord --modele cas/modeles/vide/empty.aird
 ```
 
-La dernière ligne « Fichier : ... » donne le chemin de la copie, par exemple `sorties/1b43538e/vide/empty.aird`.
+La dernière ligne « Fichier : ... » donne le chemin de la copie, nommée d'après la demande et le run, par exemple
+`sorties/1b43538e/drone_surveillance_autonome_1b43538e/drone_surveillance_autonome_1b43538e.aird` (noté
+`<copie>.aird` ci-dessous).
 Le modèle d'origine `cas/modeles/vide/` n'est jamais modifié.
 
 ## 2. Contrôle automatique
 
 ```
-python -m sf5.verification sorties/<id>/vide/empty.aird --origine cas/modeles/vide/empty.aird
+python -m sf5.verification <copie>.aird --origine cas/modeles/vide/empty.aird
 ```
 
 Attendu : `[OK] copie Capella cohérente`. Sinon, noter les lignes `[!!]` : inutile d'ouvrir Capella avant de
@@ -33,9 +35,11 @@ les avoir corrigées.
    bloque l'application : clic droit sur Capella, Ouvrir.
 2. Lancer Capella et choisir un espace de travail vide (par exemple `~/capella-verif`).
 3. Menu **File > Import > General > Existing Projects into Workspace**, bouton **Browse**, choisir le dossier
-   `sorties/<id>/vide`. Le projet apparaît sous le nom `vide_<id>` : cocher, laisser « Copy projects into workspace » décoché, **Finish**.
+   de la copie (`sorties/<id>/<projet>`). Le projet apparaît sous le nom `<projet>` : cocher, laisser « Copy projects
+   into workspace » décoché, **Finish**. Avec `CAPELLA_HOME` et `CAPELLA_WORKSPACE` dans `.env`, cette étape est
+   faite par l'export (import automatique, voir README).
    Ne pas importer `cas/modeles/vide` (le modèle vide d'origine, sans aucun élément exporté).
-4. Dans le **Project Explorer**, déplier le projet et double-cliquer sur `empty.aird`.
+4. Dans le **Project Explorer**, déplier le projet et double-cliquer sur `<copie>.aird`.
 
 Prérequis et cas particuliers :
 - **Add-on Requirements** (viewpoints `org.polarsys.capella.vp.requirements` et `org.polarsys.kitalpha.vp.requirements`,

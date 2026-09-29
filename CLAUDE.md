@@ -60,11 +60,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
   ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
   demandée ; dont `CAPACITE_SANS_CHAINE`, `CONTRAINTE_NON_ALLOUEE`). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
+  Structure aussi : `DECOMPOSITION_CYCLIQUE` (parent en boucle), `SA_VIDE` (aucune fonction du Système). S2 :
+  `EXIGENCE_FOURNIE_MODIFIEE` (texte d'une exigence fournie réécrit). S3 : `ELEMENT_IMPORTE_MODIFIE` (nom, texte,
+  parent ou allocation d'un élément importé changés : l'export ne les applique pas), `LIEN_IMPORTE_SUPPRIME`.
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
-  unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences). Chaque réparation est
-  journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent.
+  unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences, sortie emballée
+  `{"modele_sa": {...}}`, texte d'exigence fournie à peine reformulé rétabli mot pour mot). Chaque réparation est
+  journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent. Un uuid
+  Capella fourni par le LLM est toujours ignoré (seul le modèle importé en donne, `noeuds.assembler`).
 - `spikes/spike_capellambse.py` : premier essai d'écriture. Corrigé : sans type explicite, `create()`
   de capellambse 0.8 créait des `LogicalFunction` (LA) dans la SA.
 - `sf5/export_capella.py` (SF5) : écrit l'état approuvé dans une **copie** du modèle (fonctions et
@@ -80,6 +85,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
   (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
   Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
+  Noms de fichiers encodés en URL dans le `.aird` (« In-Flight%20Entertainment%20System.capella ») gérés à la copie.
+  Reprise S3 : fonction importée devenue mère désallouée, échange importé rebranché (nouveau port, l'ancien reste
+  pour les diagrammes), chaîne importée rattachée à une capacité ; `relire()` contrôle aussi les extrémités des
+  échanges. Toute erreur d'écriture donne `export_incomplet` avec l'état approuvé enregistré ; import direct
+  interrompu : projet restauré depuis la sauvegarde.
   `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
   ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
   `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
@@ -102,7 +112,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Windows seulement.
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
-  rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
+  rappel / précision / F1 face à une référence (échanges appariés un pour un). L'extracteur décode le texte riche
+  (HTML) de Capella, extrait les contraintes de la SA, reprend les ID d'exigence (`identifier`) et de contrainte
+  (résumé), et donne à une fonction mère l'allocation commune de ses sous-fonctions (4 fonctions d'acteurs d'IFE
+  étaient rangées au Système, référence corrigée le 29/09). Référence disponible : modèle IFE officiel
   (`cas/references/ife_sa.json`) et modèle drone AIDA (IRT Saint Exupéry, CC BY-SA 4.0, `cas/references/aida_sa.json`,
   cas `aida_s1/s2/s3` ; `aida_s2` = 27 vraies exigences système, F1 mesurable en S2).
   Aucun modèle officiel ne lie exigences et fonctions SA (AIDA : exigences liées à la PA) : référence d'équipe
@@ -130,25 +143,31 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `orchestration/` (SF6) : squelette LangGraph S2 qui tourne avec un faux LLM. Nœuds dans `noeuds.py`
   (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
   `graphe.py` (`construire_graphe(llm, dossier, remplacements={...})` pour remplacer un nœud). Boucle de
-  correction bornée par `max_corrections` (contrôles SF3 et refus humains) : une anomalie sur une
-  exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ; un refus relance les deux. Export = JSON approuvé (avec
+  correction bornée par `max_corrections` : corrections automatiques SF3 par cycle, et nombre de refus humains ;
+  chaque refus ouvre un nouveau cycle (`plafond`) et sa demande est rappelée aux agents pendant les corrections
+  (`demande`) ; une anomalie sur une exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ;
+  un refus relance les deux ; une réponse SA illisible ne déclenche pas l'agent Exigences. Export = JSON approuvé (avec
   les uuid Capella) + spécification Markdown + copie Capella si `modele` est donné. S1, S2 et S3 branchés (S1 : consigne seule, l'agent SA déduit la SA du besoin).
   Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]
   [--modele chemin.aird]` (avec `--modele`, l'export écrit aussi une copie Capella).
 - S3 : `modele_entree` du cas = état JSON ou `.aird` (extracteur). L'agent SA reçoit le modèle à compléter ;
   SF3 `controler_conservation` signale tout élément importé supprimé ; les défauts déjà présents dans le
-  modèle d'entrée sont marqués `preexistante` (montrés à l'ingénieur, sans boucle). Les uuid des éléments
-  importés sont réinjectés par le code. Faux LLM : `reponses_faux_llm/ife_s3.json`. `run.py` écrit
+  modèle d'entrée sont marqués `preexistante` (montrés à l'ingénieur, sans boucle s'ils sont de traçabilité ; un
+  défaut de structure est corrigé). L'agent Exigences reçoit les exigences, liens et contraintes importés. Les uuid
+  des éléments importés sont réinjectés par le code et ne sont pas envoyés au LLM (-40 % de tokens en S3). Faux LLM : `reponses_faux_llm/ife_s3.json`. `run.py` écrit
   `evaluation.json` (rappel, précision, F1) quand le cas a une référence.
 - SF7 consommation : chaque appel au LLM enregistre ses tokens (`consommation` dans l'état ; mesurés via
   `usage_metadata`, sinon estimés à 4 caractères par token) ; `run.py` écrit `consommation.json`, affiché
-  aussi dans le résumé du workflow.
+  aussi dans le résumé du workflow. Réponse coupée par la limite de sortie (`LengthFinishReasonError`) : tokens
+  comptés et anomalie FORMAT corrigeable (`llm.reponse_tronquee`) ; contenu en liste lu via `.text`.
 - Faux LLM : scénarios S2 dans `orchestration/reponses_faux_llm/scenarios/` (valide, forme, exigence orpheline,
   refus puis correction) ; `run.py --decisions "refus:...,accord"` rejoue des décisions humaines ; bilan final
   (corrections, réparations comptées une à une, champ `reparations` de l'état).
 - Ollama : `creer_llm("ollama-qwen")` passe par l'API native (`langchain-ollama`) avec `num_ctx` fixé
   (`contexte` dans `benchmark/fournisseurs.py`, 16 384 par défaut, `OLLAMA_NUM_CTX`) ; `noeuds.appeler`
   ajoute une alerte `SF7 : alerte` si le prompt estimé + 4 000 tokens de réponse dépasse ce contexte.
+- CLI : à chaque pause, la proposition complète est écrite dans `sorties/<run>/proposition.md` ; `--en-place`
+  refuse tout accord scripté (`--auto accord`, `--decisions ...accord`).
 - Reprise (SF4) : `run.py --differer` (ou « plus tard ») s'arrête à la pause humaine ; checkpointer SQLite
   `sorties/reprise.sqlite` et paramètres du run dans `sorties/reprise/<id>.json` ; `--reprendre <id>`
   reprend sans rappeler les agents.
@@ -158,14 +177,15 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
   `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
   cerebras, github (GitHub Models, jeton GitHub en CI) ; `sf8.diagnostic --modeles groq` liste les modèles réels.
-  Clés dans `.env` (modèle : `.env.exemple`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
+  Clés dans `.env` (modèle : `.env.exemple`) ; `GROQ_MODELE`, `GEMINI_MODELE`, `OLLAMA_*` lus à la résolution
+  (`REGLAGES_ENV`, après `load_dotenv`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
   tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) :
   S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, 2 appels) et `ministral-14b` (3 corrections,
   8 appels, 2 min 30) ; copie Capella relue OK. Offre gratuite Mistral : mistral-small refusé (429), mistral-large
   hors offre (403), ministral-8b trop faible (référence inconnue jamais corrigée). Gemini : 5 requêtes par minute, 503.
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
-  `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces ou
-  « doit » -> S2, sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
+  `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces (suivies
+  d'un espace) ou lignes avec « doit » -> S2, sauf une phrase unique, sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
   message = refus commenté ; bulle de l'ingénieur affichée dès l'envoi, mention « dicté au micro ») ; même stockage de reprise que
   `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; sous la dernière proposition en pause seulement,
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
@@ -177,19 +197,29 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `etape_lisible`), puis le déroulé est rangé sous la réponse. Onglet « Schéma » : `session.schema_dot` (DOT rendu par
   `st.graphviz_chart`, Système et acteurs, sous-fonctions dans leur fonction principale, chaîne mise en évidence) ;
   au-delà de 15 fonctions, vue repliée sur les fonctions principales (`session.replier`). Tests : `tests/test_interface.py` (AppTest).
+  Audit du 29/09 : run courant dans l'adresse (`?run=`) et repris après rechargement, run interrompu poursuivi
+  (`session.etat_run`, `poursuivre`), un message envoyé pendant le travail des agents n'est jamais une décision ;
+  une question (« oui ? ») n'est jamais un accord ; « merci » après l'export ne relance rien ; LLM « faux » par
+  défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;
+  propositions précédentes en résumé ; copie Capella téléchargée en zip ; aucune police téléchargée (Google Fonts
+  retiré : seul appel sortant, le LLM) ; sélecteurs CSS react-aria de Streamlit 1.64.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
   libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
   `installer.ps1` (Windows) : Python 3.11/3.12/3.13 (3.12 préféré ; 3.13 vérifié le 25/09 : tests, démos, installation), `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
-  hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.
+  hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`. Versions figées dans
+  `constraints.txt` (`pip install -r requirements.txt -c constraints.txt`, vérifié le 29/09 sous 3.11, 3.12, 3.13
+  et depuis un clone neuf) ; à régénérer volontairement (procédure en tête du fichier).
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
-  annule le run précédent) : diagnostic, tests, démos S1, S2 et S3 avec le faux LLM. `.github/workflows/installation.yml` :
+  annule le run précédent) : lint ruff (règles dans `pyproject.toml`, version figée), diagnostic, tests, démos S1, S2 et
+  S3 avec le faux LLM. `.github/workflows/installation.yml` :
   scripts d'installation sur machine vierge (Ubuntu, macOS, Windows, Python 3.12), lancés deux fois, seulement si
   l'installation change (ou à la demande). Quota de minutes GitHub Actions épuisé le 25/09 (Windows x2, macOS x10) :
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (202 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (247 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+  `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

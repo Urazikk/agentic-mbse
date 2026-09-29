@@ -191,7 +191,8 @@ def test_viewpoint_exigences_manquant_et_couche_la_ajoutee(export_drone, tmp_pat
     from sf5.verification import verifier
     aird = _copie_a_abimer(export_drone, tmp_path)
     afm = aird.with_suffix(".afm")
-    afm.write_text(afm.read_text(encoding="utf-8").replace("org.polarsys.capella.vp.requirements", "autre"), encoding="utf-8")
+    afm.write_text(afm.read_text(encoding="utf-8").replace("org.polarsys.capella.vp.requirements", "autre"),
+                   encoding="utf-8")
     capella = aird.with_suffix(".capella")
     texte = capella.read_text(encoding="utf-8")
     capella.write_text(texte.replace('xsi:type="org.polarsys.capella.core.data.la:',
@@ -200,7 +201,7 @@ def test_viewpoint_exigences_manquant_et_couche_la_ajoutee(export_drone, tmp_pat
         'id="ajout-la" name="Intrus"/></ownedFunctions>', 1), encoding="utf-8")
     problemes = verifier(aird, VIDE)
     assert any("viewpoint org.polarsys.capella.vp.requirements" in p for p in problemes)
-    assert any("éléments LA ou PA" in p for p in problemes)
+    assert any("éléments OA, LA ou PA" in p for p in problemes)
 
 
 def test_copie_nom_de_projet_unique(export_drone):
@@ -238,6 +239,159 @@ def test_vue_selectionnee_inexistante_detectee(export_drone, tmp_path):
     texte = aird.read_text(encoding="utf-8")
     aird.write_text(texte.replace('selectedViews="', 'selectedViews="_vue_absente ', 1), encoding="utf-8")
     assert any("_vue_absente" in p for p in verifier(aird))
+
+
+def test_aller_retour_export_extraction(tmp_path):
+    """S3 sur une copie exportée : l'extracteur rend le texte brut (Capella stocke du HTML : « < » devient « &lt; »)
+    et les contraintes, avec leur exigence d'origine et leurs éléments contraints."""
+    from cas.extracteur import extraire
+    e = etat_avec_contraintes()
+    e.exigences[0].texte = 'Le système doit répondre en < 2 s & sans "erreur".'
+    rap = exporter(e, VIDE, tmp_path)
+    assert rap.ok, rap.erreurs
+    x = extraire(rap.modele)
+    assert {r.texte for r in x.exigences} == {r.texte for r in e.exigences}
+    def liens(s):   # par texte d'exigence et nom de fonction : l'extracteur renumérote les identifiants
+        req, fonctions = {r.id: r.texte for r in s.exigences}, {f.id: f.nom for f in s.fonctions}
+        return {(req[l.exigence], fonctions[l.fonction]) for l in s.liens}
+    assert liens(x) == liens(e)
+    fct = {f.id: f.nom for f in x.fonctions}
+    ct = {c.uuid_capella: c for c in x.contraintes}
+    ct1, ct2 = ct[rap.uuids["CTR-001"]], ct[rap.uuids["CTR-002"]]
+    assert (ct1.nom, ct1.texte, ct1.origine, ct1.elements) == ("Fiabilité", "Taux de panne < 1e-5 par heure.",
+                                                               "REQ-001", ["Systeme"])
+    assert ct2.origine is None and len(ct2.elements) == 2
+    assert {fct.get(el) for el in ct2.elements} >= {next(f.nom for f in e.fonctions if f.allouee_a == "Systeme")}
+
+
+def test_import_direct_interrompu_restaure_le_projet(tmp_path, monkeypatch):
+    """Échec pendant l'écriture (fichier verrouillé, erreur capellambse) : projet remis à l'identique, état approuvé
+    tout de même enregistré par le nœud d'export."""
+    import shutil
+    import sf5.export_capella as ec
+    projet = tmp_path / "ingenieur" / "vide"
+    shutil.copytree(VIDE.parent, projet)
+    avant = empreinte(projet)
+
+    def ecrire_puis_echouer(srd, aird, titre=None):
+        ec.activer_viewpoints_exigences(aird)   # le .afm est déjà modifié quand l'erreur survient
+        raise PermissionError("fichier verrouillé")
+    monkeypatch.setattr(ec, "ecrire", ecrire_puis_echouer)
+    with pytest.raises(PermissionError):
+        exporter_en_place(etat_drone(), projet / VIDE.name, tmp_path / "sortie")
+    assert empreinte(projet) == avant
+
+    g = construire_graphe(depuis_fichier(REPONSES / "drone_s2.json"), tmp_path / "sortie2",
+                          modele=projet / VIDE.name, en_place=True)
+    config = {"configurable": {"thread_id": "t"}}
+    g.invoke({"cas": {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["x"]}}, config)
+    res = g.invoke(Command(resume={"verdict": "accord"}), config)
+    assert res["statut"] == "export_incomplet" and empreinte(projet) == avant
+    assert any("PermissionError : fichier verrouillé" in l for l in res["journal"])
+    assert (tmp_path / "sortie2" / "etat_approuve.json").is_file()
+
+
+def modele_nom_accentue(tmp_path) -> pathlib.Path:
+    """Modèle vide renommé « Modèle de vol » : Capella référence alors ses fichiers encodés en URL dans le .aird
+    (« Mod%C3%A8le%20de%20vol.capella »), comme le modèle IFE (« In-Flight%20Entertainment%20System »)."""
+    from urllib.parse import quote
+    import shutil
+    dossier = tmp_path / "projet accentué"
+    shutil.copytree(VIDE.parent, dossier)
+    for f in list(dossier.iterdir()):
+        if f.name.startswith("empty."):
+            f.rename(dossier / ("Modèle de vol" + f.name[len("empty"):]))
+    aird = dossier / "Modèle de vol.aird"
+    texte = aird.read_text(encoding="utf-8")
+    for ext in (".capella", ".afm"):
+        texte = texte.replace("empty" + ext, quote("Modèle de vol" + ext))
+    aird.write_text(texte, encoding="utf-8")
+    return aird
+
+
+def test_copie_d_un_modele_au_nom_encode(tmp_path):
+    """Bloquant relevé par l'audit : les fichiers étaient renommés mais le .aird gardait les anciens noms encodés,
+    la copie devenait illisible (FileNotFoundError) pour tout modèle au nom avec espace ou accent."""
+    import capellambse
+    from sf5.verification import verifier
+    aird = modele_nom_accentue(tmp_path)
+    capellambse.MelodyModel(str(aird))   # le modèle de test lui-même est lisible
+    rap = exporter(etat_drone(), aird, tmp_path / "sortie", nom="drone_test")
+    assert rap.ok, rap.erreurs
+    assert pathlib.Path(rap.modele).name == "drone_test.aird"
+    assert verifier(rap.modele, aird) == []   # ressources sémantiques décodées avant comparaison
+
+
+def test_reprise_s3_decomposition_rebranchement_et_chaine(tmp_path):
+    """S3 sur une copie exportée : l'agent décompose une fonction feuille importée, rebranche un de ses échanges
+    sur une sous-fonction (correction ECHANGE_FONCTION_MERE) et rattache une chaîne importée à une autre capacité.
+    Avant, rien de cela n'était écrit : fonction mère encore allouée (DWF_DC_09), échange sur la mère."""
+    import capellambse
+    from cas.extracteur import extraire
+    premier = exporter(etat_drone(), VIDE, tmp_path / "1")
+    x = extraire(premier.modele)
+    systeme = {f.id for f in x.fonctions if f.allouee_a == "Systeme"}
+    echange = next(e for e in x.echanges if e.cible_fct in systeme)
+    mere = echange.cible_fct
+    x.fonctions += [Fonction(id="FCT-101", nom="Recevoir la consigne", parent=mere),
+                    Fonction(id="FCT-102", nom="Appliquer la consigne", parent=mere)]
+    echange.cible_fct = "FCT-101"
+    chaine = x.chaines[0]
+    autre = next(c for c in x.capacites if c.id != chaine.capacite)
+    chaine.capacite = autre.id
+    rap = exporter(x, premier.modele, tmp_path / "2")
+    assert rap.ok, rap.erreurs
+    m = capellambse.MelodyModel(rap.modele)
+    alloues = {f.uuid for f in m.sa.root_component.allocated_functions}
+    uid = {f.id: f.uuid_capella for f in x.fonctions} | rap.uuids
+    assert uid[mere] not in alloues and {rap.uuids["FCT-101"], rap.uuids["FCT-102"]} <= alloues
+    assert m.by_uuid(echange.uuid_capella).target.parent.uuid == rap.uuids["FCT-101"]
+    assert chaine.uuid_capella in {c.uuid for c in m.by_uuid(autre.uuid_capella).involved_chains}
+    from sf5.verification import verifier
+    assert verifier(rap.modele, VIDE) == []
+
+
+def test_reprise_sans_nouvelle_exigence_n_ajoute_pas_de_module(export_drone, tmp_path):
+    """S3 où toutes les exigences et tous les liens viennent du modèle : aucun module ni dossier de types vide
+    n'est ajouté au modèle de l'ingénieur."""
+    import capellambse
+    from cas.extracteur import extraire
+    rap, _ = export_drone
+    source = copier_modele(pathlib.Path(rap.modele), tmp_path / "source")
+    avant = capellambse.MelodyModel(str(source))
+    avant.sa.requirement_modules[0].long_name = "Exigences de l'ingénieur"   # module qui n'est pas le nôtre
+    avant.save()
+    modules, types = len(avant.sa.requirement_modules), len(avant.sa.requirement_types_folders)
+    x = extraire(str(source))
+    rap2 = exporter(x, source, tmp_path / "sortie")
+    assert rap2.ok, rap2.erreurs
+    apres = capellambse.MelodyModel(rap2.modele)
+    assert (len(apres.sa.requirement_modules), len(apres.sa.requirement_types_folders)) == (modules, types)
+
+
+def test_import_direct_refuse_quelle_que_soit_la_casse(tmp_path, monkeypatch):
+    """Sur un système insensible à la casse, « CAS/modeles/... » désigne un modèle du dépôt : refusé aussi."""
+    import sf5.export_capella as ec
+    monkeypatch.setattr(ec.os.path, "samefile", lambda a, b: pathlib.Path(a).name.lower() == "cas")
+    projet = tmp_path / "CAS" / "vide"
+    import shutil
+    shutil.copytree(VIDE.parent, projet)
+    with pytest.raises(ValueError, match="référence du dépôt"):
+        exporter_en_place(etat_drone(), projet / VIDE.name, tmp_path / "sortie")
+
+
+def test_extraction_garde_les_identifiants_d_exigence_et_de_contrainte(tmp_path):
+    """Les ID écrits par SF5 (identifier d'une exigence, résumé d'une contrainte) sont repris à l'extraction, même
+    non consécutifs : l'état approuvé d'un run précédent reste lisible face au modèle en S3."""
+    from cas.extracteur import extraire
+    texte = etat_avec_contraintes().model_dump_json().replace('"REQ-00', '"REQ-01').replace('"CTR-002"', '"CTR-007"')
+    e = EtatSRD.model_validate_json(texte)
+    rap = exporter(e, VIDE, tmp_path)
+    assert rap.ok, rap.erreurs
+    x = extraire(rap.modele)
+    assert {r.id for r in x.exigences} == {r.id for r in e.exigences}
+    assert {c.id for c in x.contraintes} == {"CTR-001", "CTR-007"}
+    assert {l.exigence for l in x.liens} == {l.exigence for l in e.liens}
 
 
 def test_projet_nomme_d_apres_le_titre_de_l_agent_sa(tmp_path):

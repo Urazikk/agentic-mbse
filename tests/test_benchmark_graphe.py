@@ -77,7 +77,7 @@ def test_fusion_ancien_csv_sans_colonne(tmp_path, monkeypatch, capsys):
     with open(tmp_path / "ancien_graphe.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=anciens)
         w.writeheader()
-        w.writerow({k: "" for k in anciens} | {"cas": "aida_s2", "fournisseur": "ministral-14b", "run": 1,
+        w.writerow(dict.fromkeys(anciens, "") | {"cas": "aida_s2", "fournisseur": "ministral-14b", "run": 1,
                                                 "statut": "echec", "duree_s": 12.5, "appels": 8})
     monkeypatch.setattr(sys, "argv", ["graphe", "--fusionner", str(tmp_path)])
     graphe.main()

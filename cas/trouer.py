@@ -3,7 +3,10 @@ L'agent doit compléter ; on compare ensuite sa sortie à la référence complè
 Usage : python -m cas.trouer cas/references/ife_sa.json cas/entrees/ife_s3_troue.json --part 0.3 --graine 1
 """
 from __future__ import annotations
-import argparse, json, pathlib, random
+import argparse
+import json
+import pathlib
+import random
 from sf3.etat import EtatSRD
 
 
@@ -18,12 +21,17 @@ def trouer(ref: EtatSRD, part: float, graine: int) -> EtatSRD:
     for c in d["capacites"] + d["chaines"]:
         c["fonctions"] = [f for f in c["fonctions"] if f not in retirees]
     d["liens"] = [l for l in d["liens"] if l["fonction"] not in retirees]
+    for ct in d.get("contraintes", []):
+        ct["elements"] = [e for e in ct["elements"] if e not in retirees]
     return EtatSRD.model_validate(d)
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("ref"); p.add_argument("sortie")
-    p.add_argument("--part", type=float, default=0.3); p.add_argument("--graine", type=int, default=1)
+    p = argparse.ArgumentParser()
+    p.add_argument("ref")
+    p.add_argument("sortie")
+    p.add_argument("--part", type=float, default=0.3)
+    p.add_argument("--graine", type=int, default=1)
     a = p.parse_args()
     ref = EtatSRD.model_validate_json(pathlib.Path(a.ref).read_text(encoding="utf-8"))
     t = trouer(ref, a.part, a.graine)

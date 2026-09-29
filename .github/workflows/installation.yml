@@ -7,9 +7,9 @@ name: installation
 on:
   push:
     branches: [main]
-    paths: ["installer.sh", "installer.ps1", "requirements.txt", "sf8/**", ".github/workflows/installation.yml"]
+    paths: ["installer.sh", "installer.ps1", "requirements.txt", "constraints.txt", "sf8/**", ".github/workflows/installation.yml"]
   pull_request:
-    paths: ["installer.sh", "installer.ps1", "requirements.txt", "sf8/**", ".github/workflows/installation.yml"]
+    paths: ["installer.sh", "installer.ps1", "requirements.txt", "constraints.txt", "sf8/**", ".github/workflows/installation.yml"]
   workflow_dispatch:
 
 concurrency:

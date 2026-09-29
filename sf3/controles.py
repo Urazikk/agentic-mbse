@@ -6,7 +6,9 @@ Niveau 2 Traçabilité -> correction demandée à l'agent
 Niveau 3 Sens métier -> hors code, revue de l'ingénieur (SF4)
 """
 from __future__ import annotations
+import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 from pydantic import ValidationError
@@ -55,9 +57,12 @@ def charger(json_brut: str) -> tuple[EtatSRD | None, Rapport]:
 
 
 def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
-              importe: EtatSRD | None = None, fournies: int = 0) -> Rapport:
+              importe: EtatSRD | None = None, fournies: int | Sequence[str] = 0) -> Rapport:
     """importe : modèle d'entrée (S3), dont chaque élément doit être conservé par la proposition.
-    fournies : nombre d'exigences fournies en entrée, numérotées REQ-001... ; chacune doit être reprise."""
+    fournies : exigences fournies en entrée (textes, ou leur nombre), numérotées REQ-001... ; chacune doit être
+    reprise, avec son texte quand il est donné."""
+    textes_fournis = [] if isinstance(fournies, int) else list(fournies)
+    nb_fournies = fournies if isinstance(fournies, int) else len(textes_fournis)
     anos: list[Anomalie] = []
     tous = etat.capacites + etat.fonctions + etat.echanges + etat.chaines + etat.exigences + etat.contraintes
 
@@ -76,6 +81,9 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             if e.uuid_capella and e.uuid_capella not in uuids_modele:
                 anos.append(Anomalie("structure", "UUID_INCONNU", e.id,
                                      f"uuid {e.uuid_capella} absent du modèle Capella"))
+
+    if not any(f.allouee_a == SYSTEME for f in etat.fonctions):
+        anos.append(Anomalie("structure", "SA_VIDE", SYSTEME, "aucune fonction allouée au Système : produis la SA"))
 
     # Niveau 2 : traçabilité
     fct_ids = {f.id for f in etat.fonctions}
@@ -100,9 +108,18 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                                      f"{f} est décomposée : relie l'échange à celle de ses sous-fonctions qui "
                                      "produit ou utilise l'information"))
     cap_ids = {c.id for c in etat.capacites}
+    parents = {f.id: f.parent for f in etat.fonctions}
     for f in etat.fonctions:
         if f.parent and f.parent not in fct_ids:
             anos.append(Anomalie("structure", "REF_INCONNUE", f.id, f"parent {f.parent} inexistant"))
+        # une fonction ne peut pas être sa propre ancêtre : l'export ne saurait pas dans quel ordre la créer
+        vus, p = {f.id}, f.parent
+        while p in parents and p not in vus:
+            vus.add(p)
+            p = parents[p]
+        if p == f.id:
+            anos.append(Anomalie("structure", "DECOMPOSITION_CYCLIQUE", f.id,
+                                 "la fonction est sa propre ancêtre (parent en boucle) : corrige les parents"))
     for ch in etat.chaines:
         if len(ch.fonctions) < 2:
             anos.append(Anomalie("tracabilite", "CHAINE_COURTE", ch.id, "moins de 2 fonctions"))
@@ -153,18 +170,50 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
     req_ids = {r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
     anos += [Anomalie("tracabilite", "EXIGENCE_FOURNIE_ABSENTE", f"REQ-{i:03d}",
                       "exigence fournie absente de la proposition : reprends-la avec cet identifiant")
-             for i in range(1, fournies + 1) if f"REQ-{i:03d}" not in req_ids]
+             for i in range(1, nb_fournies + 1) if f"REQ-{i:03d}" not in req_ids]
+    for r in etat.exigences:   # le texte d'une exigence fournie est celui de l'ingénieur (reformulations légères
+        m = re.fullmatch(r"REQ-(\d{3,})", r.id)   # déjà rétablies par sf3.reparation)
+        i = int(m.group(1)) if m else 0
+        if 1 <= i <= len(textes_fournis) and " ".join(r.texte.split()) != " ".join(textes_fournis[i - 1].split()):
+            anos.append(Anomalie("tracabilite", "EXIGENCE_FOURNIE_MODIFIEE", r.id,
+                                 f"texte différent de l'exigence fournie {r.id} (« {textes_fournis[i - 1][:80]} ») : "
+                                 "reprends son texte mot pour mot, ou corrige l'identifiant"))
     if importe is not None:
         anos += controler_conservation(etat, importe)
     return Rapport(anos)
 
 
+def _normal(element: object, champ: str) -> str:
+    """Valeur d'un champ, espaces normalisés (un double espace n'est pas une modification)."""
+    return " ".join(str(getattr(element, champ)).split())
+
+
 def controler_conservation(etat: EtatSRD, importe: EtatSRD) -> list[Anomalie]:
-    """S3 : l'agent complète le modèle, il ne supprime aucun élément existant (niveau traçabilité)."""
+    """S3 : l'agent complète le modèle, il ne supprime aucun élément existant ni aucun lien exigence-fonction, et
+    ne change pas le texte d'une exigence ou d'une contrainte importée (niveau traçabilité). Un élément importé
+    garde son uuid Capella et l'export le reprend tel quel : un identifiant réutilisé pour une autre exigence
+    rattacherait ses liens à l'exigence existante du modèle."""
     anos = []
-    for champ in ("capacites", "fonctions", "echanges", "chaines", "exigences"):
-        presents = {e.id for e in getattr(etat, champ)}
-        anos += [Anomalie("tracabilite", "ELEMENT_IMPORTE_SUPPRIME", e.id,
-                          f"élément du modèle d'entrée ({e.nom}) absent de la proposition")
-                 for e in getattr(importe, champ) if e.id not in presents]
+    for champ in ("capacites", "fonctions", "echanges", "chaines", "exigences", "contraintes"):
+        presents = {e.id: e for e in getattr(etat, champ)}
+        for e in getattr(importe, champ):
+            p = presents.get(e.id)
+            if p is None:
+                anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_SUPPRIME", e.id,
+                                     f"élément du modèle d'entrée ({e.nom}) absent de la proposition"))
+                continue
+            # l'export reprend l'élément importé tel quel (seules ses nouvelles fonctions, sa désallocation s'il
+            # devient mère et les extrémités d'un échange rebranché sont écrites) : ces changements n'iraient pas
+            # dans Capella
+            changes = [c for c in ("nom", "texte", "parent", "allouee_a")
+                       if hasattr(e, c) and _normal(e, c) != _normal(p, c)]
+            if changes:
+                anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_MODIFIE", e.id,
+                                     f"{', '.join(changes)} différent(s) du modèle d'entrée ({e.nom}) : reprends "
+                                     "l'élément tel quel (l'export ne le modifie pas) ; un nouvel élément prend "
+                                     "un nouvel identifiant"))
+    liens = {(l.exigence, l.fonction) for l in etat.liens}
+    anos += [Anomalie("tracabilite", "LIEN_IMPORTE_SUPPRIME", l.exigence,
+                      f"lien vers {l.fonction} du modèle d'entrée absent de la proposition")
+             for l in importe.liens if (l.exigence, l.fonction) not in liens]
     return anos

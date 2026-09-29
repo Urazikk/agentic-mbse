@@ -87,7 +87,8 @@ def test_exigences_sans_addon_requirements(capella, copie, tmp_path, monkeypatch
 
 def test_erreur_de_validation_remontee(capella, copie, tmp_path, monkeypatch):
     rapport = tmp_path / "r.html"
-    rapport.write_text("<table><tr><td>Élément invalide</td><td>Error</td><td>DWF_X</td></tr></table>", encoding="utf-8")
+    rapport.write_text("<table><tr><td>Élément invalide</td><td>Error</td><td>DWF_X</td></tr></table>",
+                       encoding="utf-8")
     monkeypatch.setattr(ic.subprocess, "run", faux_capella([], rapport))
     r = ic.importer(copie, "p", capella, tmp_path / "ws")
     assert r.erreurs == ["validation Capella : DWF_X : Élément invalide"]
@@ -127,3 +128,17 @@ def test_workspace_libre(tmp_path):
     (tmp_path / ".metadata").mkdir()
     (tmp_path / ".metadata" / ".lock").touch()
     assert not ic.workspace_verrouille(tmp_path) and not ic.workspace_verrouille(tmp_path / "absent")
+
+
+def test_relance_apres_installation_de_l_addon(capella, copie, tmp_path, monkeypatch):
+    """L'add-on manquant est détecté avant de placer la copie dans le workspace : une fois installé (ici, jar posé
+    directement dans dropins, disposition acceptée par Eclipse), la relance sous le même nom aboutit."""
+    from sf5.export_capella import activer_viewpoints_exigences
+    activer_viewpoints_exigences(copie)
+    monkeypatch.setattr(ic.subprocess, "run", lambda *a, **k: pytest.fail("Capella ne doit pas être lancé"))
+    assert not ic.importer(copie, "p", capella, tmp_path / "ws").ok
+    assert not (tmp_path / "ws" / "p").exists()
+    (capella / "dropins").mkdir()
+    (capella / "dropins" / "org.polarsys.capella.vp.requirements_0.14.0.jar").touch()
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella([]))
+    assert ic.importer(copie, "p", capella, tmp_path / "ws").ok

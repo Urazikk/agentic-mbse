@@ -64,9 +64,9 @@ Sous Debian ou Ubuntu, installer le module venv (ex. sudo apt install python3.12
     echo ".venv créé"
 fi
 
-etape "Installation des dépendances (requirements.txt)"
+etape "Installation des dépendances (requirements.txt, versions figées de constraints.txt)"
 "$VENV_PY" -m pip install --upgrade pip
-"$VENV_PY" -m pip install -r requirements.txt
+"$VENV_PY" -m pip install -r requirements.txt -c constraints.txt
 
 etape "Fichier de configuration .env"
 if [ -f .env ]; then

@@ -1,7 +1,7 @@
 """Prompts des agents SA et Exigences (SF2). Les agents répondent en JSON, jamais en XML Capella."""
 from __future__ import annotations
 import json
-from sf3.reparation import charger_json
+from sf3.reparation import SYSTEME, charger_json
 
 SYSTEME_SA = """Tu es l'agent SA, ingénieur système expert de la méthode ARCADIA, couche System Analysis.
 Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, respectant ce schéma :
@@ -17,9 +17,13 @@ les références (fonctions d'une capacité ou d'une chaîne, source_fct, cible_
 identifiants, jamais les noms ; chaque capacité implique au moins une fonction et est décrite par au moins
 une chaîne fonctionnelle ("capacite" = son identifiant) qui enchaîne des fonctions reliées par des échanges,
 allouées au Système ou aux acteurs ; les fonctions sont
-nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur ;
-"titre" nomme l'idée principale du système en 2 à 5 mots (par exemple « Station météo autonome » pour une demande sur la mesure du temps en montagne), sans
-formule de la demande comme « je souhaite », « on va faire » ou « le système doit » ;
+nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur, un même acteur
+portant toujours exactement le même nom ; chaque fonction, y compris celles des acteurs, figure dans au moins une
+capacité ou une chaîne ; un échange relie deux fonctions différentes ; une chaîne compte au moins deux fonctions,
+dans l'ordre des échanges (source puis cible) ;
+"titre" nomme l'idée principale du système en 2 à 5 mots (par exemple « Station météo autonome » pour une demande
+sur la mesure du temps en montagne), sans formule de la demande comme « je souhaite », « on va faire » ou « le
+système doit » ;
 ne produis ni LA ni PA ; n'écris rien en dehors de l'objet JSON."""
 
 SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la méthode ARCADIA.
@@ -38,7 +42,8 @@ environnement, norme). Elle devient une contrainte, avec "origine" = son identif
 à l'élément le plus précis qu'elle vise : "Systeme" (le système entier), une capacité, une chaîne ou une
 fonction. Elle ne va ni dans "exigences" ni dans "liens".
 Règles : reprends le texte et l'identifiant (REQ-nnn) de CHAQUE exigence fonctionnelle fournie, sans en
-fusionner ni en omettre ; chaque exigence fournie est soit une exigence, soit l'origine d'une contrainte ; si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
+fusionner ni en omettre ; chaque exigence fournie est soit une exigence, soit l'origine d'une contrainte ;
+si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
 (« Le système doit ... ») ; chaque exigence est reliée à au moins une fonction ; n'utilise que les
 identifiants du catalogue des fonctions, n'en invente pas ; les liens vont dans la liste "liens", pas à
 l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON.
@@ -46,7 +51,8 @@ Méthode pour relier une exigence à ses fonctions sources :
 1. repère ce que l'exigence impose : une action, un résultat, une performance, une surveillance ;
 2. choisis la ou les fonctions DU SYSTÈME qui réalisent cette action ou produisent ce résultat ; une exigence
    de précision, de délai ou de qualité se relie à la fonction dont elle contraint le résultat ; une exigence
-   de sûreté ou de panne se relie à la fonction qui détecte ou réagit ;
+   de sûreté qui impose une action (détecter une panne, couper, alerter) se relie à la fonction qui détecte ou
+   réagit, alors qu'un taux de panne ou une probabilité à respecter reste une contrainte ;
 3. ne relie jamais une exigence système à une fonction d'acteur ; une exigence d'interface (informations
    échangées avec un acteur) se relie aux fonctions du Système qui produisent ou utilisent ces informations ;
 4. si une fonction est décomposée, relie la sous-fonction la plus précise qui convient ;
@@ -58,10 +64,12 @@ de celles des acteurs externes (utilisateurs, systèmes voisins)."""
 
 CONSIGNE_NIVEAUX = """Organise les fonctions du Système en deux niveaux :
 - 4 à 10 fonctions principales (parent null), chacune couvrant un ensemble cohérent du besoin (par exemple
-  se localiser, acquérir des données, les analyser, surveiller le système, échanger avec l'opérateur) ;
+  se localiser, acquérir des données, les analyser, surveiller le système, gérer la mission) ;
 - des sous-fonctions (parent = identifiant de leur fonction principale) quand une exigence vise un détail.
-Chaque exigence fournie doit être réalisée par au moins une fonction du Système. Les interactions avec
-l'extérieur sont des fonctions des acteurs, reliées au Système par des échanges.
+Chaque exigence fonctionnelle fournie doit être réalisée par au moins une fonction du Système ; une exigence
+non fonctionnelle (qualité ou limite globale : taux de panne, masse, norme) deviendra une contrainte, ne crée
+pas de fonction pour elle. Les interactions avec l'extérieur sont des fonctions des acteurs, reliées au Système
+par des échanges.
 Règle ARCADIA : ne crée pas de fonction « Échanger ... » (refusée par les contrôles). Une information
 échangée avec un acteur est un échange fonctionnel (liste "echanges") entre une fonction de l'acteur et la
 fonction du Système qui produit ou utilise cette information.
@@ -72,6 +80,11 @@ CONSIGNE_S3 = """Modèle SA existant (issu de Capella) à COMPLÉTER. Règles im
 - ajoute les fonctions, échanges et chaînes manquants avec de nouveaux identifiants (numéros supérieurs
   aux existants) ;
 - complète les capacités sans fonction et les chaînes de moins de 2 fonctions."""
+
+CONSIGNE_S3_EXIGENCES = """Exigences, liens et contraintes déjà présents dans le modèle existant (issu de Capella) :
+conserve-les tous avec leurs identifiants et leurs textes, n'en supprime aucun et ne réutilise jamais leurs
+identifiants pour une autre exigence ; relie les exigences qui n'ont pas encore de fonction source ; une
+nouvelle exigence ou contrainte prend un nouvel identifiant (numéro supérieur aux existants)."""
 
 
 def _exigences(cas: dict) -> str:
@@ -113,9 +126,12 @@ def catalogue_fonctions(sortie_sa: str) -> str:
     def ligne(f: dict) -> str:
         parent = f" (sous-fonction de {f['parent']})" if f.get("parent") else ""
         return f"- {f.get('id')} : {f.get('nom')}{parent}"
-    systeme = [ligne(f) for f in fonctions if str(f.get("allouee_a", "")).lower() in ("systeme", "système", "system")]
-    acteurs = [ligne(f) + f" [{f.get('allouee_a')}]" for f in fonctions
-               if str(f.get("allouee_a", "")).lower() not in ("systeme", "système", "system")]
+
+    def du_systeme(f: dict) -> bool:   # allouee_a absent ou vide : "Systeme", valeur par défaut du schéma
+        alloc = f.get("allouee_a")
+        return not alloc or str(alloc).strip().lower() in SYSTEME
+    systeme = [ligne(f) for f in fonctions if du_systeme(f)]
+    acteurs = [ligne(f) + f" [{f.get('allouee_a')}]" for f in fonctions if not du_systeme(f)]
     autres = [f"- {e.get('id')} : {e.get('nom')}" for champ in ("capacites", "chaines")
               for e in d.get(champ, []) if isinstance(e, dict)]
     return ("Catalogue des fonctions du Système (fonctions sources possibles) :\n" + "\n".join(systeme or ["(aucune)"])
@@ -124,9 +140,15 @@ def catalogue_fonctions(sortie_sa: str) -> str:
             + "\n".join(autres or ["(aucune)"]) + "\n\n")
 
 
-def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent: dict | None = None) -> str:
+def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent: dict | None = None,
+                          existant: dict | None = None) -> str:
+    """existant (S3) : exigences, liens et contraintes du modèle d'entrée, redonnés à chaque tour : ce sont eux
+    qu'une proposition précédente a pu perdre."""
     txt = (f"Exigences système fournies :\n{_exigences(cas)}\n\n{catalogue_fonctions(sortie_sa)}"
            f"Modèle SA proposé :\n{sortie_sa}\n")
+    if existant and any(existant.values()):
+        txt += f"\n{CONSIGNE_S3_EXIGENCES}\n" + json.dumps(existant, ensure_ascii=False) + "\n"
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
-    return txt + _retour(retour) + "\n\nProduis les exigences fonctionnelles, leurs liens exigence-fonction et les contraintes."
+    return txt + _retour(retour) + ("\n\nProduis les exigences fonctionnelles, leurs liens exigence-fonction "
+                                    "et les contraintes.")

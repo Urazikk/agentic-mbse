@@ -184,3 +184,88 @@ def test_contraintes_dans_specification_et_catalogue():
     assert "## Contraintes" in spec and "CTR-001" in spec and "CAP-001 Voler" in spec
     assert "CHN-001 Vol (décrit CAP-001)" in spec
     assert "CHN-001 : Vol" in catalogue_fonctions(srd.model_dump_json())
+
+
+def test_catalogue_fonction_sans_allocation_est_du_systeme():
+    """allouee_a absent (valeur par défaut "Systeme") : la fonction est une source possible, pas une fonction
+    d'acteur à ne pas relier."""
+    from orchestration.prompts import catalogue_fonctions
+    cat = catalogue_fonctions(json.dumps({"fonctions": [
+        {"id": "FCT-001", "nom": "Voler"}, {"id": "FCT-002", "nom": "Piloter", "allouee_a": "Télépilote"},
+        {"id": "FCT-003", "nom": "Filmer", "allouee_a": "System"}]}))
+    systeme, acteurs = cat.split("Fonctions des acteurs")[:2]
+    assert "FCT-001" in systeme and "FCT-003" in systeme and "FCT-002" not in systeme
+    assert "FCT-002 : Piloter [Télépilote]" in acteurs and "FCT-001" not in acteurs
+
+
+def test_sa_emballee_deballee_et_sa_vide_bloquee(tmp_path):
+    """{"modele_sa": {...}} : déballé et journalisé. Sans aucune clé attendue : FORMAT sur sortie_sa, donc l'agent SA
+    (et non le seul agent Exigences) est relancé. Une SA sans fonction du Système est bloquante (S1 vide)."""
+    llm = FauxLLM(reponses={"SA": [json.dumps({"modele_sa": json.loads(SA_OK)})], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path)
+    assert res["__interrupt__"][0].value["anomalies"] == []
+    assert any("imbriqué déballé" in l for l in res["journal"])
+    llm = FauxLLM(reponses={"SA": ['{"reponse": "ok", "modele": {}}', SA_OK], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path / "b")
+    assert len(prompts_sa(llm)) == 2 and "clés attendues absentes" in prompts_sa(llm)[1]
+    vide = FauxLLM(reponses={"SA": ['{"capacites": [], "fonctions": [], "echanges": [], "chaines": []}'],
+                            "EXIGENCES": ['{"exigences": [], "liens": [], "contraintes": []}']})
+    _, res = lancer(vide, tmp_path / "c", cas={"scenario": "S1", "besoin": "drone"}, max_corrections=1)
+    assert res["statut"] == "echec" and "__interrupt__" not in res
+
+
+def test_uuid_fourni_par_le_llm_ignore(tmp_path):
+    """Seul le modèle importé (S3) donne un uuid Capella : un uuid recopié par le LLM ferait reprendre à l'export
+    un autre élément du modèle au lieu de créer le nouveau."""
+    sa = json.loads(SA_OK)
+    sa["fonctions"][0]["uuid_capella"] = "uuid-recopie"
+    sa["fonctions"][0]["source"] = "import"
+    llm = FauxLLM(reponses={"SA": [json.dumps(sa)], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path)
+    f = res["__interrupt__"][0].value["etat"]["fonctions"][0]
+    assert f["uuid_capella"] is None and f["source"] == "agent"
+
+
+def test_textes_des_exigences_fournies(tmp_path):
+    """S2 : une reformulation légère est remplacée par le texte fourni ; un texte réécrit est signalé à l'agent."""
+    exig = json.loads(EXIG_OK)
+    fournies = CAS["exigences_fournies"]
+    exig["exigences"][0]["texte"] = fournies[0].rstrip(".") + " !"
+    exig["exigences"][1]["texte"] = "Le système doit préparer le café."
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [json.dumps(exig), EXIG_OK]})
+    _, res = lancer(llm, tmp_path)
+    assert any("rétabli(s) mot pour mot" in l for l in res["journal"])
+    exigences_prompts = prompts(llm, "EXIGENCES")
+    assert "EXIGENCE_FOURNIE_MODIFIEE" in exigences_prompts[1] and "REQ-002" in exigences_prompts[1]
+    etat = res["__interrupt__"][0].value["etat"]
+    assert [r["texte"] for r in etat["exigences"]][:2] == fournies[:2]
+
+
+def test_refus_apres_budget_epuise_relance_les_agents(tmp_path):
+    """SF3 a consommé toutes les corrections automatiques : le refus de l'ingénieur relance tout de même les
+    agents, avec un nouveau cycle ; sa demande est rappelée pendant les corrections qui suivent."""
+    orpheline = json.dumps(DRONE["EXIGENCES"][0])   # exigence sans lien : correction demandée à chaque tour
+    llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [orpheline]})
+    g, res = lancer(llm, tmp_path, max_corrections=1)
+    assert "__interrupt__" in res
+    avant = len(llm.appels)
+    res = reprendre(g, "refus", "ajouter le retour au point de départ")
+    assert "__interrupt__" in res and len(llm.appels) > avant
+    assert "Rappel de la demande de l'ingénieur" in prompts(llm, "EXIGENCES")[-1]
+    assert "ajouter le retour au point de départ" in prompts(llm, "EXIGENCES")[-1]
+    res = reprendre(g, "refus", "encore")
+    assert res["statut"] == "refuse"   # deux refus pour max_corrections=1 : borne atteinte
+
+
+def test_defaut_de_structure_preexistant_corrige(tmp_path):
+    """S3 : un défaut de traçabilité du modèle d'entrée est montré sans boucle, mais un défaut de structure (ici un
+    échange vers une fonction absente) ne peut pas être écrit dans Capella : l'agent doit le corriger."""
+    importe = json.loads(SA_OK) | {"scenario": "S3", "besoin": "drone"}
+    importe["echanges"][0]["cible_fct"] = "FCT-999"
+    entree = tmp_path / "entree.json"
+    entree.write_text(json.dumps(importe), encoding="utf-8")
+    llm = FauxLLM(reponses={"SA": [json.dumps(importe)], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path, cas={"scenario": "S3", "besoin": "drone", "modele_entree": str(entree)},
+                    max_corrections=1)
+    assert res["statut"] == "echec" and "__interrupt__" not in res
+    assert "REF_INCONNUE" in prompts_sa(llm)[1]

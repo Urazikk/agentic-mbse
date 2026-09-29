@@ -63,7 +63,7 @@
      "id": "FCT-001",
      "nom": "Perform Cabin Management Activities",
      "parent": null,
-     "allouee_a": "Systeme"
+     "allouee_a": "Cabin Crew"
     },
     {
      "id": "FCT-002",
@@ -75,7 +75,7 @@
      "id": "FCT-004",
      "nom": "Entertain with IFE System",
      "parent": null,
-     "allouee_a": "Systeme"
+     "allouee_a": "Passenger"
     },
     {
      "id": "FCT-005",
@@ -111,7 +111,7 @@
      "id": "FCT-010",
      "nom": "Provide Aircraft Information, Commands and Means",
      "parent": null,
-     "allouee_a": "Systeme"
+     "allouee_a": "Aircraft"
     },
     {
      "id": "FCT-013",
@@ -141,7 +141,7 @@
      "id": "FCT-018",
      "nom": "Perform Maintenance, Configuration and Test Operations",
      "parent": null,
-     "allouee_a": "Systeme"
+     "allouee_a": "Ground Operator"
     },
     {
      "id": "FCT-022",

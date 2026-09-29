@@ -11,10 +11,10 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
-from sf3.reparation import charger_json, compter, reparer
+from sf3.reparation import charger_json, compter, reparer, retablir_textes_fournis
 from sf3.etat import Decision, EtatSRD, Scenario
 from . import prompts
-from .llm import extraire_json
+from .llm import extraire_json, reponse_tronquee
 
 
 class EtatGraphe(TypedDict, total=False):
@@ -25,8 +25,11 @@ class EtatGraphe(TypedDict, total=False):
     sortie_exigences: str       # réponse brute de l'agent Exigences
     anomalies: list[dict]       # dernier rapport SF3
     retour: str                 # message de correction renvoyé aux agents
-    corrections: int            # tours de correction consommés (contrôles + refus)
-    max_corrections: int
+    corrections: int            # tours de correction consommés (contrôles + refus), cumulés sur le run
+    max_corrections: int        # borne des corrections automatiques par cycle, et du nombre de refus
+    plafond: int                # valeur de corrections jusqu'à laquelle SF3 relance les agents (cycle en cours)
+    refus: int                  # refus de l'ingénieur
+    demande: str                # dernier commentaire de refus, rappelé aux agents pendant les corrections
     statut: str                 # en_cours | approuve | refuse | echec | exporte | export_incomplet
     fichiers: list[str]
     journal: Annotated[list[str], operator.add]
@@ -49,13 +52,14 @@ def qualifier(etat: EtatGraphe) -> dict:
         return {"statut": "echec", "journal": ["SF1 : S2 sans exigence fournie"]}
     if scenario is Scenario.S1 and not cas.get("besoin", "").strip():
         return {"statut": "echec", "journal": ["SF1 : S1 sans consigne"]}
-    maj = {"statut": "en_cours", "corrections": 0, "retour": "", "importe": None,
-           "max_corrections": etat.get("max_corrections", 3)}
+    borne = etat.get("max_corrections", 3)
+    maj = {"statut": "en_cours", "corrections": 0, "retour": "", "importe": None, "max_corrections": borne,
+           "plafond": borne, "refus": 0, "demande": ""}
     if scenario is Scenario.S3:
         try:
             srd = importer_modele(cas.get("modele_entree", ""))
-        except (OSError, ValueError) as e:
-            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {e}"]}
+        except Exception as e:   # fichier absent, XML cassé (lxml : SyntaxError), JSON invalide, pas un modèle
+            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {type(e).__name__} : {e}"]}
         srd.scenario, srd.besoin = scenario, cas.get("besoin", srd.besoin)
         maj["importe"] = srd.model_dump(mode="json")
         resume = (f"{len(srd.capacites)} capacités, {len(srd.fonctions)} fonctions, "
@@ -92,27 +96,42 @@ def appeler(llm, messages: list, agent: str) -> tuple[str, dict]:
     """Renvoie le JSON extrait et les tokens consommés (mesurés si le fournisseur les donne, sinon estimés).
     Si le modèle a une petite fenêtre de contexte, 'alerte' signale un risque de prompt coupé."""
     limite = limite_contexte(llm)
-    estime_entree = sum(len(m.content) for m in messages) // 4
-    reponse = llm.invoke(messages)
+    caracteres = sum(len(m.content) for m in messages)
+    try:
+        reponse = llm.invoke(messages)
+    except Exception as e:
+        reponse = reponse_tronquee(e)   # texte partiel : SF3 en fera une anomalie de format corrigeable
+        if reponse is None:
+            raise
+    texte = reponse.text   # contenu en liste (modèles qui raisonnent) : seules les parties texte
     usage = getattr(reponse, "usage_metadata", None) or {}
     if usage.get("input_tokens") is not None:
         conso = {"agent": agent, "entree": usage["input_tokens"], "sortie": usage.get("output_tokens", 0),
                  "estime": False}
     else:   # environ 4 caractères par token : ordre de grandeur pour le faux LLM
-        conso = {"agent": agent, "entree": sum(len(m.content) for m in messages) // 4,
-                 "sortie": len(reponse.content) // 4, "estime": True}
-    if limite and estime_entree + MARGE_SORTIE > limite:
-        conso["alerte"] = (f"prompt d'environ {estime_entree} tokens pour un contexte de {limite} : "
+        conso = {"agent": agent, "entree": caracteres // 4, "sortie": len(texte) // 4, "estime": True}
+    # contexte des modèles locaux : 3 caractères par token, estimation prudente (4 sous-estime le français)
+    if limite and caracteres // 3 + MARGE_SORTIE > limite:
+        conso["alerte"] = (f"prompt d'environ {caracteres // 3} tokens pour un contexte de {limite} : "
                            "risque de troncature, augmenter OLLAMA_NUM_CTX")
-    return extraire_json(reponse.content), conso
+    if (reponse.response_metadata or {}).get("finish_reason") == "length":
+        conso["alerte"] = "réponse coupée par la limite de sortie du modèle : correction demandée"
+    return extraire_json(texte), conso
 
 
 # SF2 : agents SA et Exigences
+def pour_llm(etat: dict, champs: tuple[str, ...]) -> dict:
+    """Extrait des champs à montrer au LLM, sans uuid_capella ni source : le code les réinjecte (reinjecter_import),
+    et ils faisaient près de la moitié des tokens d'un modèle S3."""
+    return {k: [{c: v for c, v in e.items() if c not in ("uuid_capella", "source")} if isinstance(e, dict) else e
+                for e in etat.get(k, [])] for k in champs}
+
+
 def agent_sa(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
-        precedent = {k: etat["etat"][k] for k in CHAMPS_SA}
-    existant = {k: etat["importe"][k] for k in CHAMPS_SA} if etat.get("importe") else None
+        precedent = pour_llm(etat["etat"], CHAMPS_SA)
+    existant = pour_llm(etat["importe"], CHAMPS_SA) if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_SA),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
     texte, conso = appeler(llm, msg, "SA")
@@ -123,10 +142,12 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
 def agent_exigences(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
-        precedent = {k: etat["etat"][k] for k in CHAMPS_EXIGENCES}
+        precedent = pour_llm(etat["etat"], CHAMPS_EXIGENCES)
+    # S3 : exigences, liens et contraintes du modèle d'entrée, sans quoi l'agent les perd ou réutilise leurs IDs
+    existant = pour_llm(etat["importe"], CHAMPS_EXIGENCES) if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
-                                                      precedent))]
+                                                      precedent, existant))]
     texte, conso = appeler(llm, msg, "EXIGENCES")
     return {"sortie_exigences": texte, "consommation": [conso],
             "journal": ["SF2 : agent Exigences"] + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
@@ -139,17 +160,36 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
     base = dict(etat["etat"] or {"scenario": etat["cas"]["scenario"]})
     notes: list[str] = []
     for cle, champs in (("sortie_sa", CHAMPS_SA), ("sortie_exigences", CHAMPS_EXIGENCES)):
+        texte = etat.get(cle) or ""
         try:
-            d, n = charger_json(etat.get(cle) or "")
+            d, n = charger_json(texte)
         except json.JSONDecodeError as e:
-            return None, Rapport([Anomalie("structure", "FORMAT", cle, f"JSON invalide : {e}")]), notes
+            coupe = not texte.rstrip().endswith("}")   # objet jamais refermé : réponse coupée par la limite
+            conseil = " ; réponse coupée avant la fin : produis un JSON plus court (noms concis)" if coupe else ""
+            return None, Rapport([Anomalie("structure", "FORMAT", cle, f"JSON invalide : {e}{conseil}")]), notes
         if not isinstance(d, dict):
             return None, Rapport([Anomalie("structure", "FORMAT", cle, "objet JSON attendu")]), notes
+        if not set(champs) & set(d):
+            # {"modele_sa": {...}} : un seul objet qui porte les clés attendues, déballé sans ambiguïté
+            dedans = [v for v in d.values() if isinstance(v, dict) and set(champs) & set(v)]
+            if len(d) != 1 or len(dedans) != 1:
+                return None, Rapport([Anomalie("structure", "FORMAT", cle,
+                                               f"clés attendues absentes : {', '.join(champs)}")]), notes
+            n.append(f"objet {next(iter(d))!r} imbriqué déballé")
+            d = dedans[0]
         notes += [f"{cle} : {x}" for x in n]
         base.update({k: d.get(k, []) for k in champs})
         if cle == "sortie_sa" and isinstance(d.get("titre"), str) and d["titre"].strip():
             base["titre"] = d["titre"].strip()[:80]   # nom du projet Capella (sujet_projet)
     notes += reparer(base)
+    notes += retablir_textes_fournis(base, etat["cas"].get("exigences_fournies", []))
+    # l'uuid Capella d'un élément vient du modèle importé, jamais du LLM : un uuid recopié ferait « reprendre » à
+    # l'export un autre élément du modèle (S3), au lieu de créer le nouveau
+    for champ in (*CHAMPS_SA, "exigences", "contraintes"):
+        for e in base.get(champ) or []:
+            if isinstance(e, dict):
+                e.pop("uuid_capella", None)
+                e.pop("source", None)
     if etat.get("importe"):
         reinjecter_import(base, etat["importe"])
     srd, rapport = charger(json.dumps(base))
@@ -171,13 +211,18 @@ def controle(etat: EtatGraphe) -> dict:
     deja: set[tuple[str, str]] = set()
     if srd is not None:
         importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
-        rapport = controler(srd, importe=importe, fournies=len(etat["cas"].get("exigences_fournies", [])))
+        rapport = controler(srd, importe=importe, fournies=etat["cas"].get("exigences_fournies", []))
         if importe is not None:   # S3 : défauts déjà présents dans le modèle d'entrée
             deja = {(a.code, a.element) for a in controler(importe).anomalies}
-    nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja])
+    # un défaut préexistant de traçabilité est montré à l'ingénieur sans boucle ; un défaut de structure, lui, ne
+    # peut pas être écrit dans Capella : il est à corriger même s'il vient du modèle d'entrée
+    nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja or a.niveau == "structure"])
+    retour = nouvelles.pour_agent()
+    if retour and etat.get("demande"):   # sinon la correction automatique ferait oublier la demande de l'ingénieur
+        retour += f"\n\nRappel de la demande de l'ingénieur, toujours à respecter : {etat['demande']}"
     maj: dict[str, Any] = {
         "anomalies": [asdict(a) | {"preexistante": (a.code, a.element) in deja} for a in rapport.anomalies],
-        "retour": nouvelles.pour_agent(),
+        "retour": retour,
         "journal": [f"SF3 : {len(nouvelles.anomalies)} anomalie(s)"
                     + (" dont bloquantes" if nouvelles.bloquant else "")
                     + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]
@@ -207,9 +252,15 @@ def validation_humaine(etat: EtatGraphe) -> dict:
     if verdict == "accord":
         maj["statut"] = "approuve"
     else:
+        # chaque refus ouvre un nouveau cycle de corrections automatiques : sinon, quand SF3 a épuisé la borne,
+        # le premier refus arrêtait le run sans rappeler les agents ; les refus ont leur propre borne
+        refus = etat.get("refus", 0) + 1
         maj["corrections"] = etat["corrections"] + 1
+        maj["plafond"] = maj["corrections"] + etat["max_corrections"]
+        maj["refus"] = refus
+        maj["demande"] = commentaire
         maj["retour"] = f"Refus de l'ingénieur : {commentaire}"
-        maj["statut"] = "refuse" if maj["corrections"] > etat["max_corrections"] else "en_cours"
+        maj["statut"] = "refuse" if refus > etat["max_corrections"] else "en_cours"
     return maj
 
 
@@ -290,18 +341,20 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
                 titre = None if srd.scenario is Scenario.S3 else (
                     srd.titre or nom.rsplit("_", 1)[0].replace("_", " ").capitalize())
                 rap = exporter(srd, modele, dossier, nom=nom, titre=titre)
-        except (ValueError, FileExistsError) as e:
-            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} impossible : {e}")
+        except Exception as erreur:   # toute erreur d'écriture : l'état approuvé est tout de même enregistré
+            detail = str(erreur) if isinstance(erreur, ValueError | FileExistsError) else \
+                f"{type(erreur).__name__} : {erreur}"
+            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} impossible : {detail}")
             statut = "export_incomplet"
         else:
-            for e in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences,
-                      *srd.contraintes]:
-                e.uuid_capella = rap.uuids.get(e.id, e.uuid_capella)
+            for el in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences,
+                       *srd.contraintes]:
+                el.uuid_capella = rap.uuids.get(el.id, el.uuid_capella)
             fichiers.append(rap.modele)
             if rap.sauvegarde:
                 journal.append(f"SF5 : sauvegarde du projet avant import direct : {rap.sauvegarde}")
-            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, {rap.repris} repris, "
-                           f"relecture {'OK' if rap.ok else 'KO'}")
+            journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, "
+                           f"{rap.repris} repris, relecture {'OK' if rap.ok else 'KO'}")
             journal += [f"SF5 : {err}" for err in rap.erreurs]
             if not rap.ok:
                 statut = "export_incomplet"
@@ -315,5 +368,5 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     spec = dossier / "specification.md"
     json_.write_text(srd.model_dump_json(indent=2), encoding="utf-8")
     spec.write_text(specification_markdown(srd), encoding="utf-8")
-    return {"statut": statut, "fichiers": [str(json_), str(spec)] + fichiers,
-            "journal": journal + ["SF5 : export"]}
+    return {"statut": statut, "fichiers": [str(json_), str(spec), *fichiers],
+            "journal": [*journal, "SF5 : export"]}

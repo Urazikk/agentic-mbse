@@ -15,7 +15,8 @@ chaque capacité implique au moins une fonction ; les fonctions sont nommées pa
 
 
 def utilisateur(cas: dict, modele: str | None = None) -> str:
-    exig = "\n".join(f"- {e}" for e in cas.get("exigences_fournies", []))
+    # numérotées REQ-001... comme dans la chaîne : la couverture des exigences se mesure par identifiant
+    exig = "\n".join(f"- REQ-{i:03d} : {e}" for i, e in enumerate(cas.get("exigences_fournies", []), 1))
     txt = (f"Scénario {cas['scenario']}.\nBesoin : {cas['besoin']}\n"
            f"Exigences système fournies :\n{exig or '(aucune)'}\n")
     if modele:

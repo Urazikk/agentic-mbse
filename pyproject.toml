@@ -1,0 +1,27 @@
+# Configuration des outils de qualité (le projet n'est pas un paquet installable).
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["sorties", "benchmark/resultats"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, bugbear, modernisation, simplifications, erreurs pylint et règles propres à ruff
+select = ["E", "F", "W", "B", "UP", "C4", "SIM", "PIE", "RUF", "PLE", "PLW"]
+ignore = [
+    "E741",                          # « l » pour un lien exigence-fonction : convention du dépôt
+    "RUF001", "RUF002", "RUF003",    # typographie française (« », ’, espaces insécables) voulue
+    "B905",                          # zip(a, a[1:]) : longueurs différentes par construction
+    "UP042",                         # Scenario(str, Enum) : contrat de l'état partagé, laissé tel quel
+    "SIM108",                        # ternaires : lisibilité au cas par cas
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E702"]                 # données de test compactes
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # avertissements internes de capellambse 0.8 (dépendance figée, voir sf5/export_capella.py)
+    "ignore::DeprecationWarning:capellambse.*",
+    "ignore:.*is deprecated, use.*:DeprecationWarning",
+]
