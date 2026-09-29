@@ -76,3 +76,29 @@ def test_lire_saisie_dictee_en_echec_garde_le_texte():
         raise voix.DicteeImpossible("dictée indisponible")
     assert voix.lire(_saisie("Drone.", b"RIFF"), echec) == ("Drone.", "dictée indisponible")
     assert voix.lire(_saisie(audio=b"RIFF"), echec) == (None, "dictée indisponible")
+
+
+def test_transcription_cas_limites(monkeypatch):
+    """429 jusqu'au dernier essai, réponse 200 qui n'est pas du JSON, texte nul : message lisible, pas d'exception
+    brute."""
+    import requests
+
+    class Reponse:
+        def __init__(self, code, corps):
+            self.status_code, self._corps, self.text = code, corps, str(corps)
+
+        def json(self):
+            if isinstance(self._corps, Exception):
+                raise self._corps
+            return self._corps
+    monkeypatch.setenv("MISTRAL_API_KEY", "x")
+    monkeypatch.setattr(voix.time, "sleep", lambda s: None)
+    for reponse, attendu in [(Reponse(429, {}), "quota"), (Reponse(200, ValueError("html")), "illisible"),
+                             (Reponse(200, {"text": None}), "rien n'a été compris")]:
+        monkeypatch.setattr(requests, "post", lambda *a, r=reponse, **k: r)
+        with pytest.raises(voix.DicteeImpossible, match=attendu):
+            voix.transcrire(b"RIFF")
+
+
+def test_pas_de_coupure_apres_une_abreviation():
+    assert voix.en_lignes("M. Dupont valide. Le système doit voler.") == "M. Dupont valide.\nLe système doit voler."

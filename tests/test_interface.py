@@ -127,7 +127,8 @@ def test_suivi_des_etapes(tmp_path):
 
 def test_schema_de_la_sa():
     etat = {"fonctions": [{"id": "FCT-001", "nom": "Se localiser", "allouee_a": "Systeme"},
-                          {"id": "FCT-002", "nom": "Calculer la \"position\"", "parent": "FCT-001", "allouee_a": "Systeme"},
+                          {"id": "FCT-002", "nom": "Calculer la \"position\"", "parent": "FCT-001",
+                           "allouee_a": "Systeme"},
                           {"id": "FCT-003", "nom": "Piloter", "allouee_a": "Opérateur"}],
             "echanges": [{"id": "EXC-001", "nom": "Consigne", "source_fct": "FCT-003", "cible_fct": "FCT-001"},
                          {"id": "EXC-002", "nom": "Fantôme", "source_fct": "FCT-009", "cible_fct": "FCT-001"}],
@@ -159,7 +160,8 @@ def test_schema_replie_sur_les_fonctions_principales():
     r = session.replier(etat)
     assert [f["id"] for f in r["fonctions"]] == ["FCT-001", "FCT-004"]
     assert r["fonctions"][0]["nom"] == "Naviguer (+2 sous-fonctions)"
-    assert [(x["source_fct"], x["cible_fct"], x["nom"]) for x in r["echanges"]] == [("FCT-001", "FCT-004", "2 échanges")]
+    echanges = [(x["source_fct"], x["cible_fct"], x["nom"]) for x in r["echanges"]]
+    assert echanges == [("FCT-001", "FCT-004", "2 échanges")]
     assert r["chaines"][0]["fonctions"] == ["FCT-001", "FCT-004"]
     dot = session.schema_dot(etat, "CHN-001", detail=False)
     assert "cluster_FCT" not in dot and "Interne" not in dot and "penwidth=2.2" in dot
@@ -173,3 +175,103 @@ def test_accord_formule_librement_dans_le_chat(tmp_path, monkeypatch):
     assert not at.exception
     assert session.lire(run_id)["statut"] == "exporte"
     assert any(m.markdown and m.markdown[0].value == "Ok, c'est bon." for m in at.chat_message)
+
+
+@pytest.mark.parametrize("message, accord", [("oui ?", False), ("C'est bon ?", False), ("ok ?", False),
+                                             ("Super !", True), ("Très bien.", True), ("pas bien", False)])
+def test_une_question_n_est_jamais_un_accord(message, accord):
+    assert session.est_accord(message) is accord
+
+
+def test_politesse_et_heuristique_du_premier_message():
+    assert session.est_politesse("Merci beaucoup !") and session.est_politesse("ok")
+    assert not session.est_politesse("Un drone qui inspecte les ponts")
+    # une phrase unique avec « doit » est une consigne ; « -40 °C » ou « **Contexte** » ne sont pas des puces
+    assert session.cas_depuis_message("Je veux un drone qui doit inspecter des ponts.")["scenario"] == "S1"
+    cas = session.cas_depuis_message("**Contexte**\n- Le système doit voler.\n-40 °C à +60 °C en opération")
+    assert cas["exigences_fournies"] == ["Le système doit voler."]
+    assert "-40 °C" in cas["besoin"] and "**Contexte**" in cas["besoin"]
+
+
+def test_run_interrompu_puis_poursuivi_et_lecture_sans_cle(tmp_path, monkeypatch):
+    """Page rechargée ou message envoyé pendant le travail des agents : le run s'arrête entre deux étapes, puis
+    est poursuivi là où il s'était arrêté. lire() et etat_run() n'appellent aucun agent : pas de clé nécessaire."""
+    class Coupure(Exception):
+        pass
+
+    def couper(ligne):
+        if ligne.startswith("Agent SA"):
+            raise Coupure
+    runs = []
+    with pytest.raises(Coupure):
+        session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path, suivi=couper, au_depart=runs.append)
+    run_id = runs[0]
+    assert session.etat_run(run_id, tmp_path) == "interrompu"
+    session.poursuivre(run_id, tmp_path)
+    assert session.etat_run(run_id, tmp_path) == "en_pause"
+    meta = tmp_path / "reprise" / f"{run_id}.json"
+    meta.write_text(meta.read_text(encoding="utf-8").replace('"faux"', '"codestral"'), encoding="utf-8")
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    assert session.lire(run_id, tmp_path)["en_pause"]   # lecture sans clé API
+    assert session.etat_run("inexistant", tmp_path) == "inconnu"
+
+
+def test_archive_de_la_copie_capella(tmp_path):
+    pytest.importorskip("capellambse")
+    import io
+    import zipfile
+    run_id = session.lancer("drone_s2_provisoire", "faux", modele=session.MODELES["modèle Capella vide"],
+                            sortie=tmp_path)
+    session.decider(run_id, "accord", sortie=tmp_path)
+    aird = next(f for f in session.lire(run_id, tmp_path)["fichiers"] if f.endswith(".aird"))
+    noms = zipfile.ZipFile(io.BytesIO(session.archive_copie(aird))).namelist()
+    assert {pathlib.Path(n).suffix for n in noms} >= {".aird", ".capella", ".afm"}
+
+
+def _app(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).resolve().parent.parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    at.selectbox(key="llm").set_value("faux").run()
+    return at
+
+
+def test_merci_apres_export_ne_relance_rien_et_deux_exports(tmp_path, monkeypatch):
+    """Après un export, « merci » ne lance pas de nouvelle analyse (appel LLM) ; deux exports dans la même
+    conversation ne provoquent pas de clé de widget en double (StreamlitDuplicateElementKey)."""
+    at = _app(tmp_path, monkeypatch)
+    for _ in range(2):
+        at.chat_input[0].set_value("Drone.\n- Le système doit voler.\n- Le système doit filmer.").run()
+        at.chat_input[0].set_value("ok").run()
+        assert not at.exception
+    runs = list((tmp_path / "reprise").glob("????????.json"))
+    at.chat_input[0].set_value("merci").run()
+    assert not at.exception
+    assert list((tmp_path / "reprise").glob("????????.json")) == runs
+    assert "Ce run est terminé" in at.chat_message[-1].markdown[0].value
+
+
+def test_rechargement_de_la_page_retrouve_la_proposition(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Drone.\n- Le système doit voler.\n- Le système doit filmer.").run()
+    run_id = at.session_state["run_id"]
+    assert at.query_params["run"] == [run_id]
+    recharge = AppTest.from_file("../interface/app.py", default_timeout=60)
+    recharge.query_params["run"] = run_id
+    recharge.run()
+    assert not recharge.exception
+    assert recharge.session_state["run_id"] == run_id
+    assert any(b.key and b.key.startswith("valider-") for b in recharge.button)
+
+
+def test_cles_du_terminal_non_effacees_par_un_env_vide(tmp_path, monkeypatch):
+    """Le .env créé depuis .env.exemple contient « MISTRAL_API_KEY= » : une clé exportée dans le terminal reste."""
+    import dotenv
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-du-terminal")
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda *a, **k: {"MISTRAL_API_KEY": "", "AUTRE_CLE": "x"})
+    _app(tmp_path, monkeypatch)
+    import os
+    assert os.environ["MISTRAL_API_KEY"] == "cle-du-terminal" and os.environ["AUTRE_CLE"] == "x"
+    monkeypatch.delenv("AUTRE_CLE")

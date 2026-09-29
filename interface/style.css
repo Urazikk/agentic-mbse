@@ -1,6 +1,7 @@
 /* Habillage de l'interface, d'après la maquette Claude Design (palette inspirée de Thales).
-   Couleurs de base dans .streamlit/config.toml ; ici, ce que le thème Streamlit ne couvre pas. */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+   Couleurs de base dans .streamlit/config.toml ; ici, ce que le thème Streamlit ne couvre pas.
+   Aucune police téléchargée : le seul appel sortant du projet est le LLM (IBM Plex si elle est installée,
+   sinon la police du système). Sélecteurs de Streamlit 1.64 (listes et onglets react-aria). */
 
 :root {
   --marine: #242A75;
@@ -15,26 +16,29 @@
 
 /* Police sur le texte seulement : les icônes Material gardent leur propre police */
 .stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp label, .stApp li, .stApp input, .stApp textarea,
-.stApp button p, .stApp [data-baseweb="select"] div, .stApp [data-baseweb="tab"] p, .accueil, .scenario, .marque {
-  font-family: 'IBM Plex Sans', sans-serif;
+.stApp button p, .stApp [data-testid="stTab"] p, .accueil, .scenario, .marque {
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-code, .stCode, [data-testid="stCaptionContainer"] code { font-family: 'IBM Plex Mono', monospace; }
+code, .stCode, [data-testid="stCaptionContainer"] code {
+  font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
 
 /* Barre latérale bleu marine */
 [data-testid="stSidebar"] { background: var(--marine); }
 [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] b,
 [data-testid="stSidebar"] input, [data-testid="stSidebar"] svg { color: #FFFFFF; }
-[data-testid="stSidebar"] [data-baseweb="select"] svg { fill: #FFFFFF; }
-[data-testid="stSidebar"] [data-baseweb="select"] div { background: #1B205E; }
 [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {
   font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: #9AA3DD;
 }
 [data-testid="stSidebar"] label p { color: #D5D9F3; font-size: 13px; }
-[data-testid="stSidebar"] [data-baseweb="select"] > div,
-[data-testid="stSidebar"] [data-baseweb="input"] > div,
+[data-testid="stSidebar"] .react-aria-ComboBox [role="group"],
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"],
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"],
 [data-testid="stSidebar"] input {
   background: #1B205E; border-color: var(--marine-bord); color: #FFFFFF;
 }
+[data-testid="stSidebar"] .react-aria-ComboBox button { color: #FFFFFF; }
+[data-testid="stSidebar"] :focus-visible { outline: 2px solid #7FC4EE; outline-offset: 2px; }
 [data-testid="stSidebar"] [data-testid="stNumberInputContainer"] button { background: #1B205E; }
 [data-testid="stSidebar"] .stButton button {
   background: var(--marine-clair); border: 1px solid var(--marine-bord); border-radius: 10px; width: 100%;
@@ -72,9 +76,10 @@ h1 { color: var(--marine); font-weight: 600; letter-spacing: -0.4px; }
 [data-testid="stMetricValue"] { color: var(--marine); font-weight: 600; }
 
 /* Onglets et tableaux */
-.stTabs [data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid var(--bord); }
-.stTabs [aria-selected="true"] { color: var(--marine); font-weight: 600; }
-.stTabs [data-baseweb="tab-highlight"] { background: var(--action); height: 3px; }
+.stTabs [role="tablist"] { gap: 4px; border-bottom: 1px solid var(--bord); }
+.stTabs [data-testid="stTab"][aria-selected="true"] {
+  color: var(--marine); font-weight: 600; box-shadow: inset 0 -3px 0 var(--action);
+}
 [data-testid="stDataFrame"] { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; }
 
 /* Boutons de téléchargement et saisie */
@@ -96,6 +101,17 @@ h1 { color: var(--marine); font-weight: 600; letter-spacing: -0.4px; }
 .marque b { font-size: 18px; font-weight: 600; display: block; }
 .marque small { font-size: 12px; color: #B9C0E8 !important; }
 @media (max-width: 720px) { .scenarios { grid-template-columns: 1fr; } }
+/* Téléphone : les six chiffres de la proposition sur deux lignes de trois, au lieu d'une colonne de 1 200 px */
+@media (max-width: 640px) {
+  [class*="st-key-chiffres-"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap; gap: 8px; }
+  [class*="st-key-chiffres-"] [data-testid="stColumn"] {
+    flex: 1 1 calc(33% - 8px) !important; min-width: calc(33% - 8px) !important;
+  }
+  [class*="st-key-chiffres-"] [data-testid="stMetric"] { padding: 8px 10px; }
+  [class*="st-key-chiffres-"] [data-testid="stMetricValue"] { font-size: 1.4rem; }
+  .accueil { margin-top: 1rem; }
+  .accueil h1 { font-size: 28px; }
+}
 
 /* Décision sous la dernière proposition : valider (bleu d'action, plein) ou demander une correction (contour marine) */
 [class*="st-key-decision-"] { margin-top: 0.75rem; }

@@ -183,6 +183,11 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
     return Rapport(anos)
 
 
+def _normal(element: object, champ: str) -> str:
+    """Valeur d'un champ, espaces normalisés (un double espace n'est pas une modification)."""
+    return " ".join(str(getattr(element, champ)).split())
+
+
 def controler_conservation(etat: EtatSRD, importe: EtatSRD) -> list[Anomalie]:
     """S3 : l'agent complète le modèle, il ne supprime aucun élément existant ni aucun lien exigence-fonction, et
     ne change pas le texte d'une exigence ou d'une contrainte importée (niveau traçabilité). Un élément importé
@@ -201,7 +206,7 @@ def controler_conservation(etat: EtatSRD, importe: EtatSRD) -> list[Anomalie]:
             # devient mère et les extrémités d'un échange rebranché sont écrites) : ces changements n'iraient pas
             # dans Capella
             changes = [c for c in ("nom", "texte", "parent", "allouee_a")
-                       if hasattr(e, c) and " ".join(str(getattr(e, c)).split()) != " ".join(str(getattr(p, c)).split())]
+                       if hasattr(e, c) and _normal(e, c) != _normal(p, c)]
             if changes:
                 anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_MODIFIE", e.id,
                                      f"{', '.join(changes)} différent(s) du modèle d'entrée ({e.nom}) : reprends "

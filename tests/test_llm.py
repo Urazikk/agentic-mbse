@@ -127,8 +127,8 @@ def test_reponse_tronquee_devient_une_anomalie_corrigeable(monkeypatch, tmp_path
                     rate_limiter=None)
     res = construire_graphe(llm, tmp_path).invoke({"cas": CAS}, {"configurable": {"thread_id": "t"}})
     assert "__interrupt__" in res and res["corrections"] == 1
-    assert res["consommation"][0] == {"agent": "SA", "entree": 1000, "sortie": 4096, "estime": False,
-                                      "alerte": "réponse coupée par la limite de sortie du modèle : correction demandée"}
+    alerte = "réponse coupée par la limite de sortie du modèle : correction demandée"
+    assert res["consommation"][0] == {"agent": "SA", "entree": 1000, "sortie": 4096, "estime": False, "alerte": alerte}
     # SA coupée : pas d'appel inutile à l'agent Exigences, l'agent SA est relancé avec le conseil de SF3
     assert appels == ["SA", "SA", "EXIGENCES"]
     assert "réponse coupée avant la fin" in prompts[1]

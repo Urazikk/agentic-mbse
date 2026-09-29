@@ -89,7 +89,7 @@ def test_import_direct_jamais_avec_un_accord_donne_a_l_avance(tmp_path, monkeypa
         monkeypatch.setattr(sys, "argv", base + options)
         with pytest.raises(SystemExit, match="jamais à l'avance"):
             run.main()
-    monkeypatch.setattr(sys, "argv", base + ["--differer"])
+    monkeypatch.setattr(sys, "argv", [*base, "--differer"])
     with pytest.raises(SystemExit) as fin:
         run.main()
     assert fin.value.code == 0

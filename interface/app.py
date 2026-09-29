@@ -5,9 +5,12 @@ avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). S
 « Valider et exporter » vaut accord et déclenche l'export ; « Demander une correction » ouvre un commentaire
 transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, tout autre message est un refus.
 Rien n'est écrit sans accord.
+Le run courant est noté dans l'adresse de la page (?run=...) : après un rechargement, la conversation reprend
+sur lui ; un run interrompu (page rechargée, message envoyé pendant le travail des agents) est poursuivi.
 """
 from __future__ import annotations
 import base64
+import os
 import pathlib
 import sys
 
@@ -15,27 +18,31 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # lanc
 
 from contextlib import nullcontext
 import streamlit as st
-from dotenv import load_dotenv
-from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
+from dotenv import dotenv_values
+from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT, resoudre
 from interface import session, voix
 
-load_dotenv(override=True)   # une clé ajoutée à .env est prise en compte sans redémarrer
+# Une clé ajoutée à .env est prise en compte sans redémarrer ; une valeur vide de .env (« MISTRAL_API_KEY= » du
+# modèle .env.exemple) n'efface pas une clé exportée dans le terminal
+for _cle, _valeur in dotenv_values(session.RACINE / ".env").items():
+    if _valeur:
+        os.environ[_cle] = _valeur
 st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:", layout="wide")
 ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénario S1) ou collez ses exigences, "
            "une par ligne (« - Le système doit ... », scénario S2). Vous pouvez aussi partir d'un cas prêt "
            "dans le panneau de gauche. Je propose l'analyse système (SA) et les exigences reliées à leurs "
            "fonctions ; rien n'est écrit sans votre accord.")
 STYLE = pathlib.Path(__file__).with_name("style.css")
-LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#7FC4EE" stroke-width="2">'
-        '<rect x="3" y="3" width="10" height="8" rx="2"/><rect x="19" y="3" width="10" height="8" rx="2"/>'
-        '<rect x="11" y="21" width="10" height="8" rx="2"/><path d="M8 11v5h16v-5M16 16v5"/></svg>')
+LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" '
+        'stroke="#7FC4EE" stroke-width="2"><rect x="3" y="3" width="10" height="8" rx="2"/>'
+        '<rect x="19" y="3" width="10" height="8" rx="2"/><rect x="11" y="21" width="10" height="8" rx="2"/>'
+        '<path d="M8 11v5h16v-5M16 16v5"/></svg>')
 SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je déduis la SA."),
              ("S2", "Partir des exigences", "Collez-les, une par ligne : « - Le système doit ... »."),
              ("S3", "Compléter un modèle", "Cas prêts aida_s3 et ife_s3 dans le panneau de gauche.")]
+TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
+           "« Nouvelle conversation » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
-
-if "messages" not in st.session_state:
-    st.session_state.messages = [{"role": "assistant", "texte": ACCUEIL}]
 
 
 def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False) -> None:
@@ -44,6 +51,22 @@ def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = Fa
     etapes = st.session_state.pop("etapes", []) if role == "assistant" else []
     st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
                                       "vue": session.lire(run_id) if run_id else None, "dicte": dicte})
+
+
+def noter_run(run_id: str) -> None:
+    """Run courant, gardé dans la session et dans l'adresse de la page (reprise après rechargement)."""
+    st.session_state.run_id = run_id
+    st.query_params["run"] = run_id
+
+
+if "messages" not in st.session_state:
+    st.session_state.messages = [{"role": "assistant", "texte": ACCUEIL}]
+    repris = st.query_params.get("run")
+    etat_repris = session.etat_run(repris) if repris else "inconnu"
+    if etat_repris != "inconnu":   # page rechargée : on retrouve le run
+        st.session_state.run_id = repris
+        if etat_repris != "interrompu":   # un run interrompu est poursuivi plus bas
+            dire("assistant", "Conversation reprise après le rechargement de la page.", repris)
 
 
 def montrer_tout_de_suite(texte: str, dicte: bool = False) -> None:
@@ -55,28 +78,58 @@ def montrer_tout_de_suite(texte: str, dicte: bool = False) -> None:
             st.caption(":material/mic: dicté au micro")
 
 
+@st.fragment
 def afficher_schema(etat: dict, cle: str) -> None:
-    """Schéma de la SA (Système, acteurs, échanges) ; une chaîne choisie est mise en évidence."""
+    """Schéma de la SA (Système, acteurs, échanges) ; une chaîne choisie est mise en évidence. Fragment : changer
+    de chaîne ou de niveau de détail ne redessine que le schéma, pas toute la conversation."""
     chaines = {f'{c["id"]} {c["nom"]}': c["id"] for c in etat.get("chaines", [])}
     gauche, droite = st.columns([3, 2])
-    choix = gauche.selectbox("Mettre en évidence une chaîne fonctionnelle", ["aucune", *chaines], key=f"chaine-{cle}")
+    choix = gauche.selectbox("Mettre en évidence une chaîne fonctionnelle", ["aucune", *chaines],
+                             key=f"chaine-{cle}")
     detail = droite.toggle("Afficher les sous-fonctions", key=f"detail-{cle}",
                            value=len(etat.get("fonctions", [])) <= session.SEUIL_DETAIL)
     st.graphviz_chart(session.schema_dot(etat, chaines.get(choix), detail), width="stretch")
-    st.caption("Cadres : Système et acteurs ; cadre pointillé : fonction décomposée ; flèches : échanges fonctionnels.")
+    st.caption("Cadres : Système et acteurs ; cadre pointillé : fonction décomposée ; "
+               "flèches : échanges fonctionnels.")
 
 
-def afficher_run(v: dict, cle_bulle: str = "") -> None:
+def afficher_telechargements(v: dict, cle_bulle: str) -> None:
+    """Fichiers de l'export ; la copie Capella en zip (le .aird seul ne s'ouvre pas). Données lues seulement au
+    clic (pas à chaque réaffichage) et clé propre à la bulle (deux exports d'un même projet ne se heurtent pas)."""
+    for f in v["fichiers"]:
+        chemin = pathlib.Path(f)
+        if not chemin.is_file():
+            continue
+        if chemin.suffix == ".aird":
+            st.write(f"Copie Capella : `{chemin.parent}`")
+            st.download_button("Télécharger la copie Capella (.zip)", data=lambda c=chemin: session.archive_copie(c),
+                               file_name=f"{chemin.parent.name}.zip", on_click="ignore",
+                               key=f"dl-{cle_bulle}-{chemin.parent.name}.zip")
+        else:
+            st.download_button(f"Télécharger {chemin.name}", data=lambda c=chemin: c.read_bytes(),
+                               file_name=chemin.name, on_click="ignore", key=f"dl-{cle_bulle}-{chemin.name}")
+
+
+def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True) -> None:
+    """detail=False (propositions précédentes) : chiffres seulement, le détail à la demande ; on ne renvoie pas
+    au navigateur un schéma et six tableaux par bulle à chaque interaction."""
     if v["en_pause"]:
         etat, anomalies = v["pause"]["etat"], v["pause"]["anomalies"]
-        st.markdown(f"**Proposition à valider** ({v['corrections']} tour(s) de correction automatique)")
-        cols = st.columns(6)
-        for col, (titre, cle) in zip(cols, [("Capacités", "capacites"), ("Fonctions", "fonctions"),
-                                             ("Échanges", "echanges"), ("Chaînes", "chaines"),
-                                             ("Exigences", "exigences"), ("Contraintes", "contraintes")]):
-            col.metric(titre, len(etat.get(cle, [])))
+        st.markdown(f"**Proposition à valider** ({v['corrections']} tour(s) de correction, dont "
+                    f"{v.get('refus', 0)} à votre demande)")
+        with st.container(key=f"chiffres-{cle_bulle}"):   # clé : mise en page téléphone (style.css)
+            cols = st.columns(6)
+            for col, (titre, cle) in zip(cols, [("Capacités", "capacites"), ("Fonctions", "fonctions"),
+                                                 ("Échanges", "echanges"), ("Chaînes", "chaines"),
+                                                 ("Exigences", "exigences"), ("Contraintes", "contraintes")]):
+                col.metric(titre, len(etat.get(cle, [])))
+        if not detail and not st.toggle("Afficher le détail de cette proposition", key=f"voir-{cle_bulle}"):
+            return
+        nouvelles = [a for a in anomalies if not a.get("preexistante")]
         if anomalies:
-            st.warning(f"{len(anomalies)} anomalie(s) à arbitrer")
+            st.warning(f"{len(nouvelles)} anomalie(s) à arbitrer"
+                       + (f", plus {len(anomalies) - len(nouvelles)} déjà dans le modèle d'entrée"
+                          if len(nouvelles) < len(anomalies) else ""))
             st.dataframe([{"code": a["code"], "élément": a["element"], "message": a["message"],
                            "déjà dans le modèle d'entrée": "oui" if a.get("preexistante") else ""}
                           for a in anomalies], hide_index=True)
@@ -94,13 +147,7 @@ def afficher_run(v: dict, cle_bulle: str = "") -> None:
         for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
             if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")):
                 st.info(ligne.removeprefix("SF5 : "))
-        for f in v["fichiers"]:
-            chemin = pathlib.Path(f)
-            if chemin.is_file():
-                st.download_button(f"Télécharger {chemin.name}", chemin.read_bytes(), file_name=chemin.name,
-                                   key=f"dl-{chemin.parent.name}-{chemin.name}")
-            else:
-                st.write(f"Copie Capella écrite dans : `{chemin}`")
+        afficher_telechargements(v, cle_bulle)
     else:
         st.error(f"La chaîne s'est arrêtée (statut : {v['statut']}).")
         with st.expander("Journal"):
@@ -121,48 +168,63 @@ def executer(action, attente: str) -> None:
             action(suivi)
             statut.update(label="Terminé", state="complete", expanded=False)
     except Exception as e:
-        dire("assistant", f"Je n'ai pas pu aller au bout : {e}")
+        # run arrêté sur une erreur (quota, réseau) : pas de reprise automatique à chaque réaffichage
+        st.session_state.run_en_echec = st.session_state.get("run_id")
+        conseil = (" ; pour essayer sans clé, choisissez le LLM « faux » dans le panneau de gauche"
+                   if "absente" in str(e) else "")
+        dire("assistant", f"Je n'ai pas pu aller au bout : {e}{conseil}")
+
+
+def lancer(cas, texte: str) -> None:
+    """Nouveau run ; son identifiant est noté dès le départ (reprise possible si la page est rechargée)."""
+    avant = st.session_state.get("run_id")
+    executer(lambda suivi: session.lancer(cas, llm, chemin_modele, max_corr, en_place=en_place, suivi=suivi,
+                                          au_depart=noter_run),
+             "Agents SA et Exigences, contrôles SF3...")
+    if st.session_state.get("run_id") != avant and session.etat_run(st.session_state.run_id) != "interrompu":
+        dire("assistant", texte, st.session_state.run_id)
+
+
+def cle_disponible(nom: str) -> bool:
+    cle = resoudre(nom).get("cle")
+    return cle is None or bool(os.getenv(cle))
 
 
 with st.sidebar:
     logo = base64.b64encode(LOGO.encode()).decode()
-    st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div><b>Agentic MBSE</b><small>Analyse système ARCADIA</small></div></div>')
+    st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div>'
+            '<b>Agentic MBSE</b><small>Analyse système ARCADIA</small></div></div>')
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
-    llm = st.selectbox("LLM", choix_llm, index=choix_llm.index(PAR_DEFAUT), key="llm",
+    defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else "faux"   # sans clé : réponses enregistrées
+    llm = st.selectbox("LLM", choix_llm, index=choix_llm.index(defaut), key="llm",
                        help="faux : réponses enregistrées, sans réseau ni clé")
+    if llm != "faux" and not cle_disponible(llm):
+        st.caption(f"Clé {resoudre(llm)['cle']} absente de .env : choisir « faux » pour essayer sans clé.")
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")
     projet = st.text_input("Ou votre projet Capella (.aird)", key="projet",
                            help="Chemin du .aird de votre projet ; remplace le modèle choisi ci-dessus")
-    en_place = st.checkbox("Import direct dans ce projet", key="en_place", disabled=not projet,
-                           help="Après votre accord, le projet est sauvegardé puis modifié directement ; "
-                                "dans Capella, rafraîchir (F5) ou rouvrir le projet")
+    # case ignorée si le chemin est vidé : sinon l'import direct visait le modèle vide du dépôt
+    en_place = bool(projet.strip()) and st.checkbox(
+        "Import direct dans ce projet", key="en_place",
+        help="Après votre accord, le projet est sauvegardé puis modifié directement ; dans Capella, rafraîchir (F5) "
+             "ou rouvrir le projet")
     chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
     st.header("Cas prêts")
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
-        dire("user", f"Cas prêt : {cas_pret}")
-        executer(lambda suivi: st.session_state.update(run_id=session.lancer(cas_pret, llm, chemin_modele,
-                                                                        max_corr, en_place=en_place, suivi=suivi)),
-                 "Agents SA et Exigences, contrôles SF3...")
-        if st.session_state.get("run_id"):
-            dire("assistant", run_id=st.session_state.run_id)
+        st.session_state.cas_a_lancer = cas_pret   # lancé dans la zone principale, où le suivi est lisible
     if st.button("Nouvelle conversation", key="nouvelle"):
-        st.session_state.clear()
+        for cle in ("messages", "run_id", "etapes"):   # les réglages (LLM, modèle...) sont gardés
+            st.session_state.pop(cle, None)
+        st.query_params.clear()
         st.rerun()
-    if st.session_state.get("run_id"):
-        st.caption(f"Run {st.session_state.run_id} ; reprise en ligne de commande : "
-                   f"`python -m orchestration.run --reprendre {st.session_state.run_id}`")
-
-accueil = len(st.session_state.messages) == 1   # rien n'a encore été demandé : écran d'accueil
-if accueil:
-    st.html('<div class="accueil"><h1>Quel système analysons-nous ?</h1><p>Décrivez le besoin ou collez vos '
-            'exigences. Je propose les capacités, les fonctions et leurs échanges, et je relie chaque exigence '
-            'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
-            '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span></div>'
-                                                for c, t, d in SCENARIOS) + '</div>')
+    run_affiche = st.session_state.get("run_id")
+    if run_affiche and session.etat_run(run_affiche) == "en_pause":
+        st.caption(f"Run {run_affiche} ; reprise en ligne de commande : "
+                   f"`python -m orchestration.run --reprendre {run_affiche}`")
 
 
 def repondre(run_id: str, verdict: str, commentaire: str) -> None:
@@ -170,10 +232,18 @@ def repondre(run_id: str, verdict: str, commentaire: str) -> None:
     if verdict == "accord":
         executer(lambda suivi: session.decider(run_id, "accord", commentaire, suivi=suivi), "Export...")
         dire("assistant", run_id=run_id)
+        return
+    executer(lambda suivi: session.decider(run_id, "refus", commentaire, suivi=suivi),
+             "Correction par les agents...")
+    v = session.lire(run_id)
+    if v["en_pause"]:
+        reste = v["max_corrections"] - v["refus"]
+        avis = {0: " C'était la dernière demande de correction possible : un nouveau refus arrêtera le run.",
+                1: " Il reste une demande de correction possible."}.get(reste, "")
+        dire("assistant", "Correction prise en compte ; voici la nouvelle proposition." + avis, run_id)
     else:
-        executer(lambda suivi: session.decider(run_id, "refus", commentaire, suivi=suivi),
-                 "Correction par les agents...")
-        dire("assistant", "Correction prise en compte ; voici la nouvelle proposition.", run_id)
+        dire("assistant", "Le nombre maximal de demandes de correction est atteint : rien n'a été écrit. "
+             "Relancez une analyse avec vos précisions." if v["statut"] == "refuse" else "", run_id)
 
 
 def boutons_decision(run_id: str, i: int) -> tuple[str, str] | None:
@@ -201,9 +271,36 @@ def boutons_decision(run_id: str, i: int) -> tuple[str, str] | None:
     return None
 
 
-messages = [] if accueil else st.session_state.messages
+def lire_saisie(saisie) -> tuple[str | None, bool]:
+    """Texte du chat : écrit, ou dicté au micro (transcrit par interface.voix) et ajouté au texte écrit. Renvoie
+    aussi si la dictée a réussi ; une erreur de dictée est gardée pour être affichée après le réaffichage."""
+    audio = getattr(saisie, "audio", None) is not None
+    with st.spinner("Transcription de la dictée...") if audio else nullcontext():
+        texte, erreur = voix.lire(saisie)
+    if erreur:
+        st.session_state.erreur_dictee = erreur
+    return texte, audio and not erreur
+
+
+# Saisie lue avant l'affichage (la barre reste en bas de page) : l'écran d'accueil disparaît dès l'envoi
+saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier ou micro)",
+                       accept_audio=voix.disponible())
+message, dicte = lire_saisie(saisie)
+accueil = (len(st.session_state.messages) == 1 and not message and not st.session_state.get("cas_a_lancer")
+           and not st.session_state.get("run_id"))
+if accueil:
+    st.html('<div class="accueil"><h1>Quel système analysons-nous ?</h1><p>Décrivez le besoin ou collez vos '
+            'exigences. Je propose les capacités, les fonctions et leurs échanges, et je relie chaque exigence '
+            'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
+            '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span>'
+                                                '</div>' for c, t, d in SCENARIOS) + '</div>')
+if erreur := st.session_state.pop("erreur_dictee", None):
+    st.error(erreur)
+
+messages = [] if len(st.session_state.messages) == 1 and accueil else st.session_state.messages
 run_courant = st.session_state.get("run_id")
-# Boutons seulement sous la bulle la plus récente du run courant, et si elle montre une pause
+# Boutons seulement sous la bulle la plus récente du run courant, et si elle montre une pause ; les propositions
+# précédentes sont affichées en résumé
 dernier = max((i for i, m in enumerate(messages) if m.get("vue") and m.get("run_id") == run_courant), default=None)
 decision = None
 for i, m in enumerate(messages):
@@ -216,9 +313,26 @@ for i, m in enumerate(messages):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
         if m.get("vue"):
-            afficher_run(m["vue"], f"{m['run_id']}-{i}")
+            afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier)
             if i == dernier and m["vue"]["en_pause"]:
                 decision = boutons_decision(run_courant, i)
+
+# Run interrompu (page rechargée ou message envoyé pendant le travail des agents) : il est poursuivi. Un message
+# arrivé pendant ce travail n'est jamais pris pour une décision : l'ingénieur n'a pas encore vu la proposition.
+if run_courant and session.etat_run(run_courant) == "interrompu":
+    en_echec = st.session_state.get("run_en_echec") == run_courant
+    if not en_echec or st.button("Réessayer : reprendre le travail des agents", key=f"reessayer-{run_courant}",
+                                 icon=":material/refresh:"):
+        if message:
+            dire("user", message, dicte=dicte)
+            montrer_tout_de_suite(message, dicte)
+        st.session_state.pop("run_en_echec", None)
+        executer(lambda suivi: session.poursuivre(run_courant, suivi=suivi), "Reprise du travail des agents...")
+        if session.etat_run(run_courant) != "interrompu":
+            dire("assistant", "Travail des agents repris après une interruption"
+                 + (" ; votre message, arrivé pendant ce travail, n'est pas pris comme décision : répondez après "
+                    "avoir lu la proposition." if message else "."), run_courant)
+        st.rerun()
 
 if decision:   # raccourci équivalent au chat : « ok » ou refus commenté
     verdict, commentaire = decision
@@ -227,32 +341,23 @@ if decision:   # raccourci équivalent au chat : « ok » ou refus commenté
     repondre(run_courant, verdict, commentaire)
     st.rerun()
 
-def lire_saisie(saisie) -> str | None:
-    """Texte du chat : écrit, ou dicté au micro (transcrit par interface.voix) et ajouté au texte écrit."""
-    with st.spinner("Transcription de la dictée...") if getattr(saisie, "audio", None) is not None else nullcontext():
-        texte, erreur = voix.lire(saisie)
-    if erreur:
-        st.error(erreur)
-    return texte
+if cas_a_lancer := st.session_state.pop("cas_a_lancer", None):
+    dire("user", f"Cas prêt : {cas_a_lancer}")
+    montrer_tout_de_suite(f"Cas prêt : {cas_a_lancer}")
+    lancer(cas_a_lancer, "")
+    st.rerun()
 
-
-saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier ou micro)",
-                       accept_audio=True)
-if message := lire_saisie(saisie):
-    dicte = getattr(saisie, "audio", None) is not None
+if message:
     dire("user", message, dicte=dicte)
     montrer_tout_de_suite(message, dicte)
-    run_id = st.session_state.get("run_id")
-    en_pause = run_id and session.lire(run_id)["en_pause"]
-    if not en_pause:   # nouveau run à partir du message
+    etat = session.etat_run(run_courant) if run_courant else "inconnu"
+    if etat == "en_pause":
+        repondre(run_courant, "accord" if session.est_accord(message) else "refus", message)
+    elif etat == "termine" and session.est_politesse(message):   # « merci » : pas de nouvelle analyse
+        dire("assistant", TERMINE)
+    else:   # nouveau run à partir du message
         cas = session.cas_depuis_message(message)
         resume = (f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2" if cas["scenario"] == "S2"
                   else "consigne seule : scénario S1")
-        executer(lambda suivi: st.session_state.update(run_id=session.lancer(cas, llm, chemin_modele,
-                                                                        max_corr, en_place=en_place, suivi=suivi)),
-                 f"{resume}. Agents SA et Exigences, contrôles SF3...")
-        if st.session_state.get("run_id") != run_id:
-            dire("assistant", f"J'ai compris : {resume}.", st.session_state.run_id)
-    else:
-        repondre(run_id, "accord" if session.est_accord(message) else "refus", message)
+        lancer(cas, f"J'ai compris : {resume}.")
     st.rerun()

@@ -6,19 +6,24 @@ l'interface peut être repris en ligne de commande, et inversement. Le graphe es
 appel (Streamlit réexécute le script à chaque clic) ; l'état, lui, vit dans le checkpointer.
 """
 from __future__ import annotations
+import io
 import json
 import pathlib
 import re
 import uuid
+import zipfile
 from collections.abc import Callable
 from langgraph.types import Command
+from orchestration.faux_llm import FauxLLM
 from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm
 from orchestration.run import points_de_reprise, reponses_par_defaut
 
-DEFINITIONS = pathlib.Path("cas/definitions")
-MODELES = {"aucun": None, "modèle Capella vide": "cas/modeles/vide/empty.aird"}
-SORTIE = pathlib.Path("sorties")   # runs, reprise et exports (même dossier que run.py)
+# chemins absolus : l'interface fonctionne aussi lancée depuis un autre dossier que la racine du dépôt
+RACINE = pathlib.Path(__file__).resolve().parent.parent
+DEFINITIONS = RACINE / "cas" / "definitions"
+MODELES = {"aucun": None, "modèle Capella vide": str(RACINE / "cas" / "modeles" / "vide" / "empty.aird")}
+SORTIE = RACINE / "sorties"   # runs, reprise et exports (même dossier que run.py lancé depuis la racine)
 
 
 def etape_lisible(noeud: str, maj: dict) -> str:
@@ -69,7 +74,10 @@ def replier(etat: dict) -> dict:
     for f in fonctions:
         if racine(f["id"]) != f["id"]:
             sous[racine(f["id"])] = sous.get(racine(f["id"]), 0) + 1
-    racines = [{**f, "parent": None, "nom": f["nom"] + (f" (+{sous[f['id']]} sous-fonction{'s' if sous[f['id']] > 1 else ''})" if f["id"] in sous else "")}
+    def nom_replie(f: dict) -> str:
+        n = sous.get(f["id"], 0)
+        return f["nom"] + (f" (+{n} sous-fonction{'s' if n > 1 else ''})" if n else "")
+    racines = [{**f, "parent": None, "nom": nom_replie(f)}
                for f in fonctions if racine(f["id"]) == f["id"]]
     groupes: dict[tuple[str, str], list[str]] = {}
     for x in etat.get("echanges", []):
@@ -135,7 +143,11 @@ def schema_dot(etat: dict, chaine: str | None = None, detail: bool = True) -> st
             bloc(f, "    ")
         lignes.append("  }")
     def feuille(fid: str) -> str:   # une flèche vers une fonction décomposée vise le bord de son cadre
-        return feuille(enfants[fid][0]["id"]) if fid in enfants else fid
+        vus = set()
+        while fid in enfants and fid not in vus:   # vus : pas de boucle sur un parent en cycle (modèle S3)
+            vus.add(fid)
+            fid = enfants[fid][0]["id"]
+        return fid
 
     for x in etat.get("echanges", []):
         src, dst = x["source_fct"], x["cible_fct"]
@@ -157,10 +169,28 @@ def lister_cas(dossier: pathlib.Path = DEFINITIONS) -> list[str]:
     return sorted(p.stem for p in dossier.glob("*.json"))
 
 
-def _graphe(meta: dict, sortie: pathlib.Path, run_id: str):
+_POINTS: dict[str, object] = {}   # un checkpointer SQLite par dossier de sortie, et non un par appel
+_LLMS: dict[str, object] = {}     # un LLM par run : le faux LLM garde sa progression d'un clic à l'autre
+
+
+def _points(sortie: pathlib.Path):
+    cle = str(sortie.resolve())
+    if cle not in _POINTS:
+        _POINTS[cle] = points_de_reprise(sortie)
+    return _POINTS[cle]
+
+
+def _llm(meta: dict, run_id: str, cas: dict):
+    if run_id not in _LLMS:
+        _LLMS[run_id] = creer_llm(meta["llm"], reponses_faux=reponses_par_defaut(pathlib.Path(meta["cas"]), cas))
+    return _LLMS[run_id]
+
+
+def _graphe(meta: dict, sortie: pathlib.Path, run_id: str, agents: bool = True):
+    """agents=False : graphe pour lire l'état seulement (aucun nœud n'est exécuté), donc sans clé API."""
     cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
-    llm = creer_llm(meta["llm"], reponses_faux=reponses_par_defaut(pathlib.Path(meta["cas"]), cas))
-    g = construire_graphe(llm, sortie / run_id, checkpointer=points_de_reprise(sortie), modele=meta["modele"],
+    llm = _llm(meta, run_id, cas) if agents else FauxLLM(reponses={})
+    g = construire_graphe(llm, sortie / run_id, checkpointer=_points(sortie), modele=meta["modele"],
                           en_place=meta.get("en_place", False))
     return g, cas, {"configurable": {"thread_id": run_id}}
 
@@ -173,40 +203,65 @@ def _meta(sortie: pathlib.Path, run_id: str) -> dict:
 # moins un mot clé. Au moindre autre mot (« ok mais ajoute... », « pas ok »), c'est un refus commenté : dans le doute,
 # rien n'est écrit dans le modèle (critère 3).
 MOTS_CLES_ACCORD = {"ok", "okay", "oui", "accord", "d'accord", "valide", "validé", "valider", "validée", "approuve",
-                    "approuvé", "j'approuve", "parfait", "go", "exporte", "exporter", "bon", "nickel", "top"}
-MOTS_ACCORD = MOTS_CLES_ACCORD | {"je", "j'ai", "c'est", "ça", "ca", "me", "va", "très", "bien", "tout", "est",
-                                  "et", "vas-y", "allez", "merci", "super", "parfaitement", "le", "la", "modèle"}
+                    "approuvé", "j'approuve", "parfait", "go", "exporte", "exporter", "bon", "nickel", "top", "bien",
+                    "super", "excellent", "impeccable"}
+MOTS_ACCORD = MOTS_CLES_ACCORD | {"je", "j'ai", "c'est", "ça", "ca", "me", "va", "très", "tout", "est",
+                                  "et", "vas-y", "allez", "merci", "parfaitement", "le", "la", "modèle"}
+POLITESSE = {"merci", "beaucoup", "bravo", "génial", "cool", "salut", "bonjour", "au", "revoir"}
 
 
 def cas_depuis_message(texte: str) -> dict:
     """Premier message du chat -> cas. Des exigences (puces, numéros ou « ... doit ... ») donnent S2 ;
     sinon le texte est une consigne seule (S1)."""
-    exigences, besoin = [], []
-    for ligne in (l.strip() for l in texte.splitlines() if l.strip()):
-        puce = re.match(r"^(?:[-*•]|\d+[.)]|REQ-\d+\s*:?)\s*(.+)$", ligne)
+    exigences, besoin, puces = [], [], 0
+    lignes = [l.strip() for l in texte.splitlines() if l.strip()]
+    for ligne in lignes:
+        # puce suivie d'un espace : « -40 °C » ou « **Contexte** » ne sont pas des puces
+        puce = re.match(r"^(?:[-*•]\s+|\d+[.)]\s+|REQ-\d+\s*:?\s*)(.+)$", ligne)
+        puces += bool(puce)
         if puce or re.search(r"\bdoit\b|\bdoivent\b|\bshall\b", ligne, re.I):
             exigences.append(puce.group(1) if puce else ligne)
         else:
             besoin.append(ligne)
+    if len(exigences) == 1 and not puces and len(lignes) == 1:
+        # une phrase unique (« Je veux un drone qui doit inspecter des ponts. ») est une consigne, pas une liste
+        exigences, besoin = [], lignes
     if exigences:
         return {"scenario": "S2", "besoin": " ".join(besoin), "exigences_fournies": exigences}
     return {"scenario": "S1", "besoin": " ".join(besoin)}
 
 
+def _mots(message: str) -> list[str]:
+    return re.findall(r"[\w'-]+", message.lower().replace("\u2019", "'"))
+
+
 def est_accord(message: str) -> bool:
-    mots = re.findall(r"[\w'-]+", message.lower().replace("\u2019", "'"))
+    """Une question (« oui ? », « c'est bon ? ») n'est jamais un accord : dans le doute, rien n'est écrit."""
+    if "?" in message:
+        return False
+    mots = _mots(message)
     return bool(mots) and set(mots) <= MOTS_ACCORD and bool(set(mots) & MOTS_CLES_ACCORD)
+
+
+def est_politesse(message: str) -> bool:
+    """« merci », « ok », « super » après la fin d'un run : pas de nouvelle analyse (ni d'appel au LLM) pour ça."""
+    mots = _mots(message)
+    return bool(mots) and set(mots) <= MOTS_ACCORD | POLITESSE
 
 
 def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_corrections: int = 3,
            sortie: pathlib.Path | None = None, en_place: bool = False,
-           suivi: Callable[[str], None] | None = None) -> str:
+           suivi: Callable[[str], None] | None = None, au_depart: Callable[[str], None] | None = None) -> str:
     """Lance la chaîne jusqu'à la pause humaine (ou jusqu'à l'échec) et renvoie l'identifiant du run.
     nom_cas : nom d'un cas de cas/definitions, ou cas écrit dans le chat (enregistré avec le run).
-    suivi : appelé avec une ligne lisible à la fin de chaque étape (affichage en direct)."""
+    suivi : appelé avec une ligne lisible à la fin de chaque étape (affichage en direct).
+    au_depart : appelé avec l'identifiant avant le travail des agents (l'interface le garde : si la page est
+    rechargée pendant le run, il est repris au lieu d'être perdu)."""
     sortie = sortie or SORTIE
     run_id = uuid.uuid4().hex[:8]
     (sortie / "reprise").mkdir(parents=True, exist_ok=True)
+    if llm != "faux":   # clé absente : erreur claire avant d'écrire quoi que ce soit dans sorties/
+        _LLMS[run_id] = creer_llm(llm)
     if isinstance(nom_cas, dict):
         chemin = sortie / "reprise" / f"{run_id}_cas.json"
         chemin.write_text(json.dumps(nom_cas, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -218,8 +273,30 @@ def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_correct
             "reponses": str(reponses_par_defaut(chemin, cas)), "origine": "interface"}   # format de run.py
     (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     g, cas, config = _graphe(meta, sortie, run_id)
+    if au_depart:
+        au_depart(run_id)
     _derouler(g, {"cas": cas, "max_corrections": max_corrections}, config, suivi)
     return run_id
+
+
+def etat_run(run_id: str, sortie: pathlib.Path | None = None) -> str:
+    """inconnu, en_pause (attend l'ingénieur), interrompu (agents arrêtés en cours de route : page rechargée,
+    message envoyé pendant le travail) ou termine."""
+    sortie = sortie or SORTIE
+    if not (sortie / "reprise" / f"{run_id}.json").is_file():
+        return "inconnu"
+    g, _, config = _graphe(_meta(sortie, run_id), sortie, run_id, agents=False)
+    instantane = g.get_state(config)
+    if any(t.interrupts for t in instantane.tasks):
+        return "en_pause"
+    return "interrompu" if instantane.next else "termine"
+
+
+def poursuivre(run_id: str, sortie: pathlib.Path | None = None, suivi: Callable[[str], None] | None = None) -> None:
+    """Reprend un run interrompu là où il s'est arrêté (dernière étape enregistrée), jusqu'à la pause ou la fin."""
+    sortie = sortie or SORTIE
+    g, _, config = _graphe(_meta(sortie, run_id), sortie, run_id)
+    _derouler(g, None, config, suivi)
 
 
 def decider(run_id: str, verdict: str, commentaire: str = "",
@@ -235,14 +312,26 @@ def decider(run_id: str, verdict: str, commentaire: str = "",
 def lire(run_id: str, sortie: pathlib.Path | None = None) -> dict:
     """État du run pour l'affichage : en pause (à valider) ou terminé (statut, fichiers, journal)."""
     sortie = sortie or SORTIE
-    g, _, config = _graphe(_meta(sortie, run_id), sortie, run_id)
+    g, _, config = _graphe(_meta(sortie, run_id), sortie, run_id, agents=False)
     instantane = g.get_state(config)
     valeurs = instantane.values
     pauses = [i.value for t in instantane.tasks for i in t.interrupts]
     return {"en_pause": bool(pauses), "pause": pauses[0] if pauses else None,
             "statut": valeurs.get("statut"), "etat": valeurs.get("etat"), "journal": valeurs.get("journal", []),
             "fichiers": valeurs.get("fichiers", []), "corrections": valeurs.get("corrections", 0),
+            "refus": valeurs.get("refus", 0), "max_corrections": valeurs.get("max_corrections", 3),
             "consommation": valeurs.get("consommation", [])}
+
+
+def archive_copie(aird: str | pathlib.Path) -> bytes:
+    """Dossier de la copie Capella en zip (le .aird seul ne s'ouvre pas sans son .capella et son .afm)."""
+    dossier = pathlib.Path(aird).parent
+    tampon = io.BytesIO()
+    with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(dossier.rglob("*")):
+            if f.is_file():
+                z.write(f, pathlib.Path(dossier.name) / f.relative_to(dossier))
+    return tampon.getvalue()
 
 
 def tableaux(etat: dict) -> dict[str, list[dict]]:
