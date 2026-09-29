@@ -234,6 +234,33 @@ def specification_markdown(srd: EtatSRD) -> str:
     return "\n".join(lignes) + "\n"
 
 
+def importer_dans_capella(copie_aird: pathlib.Path) -> tuple[list[str], bool]:
+    """Import automatique de la copie dans le workspace Capella (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env),
+    validation par Capella puis ouverture de Capella. Sans configuration : rien, la copie s'importe à la main."""
+    import os
+    import subprocess
+    from sf5.import_capella import configuration, importer, ouvrir_capella
+    conf = configuration()
+    if conf is None:
+        return [], True
+    try:
+        ri = importer(copie_aird, copie_aird.parent.name, *conf)   # nom déjà unique par run (nom_projet)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [f"SF5 : import Capella impossible : {e}"], False
+    journal = [f"SF5 : {n}" for n in ri.notes]
+    if ri.ok:
+        journal.append(f"SF5 : importé dans Capella ({ri.projet}), validation Capella : 0 erreur, "
+                       f"{ri.avertissements} avertissement(s)")
+        if os.getenv("CAPELLA_OUVRIR", "1") != "0":
+            try:
+                ouvrir_capella(*conf)
+                journal.append(f"SF5 : Capella ouvert sur le workspace {conf[1]}")
+            except OSError as e:
+                journal.append(f"SF5 : Capella non ouvert : {e}")
+    journal += [f"SF5 : import Capella : {e}" for e in ri.erreurs]
+    return journal, ri.ok
+
+
 def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None,
            en_place: bool = False) -> dict:
     """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>).
@@ -244,9 +271,14 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     dossier.mkdir(parents=True, exist_ok=True)
     journal, fichiers, statut = [], [], "exporte"
     if modele is not None:
-        from sf5.export_capella import exporter, exporter_en_place   # import tardif : capellambse est lourd
+        from sf5.export_capella import exporter, exporter_en_place, nom_projet   # import tardif : capellambse
         try:
-            rap = (exporter_en_place if en_place else exporter)(srd, modele, dossier)
+            if en_place:
+                rap = exporter_en_place(srd, modele, dossier)
+            else:   # copie nommée d'après la demande et le run ; racine du modèle renommée hors S3
+                nom = nom_projet(srd.besoin or " ".join(r.texte for r in srd.exigences[:1]), dossier.name)
+                titre = None if srd.scenario is Scenario.S3 else nom.rsplit("_", 1)[0].replace("_", " ").capitalize()
+                rap = exporter(srd, modele, dossier, nom=nom, titre=titre)
         except (ValueError, FileExistsError) as e:
             journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} impossible : {e}")
             statut = "export_incomplet"
@@ -262,6 +294,11 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
             journal += [f"SF5 : {err}" for err in rap.erreurs]
             if not rap.ok:
                 statut = "export_incomplet"
+            elif not en_place:   # import direct : le projet est déjà dans le workspace de l'ingénieur
+                journal_import, ok = importer_dans_capella(pathlib.Path(rap.modele))
+                journal += journal_import
+                if not ok:
+                    statut = "export_incomplet"
     srd.journal = list(etat.get("journal", [])) + journal
     json_ = dossier / "etat_approuve.json"
     spec = dossier / "specification.md"
