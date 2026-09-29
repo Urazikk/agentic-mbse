@@ -84,3 +84,52 @@ def test_lister_modeles_catalogue_github(monkeypatch):
     monkeypatch.setattr("requests.get", lambda url, **k: urls.append(url) or Reponse())
     ok, msg = diagnostic.lister_modeles("github")
     assert ok and "openai/gpt-4.1-mini" in msg and urls == ["https://models.github.ai/catalog/models"]
+
+
+def _capella(tmp_path, version="7.0.1", plugins=600, jre=True, addon=True, sources=False):
+    home = tmp_path / "capella"
+    (home / "plugins").mkdir(parents=True)
+    (home / "capellac.exe").touch()
+    (home / "capella").touch()
+    if jre:
+        (home / "jre").mkdir()
+    for i in range(plugins):
+        (home / "plugins" / f"p{i}_1.0.jar").touch()
+    (home / "plugins" / f"org.polarsys.capella.core.data.gen_{version}.1.jar").touch()
+    if addon:
+        d = home / "dropins" / "Requirements" / "eclipse" / "plugins"
+        d.mkdir(parents=True)
+        (d / "org.polarsys.capella.vp.requirements_0.14.0.1.jar").touch()
+    if sources:
+        (home / "dropins" / "capella-requirements-vp-0.14.0").mkdir(parents=True)
+        (home / "dropins" / "capella-requirements-vp-0.14.0" / "pom.xml").touch()
+    return home
+
+
+def _configurer(monkeypatch, tmp_path, home):
+    monkeypatch.setenv("CAPELLA_HOME", str(home))
+    monkeypatch.setenv("CAPELLA_WORKSPACE", str(tmp_path / "ws"))
+
+
+def test_capella_non_configure_avertit():
+    (ok, msg), = diagnostic.verifier_capella()
+    assert not ok and msg.startswith(diagnostic.AVERTISSEMENTS)
+
+
+def test_capella_pret(monkeypatch, tmp_path):
+    _configurer(monkeypatch, tmp_path, _capella(tmp_path))
+    res = diagnostic.verifier_capella()
+    assert all(ok for ok, _ in res) and "Capella 7.0.1" in res[0][1], res
+
+
+@pytest.mark.parametrize("options, attendu", [
+    ({"plugins": 3, "jre": False}, "installation incomplète"),
+    ({"version": "7.1.0"}, "7.1.0 au lieu de 7.0"),
+    ({"addon": False, "sources": True}, "sources de l'add-on"),
+    ({"addon": False}, "Requirements Viewpoint absent"),
+])
+def test_capella_problemes_signales_sans_bloquer(monkeypatch, tmp_path, options, attendu):
+    _configurer(monkeypatch, tmp_path, _capella(tmp_path, **options))
+    problemes = [msg for ok, msg in diagnostic.verifier_capella() if not ok]
+    assert any(attendu in m for m in problemes), problemes
+    assert all(m.startswith(diagnostic.AVERTISSEMENTS) for m in problemes)

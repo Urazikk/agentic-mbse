@@ -1,6 +1,6 @@
 """SF8 : vérifier qu'une installation est prête, sur n'importe quelle machine.
 Usage :
-  python -m sf8.diagnostic                       # Python, dépendances, clés API
+  python -m sf8.diagnostic                       # Python, dépendances, clés API, Capella (import automatique)
   python -m sf8.diagnostic --appel codestral     # + un petit appel réel au LLM
   python -m sf8.diagnostic --modeles groq-gptoss # modèles proposés par le fournisseur
 Code de sortie 0 si tout est prêt, 1 sinon.
@@ -17,6 +17,9 @@ PAQUETS = ["pydantic", "langgraph", "langgraph-checkpoint-sqlite", "langchain-co
            "langchain-ollama", "python-dotenv", "capellambse", "requests", "pytest", "streamlit"]
 PYTHON_MIN = (3, 11)
 AUCUNE_CLE = "aucune clé API"
+# avertissements : signalés sans bloquer (la démo marche sans clé, l'export sans import automatique)
+AVERTISSEMENTS = (AUCUNE_CLE, "import automatique Capella", "Capella : ")
+VERSION_EQUIPE = "7.0"   # version de Capella de l'équipe (validée par le tuteur)
 
 
 def verifier_python() -> tuple[bool, str]:
@@ -44,6 +47,45 @@ def verifier_cles() -> tuple[bool, str]:
         return True, f"clés trouvées pour : {', '.join(dispo)}"
     aide = "créer .env depuis .env.exemple" if not env.exists() else "renseigner une clé dans .env"
     return False, f"{AUCUNE_CLE} ({aide}) ; seul --llm faux ou Ollama local fonctionnera"
+
+
+def verifier_capella() -> list[tuple[bool, str]]:
+    """Import automatique dans Capella (sf5.import_capella), si CAPELLA_HOME et CAPELLA_WORKSPACE sont dans .env :
+    installation complète, add-on Requirements compilé, version de l'équipe, workspace libre."""
+    import os
+    from sf5 import import_capella as ic
+    conf = ic.configuration()
+    if conf is None:
+        return [(False, "import automatique Capella non configuré (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env, "
+                        "voir README) : la copie Capella sera à importer à la main")]
+    home, ws = conf
+    exe = home / ("capellac.exe" if os.name == "nt" else "capella")
+    if not exe.is_file():
+        return [(False, f"Capella : CAPELLA_HOME={home} : {exe.name} introuvable (dossier qui contient capella.exe attendu)")]
+    installes = ic.plugins(home)
+    if len(installes) < 500 or not (home / "jre").is_dir():
+        return [(False, f"Capella : installation incomplète dans {home} ({len(installes)} plugins, jre "
+                        f"{'présent' if (home / 'jre').is_dir() else 'absent'}) : extraction du zip coupée par Windows "
+                        "(chemins trop longs) ; réextraire dans un chemin court, ex. C:\Capella70")]
+    version = ic.version_capella(home) or "?"
+    res = [(True, f"Capella {version} dans {home}")]
+    if not version.startswith(VERSION_EQUIPE + "."):
+        res.append((False, f"Capella : {version} au lieu de {VERSION_EQUIPE} (version de l'équipe) : les copies migrées "
+                           f"en {version} ne s'ouvriront pas chez les collègues en {VERSION_EQUIPE}"))
+    sources = [d.name for d in (home / "dropins").glob("*") if (d / "pom.xml").is_file()]
+    if sources:
+        res.append((False, f"Capella : dropins/{sources[0]} contient les sources de l'add-on (pom.xml), pas l'add-on compilé : "
+                           "le retirer et installer Requirements-dropins-0.14.0 (download.eclipse.org)"))
+    if ic.PLUGIN_EXIGENCES in installes:
+        res.append((True, "add-on Requirements Viewpoint installé"))
+    else:
+        res.append((False, "Capella : add-on Requirements Viewpoint absent : Capella refusera les modèles avec exigences ; "
+                           "dézipper Requirements-dropins-0.14.0 (download.eclipse.org) dans dropins"))
+    if ic.workspace_verrouille(ws):
+        res.append((False, f"Capella : ouvert sur le workspace {ws} : le fermer avant un export"))
+    else:
+        res.append((True, f"workspace {ws}{' (sera créé)' if not ws.exists() else ''}"))
+    return res
 
 
 def appel_test(nom: str) -> tuple[bool, str]:
@@ -98,14 +140,15 @@ def main() -> None:
     lignes += paquets
     if all(ok for ok, _ in paquets):
         lignes.append(verifier_cles())
+        lignes += verifier_capella()
         if a.modeles:
             lignes.append(lister_modeles(a.modeles))
         if a.appel:
             lignes.append(appel_test(a.appel))
     for ok, msg in lignes:
         # l'absence de clé n'empêche pas la démo avec le faux LLM : simple avertissement
-        print(f"[{'OK' if ok else '!!' if msg.startswith(AUCUNE_CLE) else 'KO'}] {msg}")
-    sys.exit(0 if all(ok or msg.startswith(AUCUNE_CLE) for ok, msg in lignes) else 1)
+        print(f"[{'OK' if ok else '!!' if msg.startswith(AVERTISSEMENTS) else 'KO'}] {msg}")
+    sys.exit(0 if all(ok or msg.startswith(AVERTISSEMENTS) for ok, msg in lignes) else 1)
 
 
 if __name__ == "__main__":
