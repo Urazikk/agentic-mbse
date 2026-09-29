@@ -273,7 +273,7 @@ Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`
 | `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt -c constraints.txt` |
 | Délai dépassé, erreur de connexion | vérifier `HTTPS_PROXY`, ou tester `--llm faux` |
 | `429 Too Many Requests` | quota gratuit atteint : attendre ou changer de fournisseur |
-| `export_incomplet`, « utilisé par un Capella ouvert » | fermer Capella puis relancer l'export |
+| `export_incomplet`, « utilisé par un autre Capella » | fermer Capella (vérifier aussi qu'aucun `capella.exe` ou `capellac.exe` ne reste dans le gestionnaire des tâches), puis « Réessayer l'import dans Capella » dans l'interface, ou `python -m sf5.import_capella sorties/<run>/<projet> <projet>` ; la sortie de Capella est dans `sorties/<run>/capella_migration.log` et `capella_validation.log` |
 | « Some viewpoints are missing », « Requirements Viewpoint » | installer l'add-on compilé (Import automatique dans Capella, étape 2) |
 | Capella ne démarre pas, dossier de quelques Mo | zip extrait dans un chemin trop long : réextraire dans `C:\Capella70` |
 | `validation Capella : <règle> : ...` dans le journal | erreur de modélisation relevée par Capella : copier le journal à l'équipe (SF3/SF5) |

@@ -106,7 +106,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   diffère et la **valide avec les règles de Capella** (rapport HTML, cp1252 en 7.0.1 ; une erreur donne
   `export_incomplet`), puis Capella s'ouvre sur le workspace (`CAPELLA_OUVRIR=0` pour ne pas l'ouvrir). Workspace
   verrouillé par un Capella ouvert détecté avant toute copie ; add-on Requirements absent signalé avant tout
-  lancement. Pas d'import en mode `--en-place` (projet déjà dans le workspace de l'ingénieur). Validé le 29/09 avec
+  lancement. Verrou lu dans la sortie de Capella seulement si la commande échoue, sur une tournure précise
+  (faux « workspace utilisé » corrigé le 29/09 : il suffisait de « workspace » et de « locked » n'importe où, même
+  migration réussie) ; sortie de chaque commande gardée dans `sorties/<run>/capella_<étape>.log` ; import pas fait =
+  copie retirée du workspace, relance possible (« Réessayer l'import dans Capella », `session.reimporter`, sans
+  rappeler les agents). Pas d'import en mode `--en-place` (projet déjà dans le workspace de l'ingénieur). Validé le 29/09 avec
   Capella 7.0.1 et Requirements VP 0.14.0 (paquet dropins compilé, pas les sources GitHub) : 0 erreur, environ 40 s.
   Zip de Capella extrait dans un chemin long : incomplet sous Windows (extraire dans `C:\Capella70`). Testé sous
   Windows seulement.
@@ -218,7 +222,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (247 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (251 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

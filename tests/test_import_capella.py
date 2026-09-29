@@ -142,3 +142,43 @@ def test_relance_apres_installation_de_l_addon(capella, copie, tmp_path, monkeyp
     (capella / "dropins" / "org.polarsys.capella.vp.requirements_0.14.0.jar").touch()
     monkeypatch.setattr(ic.subprocess, "run", faux_capella([]))
     assert ic.importer(copie, "p", capella, tmp_path / "ws").ok
+
+
+def test_migration_reussie_malgre_une_sortie_bruyante(capella, copie, tmp_path, monkeypatch):
+    """Cas réel du 29/09 (Capella fermé) : « workspace utilisé par un Capella ouvert » alors que rien ne tenait le
+    workspace. Il suffisait que la sortie contienne « workspace » (le chemin du workspace) et « locked » ou
+    « in use » n'importe où, même pour une migration réussie. Une commande réussie n'est plus lue comme un verrou,
+    et sa sortie est gardée dans le dossier du run."""
+    bruit = ("!MESSAGE Workspace C:\\Users\\oscar\\capella-workspace-70 unlocked after save\n"
+             "Preferences stored in user settings\n")
+    faux = faux_capella([])
+
+    def run(cmd, **kw):
+        res = faux(cmd, **kw)
+        return subprocess.CompletedProcess(cmd, 0, bruit + res.stdout, "")
+    monkeypatch.setattr(ic.subprocess, "run", run)
+    r = ic.importer(copie, "vide_run2", capella, tmp_path / "ws")
+    assert r.ok, r.erreurs
+    journal = (copie.parent.parent / "capella_migration.log").read_text(encoding="utf-8")
+    assert "has been successful" in journal and "code retour : 0" in journal
+
+
+def test_vrai_verrou_copie_retiree_puis_relance(capella, copie, tmp_path, monkeypatch):
+    """Workspace réellement tenu par un autre Capella (non vu par la vérification préalable) : message clair,
+    détail enregistré, copie retirée du workspace ; une fois Capella fermé, la relance sous le même nom aboutit."""
+    def verrouille(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 13, "Workspace in use or cannot be created, choose a different one.\n",
+                                           "")
+    monkeypatch.setattr(ic.subprocess, "run", verrouille)
+    ws = tmp_path / "ws"
+    r = ic.importer(copie, "vide_run3", capella, ws)
+    assert not r.ok and ic.VERROU in r.erreurs[0] and "capella_migration.log" in r.erreurs[0]
+    assert "copie retirée du workspace" in r.erreurs[0] and not (ws / "vide_run3").exists()
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella([]))
+    assert ic.importer(copie, "vide_run3", capella, ws).ok
+
+
+def test_echec_sans_verrou_reste_lisible():
+    res = subprocess.CompletedProcess([], 1, "12:00 ERROR Resource not found: /p/p.aird\n", "")
+    assert ic._echec(res) == "Resource not found: /p/p.aird"
+    assert ic._echec(subprocess.CompletedProcess([], 0, "Workspace locked? no: unlocked\n", "")) is None

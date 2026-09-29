@@ -110,7 +110,21 @@ def afficher_telechargements(v: dict, cle_bulle: str) -> None:
                                file_name=chemin.name, on_click="ignore", key=f"dl-{cle_bulle}-{chemin.name}")
 
 
-def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True) -> None:
+def proposer_reimport(run_id: str, cle_bulle: str) -> None:
+    """Après un import dans Capella qui n'a pas abouti : le relancer sur la copie déjà écrite, sans refaire
+    l'analyse (les agents ne sont pas rappelés)."""
+    if st.button("Réessayer l'import dans Capella", key=f"reimport-{cle_bulle}", icon=":material/refresh:"):
+        with st.spinner("Import, migration et validation par Capella (environ 1 min)..."):
+            try:
+                lignes, ok = session.reimporter(run_id)
+            except Exception as e:
+                lignes, ok = [f"SF5 : import Capella impossible : {e}"], False
+        titre = "Importé dans Capella." if ok else "L'import dans Capella n'a pas abouti."
+        dire("assistant", titre + "\n\n" + "\n".join(f"- {ligne.removeprefix('SF5 : ')}" for ligne in lignes))
+        st.rerun()
+
+
+def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str | None = None) -> None:
     """detail=False (propositions précédentes) : chiffres seulement, le détail à la demande ; on ne renvoie pas
     au navigateur un schéma et six tableaux par bulle à chaque interaction."""
     if v["en_pause"]:
@@ -148,6 +162,17 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True) -> None:
             if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")):
                 st.info(ligne.removeprefix("SF5 : "))
         afficher_telechargements(v, cle_bulle)
+    elif v["statut"] == "export_incomplet":
+        # l'état approuvé, la spécification et, le plus souvent, la copie Capella sont écrits : seule une étape de
+        # SF5 (copie, relecture ou import dans Capella) n'a pas abouti
+        st.warning("Validé et exporté, mais une étape de l'export n'a pas abouti :")
+        etapes_sf5 = [ligne.removeprefix("SF5 : ") for ligne in v["journal"]
+                      if ligne.startswith("SF5 : ") and ligne != "SF5 : export"]
+        st.markdown("\n".join(f"- {ligne}" for ligne in etapes_sf5))
+        afficher_telechargements(v, cle_bulle)
+        import_rate = any(ligne.startswith("import Capella") for ligne in etapes_sf5)
+        if detail and run_id and import_rate and any(f.endswith(".aird") for f in v["fichiers"]):
+            proposer_reimport(run_id, cle_bulle)
     else:
         st.error(f"La chaîne s'est arrêtée (statut : {v['statut']}).")
         with st.expander("Journal"):
@@ -313,7 +338,7 @@ for i, m in enumerate(messages):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
         if m.get("vue"):
-            afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier)
+            afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier, run_id=m["run_id"])
             if i == dernier and m["vue"]["en_pause"]:
                 decision = boutons_decision(run_courant, i)
 

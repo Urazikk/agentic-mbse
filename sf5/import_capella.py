@@ -8,6 +8,9 @@ org.polarsys.capella.core.commandline.core), sans ouvrir de fenêtre :
   3. validation Capella du modèle (règles de Capella) : rapport HTML, erreurs et avertissements comptés.
 L'ingénieur ouvre ensuite Capella sur ce workspace : le projet est déjà dans l'explorateur.
 Capella doit être fermé pendant l'import (le workspace est verrouillé par une instance ouverte).
+La sortie de chaque commande Capella est gardée dans le dossier du run (capella_migration.log,
+capella_validation.log). Si l'import n'a pas eu lieu (migration en échec, workspace verrouillé), la copie est
+retirée du workspace : l'import peut être relancé (interface : « Réessayer l'import dans Capella »).
 Configuration (.env) : CAPELLA_HOME (dossier de capellac.exe) et CAPELLA_WORKSPACE.
 Usage : python -m sf5.import_capella dossier_copie nom_projet
 """
@@ -109,7 +112,8 @@ def preparer_projet(copie: pathlib.Path, workspace: pathlib.Path, nom: str) -> p
     """Déplace la copie exportée dans le workspace sous le nom du projet et y écrit le .project."""
     cible = workspace / nom
     if cible.exists():
-        raise FileExistsError(f"le projet {cible} existe déjà dans le workspace")
+        raise FileExistsError(f"le projet {cible} existe déjà dans le workspace : il a peut-être déjà été importé "
+                              "(ouvrir Capella sur ce workspace) ; sinon, supprimer ce dossier puis réessayer")
     workspace.mkdir(parents=True, exist_ok=True)
     shutil.copytree(copie, cible)
     (cible / ".project").write_text(PROJET.format(nom=html.escape(nom)), encoding="utf-8")
@@ -126,15 +130,33 @@ def lancer(home: pathlib.Path, workspace: pathlib.Path, appid: str, *args: str) 
                           timeout=DUREE_MAX, check=False)
 
 
+VERROU = ("workspace utilisé par un autre Capella (fenêtre ouverte, ou import précédent pas terminé : processus "
+          "capella.exe ou capellac.exe dans le gestionnaire des tâches) : le fermer puis réessayer l'import")
+# Tournures d'Eclipse quand un autre Capella tient le workspace, sur la même ligne que « workspace ». Avant, il
+# suffisait que la sortie contienne « workspace » (presque toujours : c'est dans le chemin du workspace) et
+# « locked » ou « in use » n'importe où (« unlocked », « in user » comptaient aussi), même pour une commande réussie.
+_VERROU = re.compile(r"workspace.{0,120}\b(?:in use|locked|already being used|cannot be locked)\b"
+                     r"|\b(?:in use|locked)\b.{0,120}workspace", re.IGNORECASE)
+
+
 def _echec(res: subprocess.CompletedProcess) -> str | None:
-    """Message d'erreur lisible d'une commande Capella, None si elle a réussi."""
+    """Message d'erreur lisible d'une commande Capella, None si elle a réussi (code 0 et aucune ligne ERROR)."""
     sortie = res.stdout + res.stderr
     erreurs = [l.split("ERROR", 1)[1].strip() for l in sortie.splitlines() if " ERROR " in f" {l} "]
-    if "workspace" in sortie.lower() and ("in use" in sortie.lower() or "locked" in sortie.lower()):
-        return "workspace utilisé par un Capella ouvert : fermer Capella puis relancer l'export"
-    if res.returncode != 0 or erreurs:
-        return "; ".join(erreurs) or f"code retour {res.returncode}"
-    return None
+    if res.returncode == 0 and not erreurs:
+        return None
+    if any(_VERROU.search(l) for l in sortie.splitlines()):
+        return VERROU
+    return "; ".join(erreurs) or f"code retour {res.returncode}"
+
+
+def journaliser(dossier: pathlib.Path, etape: str, res: subprocess.CompletedProcess) -> pathlib.Path:
+    """Sortie complète d'une commande Capella, gardée pour comprendre un échec (dossier du run, hors workspace)."""
+    chemin = dossier / f"capella_{etape}.log"
+    commande = " ".join(map(str, res.args)) if isinstance(res.args, list | tuple) else str(res.args)
+    chemin.write_text(f"$ {commande}\ncode retour : {res.returncode}\n\n--- sortie ---\n{res.stdout}\n"
+                      f"--- erreurs ---\n{res.stderr}\n", encoding="utf-8")
+    return chemin
 
 
 def lire_validation(rapport: pathlib.Path) -> tuple[list[str], int]:
@@ -168,7 +190,7 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
                                                  "extraction du zip incomplète ?)"])
     if workspace_verrouille(workspace):
         return RapportImport(projet="", erreurs=[f"workspace {workspace} utilisé par un Capella ouvert : fermer "
-                                                 "Capella puis relancer l'export (la copie reste dans les sorties)"])
+                                                 "Capella puis réessayer l'import (la copie reste dans les sorties)"])
     # add-on vérifié sur la copie, avant de la placer dans le workspace : sinon, une fois l'add-on installé,
     # la nouvelle tentative échouait sur un projet « existe déjà »
     afm = copie_aird.with_suffix(".afm").read_text(encoding="utf-8")
@@ -178,12 +200,22 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     projet = preparer_projet(copie_aird.parent, workspace, nom)
     rap = RapportImport(projet=str(projet))
     aird = projet / copie_aird.name
+    journaux = copie_aird.parent.parent   # dossier du run (sorties/<run>)
+
+    def retirer() -> str:
+        """Import pas fait : la copie placée dans le workspace est retirée, pour qu'une relance ne bute pas sur
+        « existe déjà ». Seul ce dossier, créé par cet appel, est supprimé ; la copie reste dans les sorties."""
+        shutil.rmtree(projet, ignore_errors=True)
+        rap.projet = ""
+        return "copie retirée du workspace, l'import peut être relancé"
 
     capella, modele = version_capella(home), version_modele(aird)
     if capella and modele and capella != modele:
         res = lancer(home, workspace, MIGRATION, "-import", str(projet), "-input", f"/{nom}")
+        journal = journaliser(journaux, "migration", res)
         if (e := _echec(res)) or "has been successful" not in res.stdout + res.stderr:
-            rap.erreurs.append(f"migration {modele} -> {capella} : {e or 'non confirmée'}")
+            rap.erreurs.append(f"migration {modele} -> {capella} : {e or 'non confirmée'} ({retirer()} ; "
+                               f"détail : {journal})")
             return rap
         rap.notes.append(f"modèle migré de Capella {modele} vers {capella}")
         importe = []
@@ -193,8 +225,10 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     (projet / "validation").mkdir(exist_ok=True)
     res = lancer(home, workspace, VALIDATION, *importe, "-input", f"/{nom}/{aird.name}",
                  "-outputfolder", f"/{nom}/validation")
+    journal = journaliser(journaux, "validation", res)
     if e := _echec(res):
-        rap.erreurs.append(f"validation Capella : {e}")
+        retrait = f"{retirer()} ; " if importe and e == VERROU else ""   # import fait dans cette même commande
+        rap.erreurs.append(f"validation Capella : {e} ({retrait}détail : {journal})")
         return rap
     rapports = list((projet / "validation").rglob("validation-results.html"))
     if not rapports:
