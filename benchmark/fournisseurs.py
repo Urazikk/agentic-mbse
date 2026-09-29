@@ -29,12 +29,17 @@ FOURNISSEURS = {
     "ministral-8b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-8b-latest",
                      "debit": 1},
     "groq-gptoss": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY",
-                    "modele": os.getenv("GROQ_MODELE", "openai/gpt-oss-120b"), "sortie_max": 12000},
+                    "modele": "openai/gpt-oss-120b", "sortie_max": 12000},
     "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
-                     "modele": os.getenv("GEMINI_MODELE", "gemini-3.8-flash"), "debit": 4 / 60},
-    "ollama-qwen": {"url": os.getenv("OLLAMA_URL", "http://localhost:11434/v1"), "cle": None, "modele": "qwen2.5:7b",
-                    "type": "ollama", "contexte": int(os.getenv("OLLAMA_NUM_CTX", "16384"))},
+                     "modele": "gemini-3.8-flash", "debit": 4 / 60},
+    "ollama-qwen": {"url": "http://localhost:11434/v1", "cle": None, "modele": "qwen2.5:7b",
+                    "type": "ollama", "contexte": 16384},
 }
+
+# Réglages de .env qui remplacent les valeurs ci-dessus. Lus à chaque résolution : load_dotenv() est appelé par
+# run.py, benchmark.graphe et sf8.diagnostic APRÈS l'import de ce module (lus à l'import, ils étaient ignorés).
+REGLAGES_ENV = {"groq-gptoss": {"modele": "GROQ_MODELE"}, "gemini-flash": {"modele": "GEMINI_MODELE"},
+                "ollama-qwen": {"url": "OLLAMA_URL", "contexte": "OLLAMA_NUM_CTX"}}
 
 
 # Plateformes : n'importe quel modèle qu'elles proposent se teste avec "plateforme:modele", sans modifier ce
@@ -57,7 +62,11 @@ PLATEFORMES = {
 def resoudre(nom: str) -> dict:
     """Configuration d'un fournisseur : nom court de FOURNISSEURS ou "plateforme:modele"."""
     if nom in FOURNISSEURS:
-        return FOURNISSEURS[nom]
+        f = dict(FOURNISSEURS[nom])
+        for champ, variable in REGLAGES_ENV.get(nom, {}).items():
+            if os.getenv(variable):
+                f[champ] = int(os.environ[variable]) if champ == "contexte" else os.environ[variable]
+        return f
     plateforme, _, modele = nom.partition(":")
     if plateforme in PLATEFORMES and modele:
         return PLATEFORMES[plateforme] | {"modele": modele}

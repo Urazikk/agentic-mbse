@@ -82,8 +82,7 @@ def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 
         "tokens_sortie": sum(c["sortie"] for c in conso),
         "tokens_estimes": any(c["estime"] for c in conso),
         "corrections": res.get("corrections", 0),
-        "reparations": sum(len(l.split(" ; ")) for l in res.get("journal", [])
-                           if l.startswith("SF3 : réparé automatiquement")),
+        "reparations": res.get("reparations", 0),   # réparations une à une (le journal les regroupe par note)
         "anomalies_nouvelles": sum(not a.get("preexistante") for a in anomalies),
         "anomalies_preexistantes": sum(bool(a.get("preexistante")) for a in anomalies),
         "codes_anomalies": codes_anomalies(anomalies),

@@ -141,3 +141,10 @@ def test_trouer_nettoie_les_contraintes():
         {"id": "CTR-001", "nom": "c", "texte": "t", "elements": ["Systeme", feuille]}]})
     troue = trouer(ref, 1.0, 1)
     assert troue.contraintes[0].elements == ["Systeme"]
+
+
+def test_s3_prompts_sans_uuid(tmp_path):
+    """Les uuid Capella (réinjectés par le code) ne sont pas envoyés au LLM : près de la moitié des tokens en S3."""
+    llm, _ = lancer_s3(tmp_path)
+    assert IMPORTE.fonctions[0].uuid_capella
+    assert all("uuid_capella" not in a["messages"][1].content for a in llm.appels)

@@ -162,3 +162,14 @@ def test_erreur_api_reseau():
         pass
     assert "timeout" in erreur_api(APITimeoutError())
     assert "ollama serve" in erreur_api(APIConnectionError())
+
+
+def test_reglages_env_lus_a_la_resolution(monkeypatch):
+    """GROQ_MODELE, OLLAMA_NUM_CTX... sont lus quand le fournisseur est résolu, donc après load_dotenv()."""
+    from benchmark.fournisseurs import resoudre
+    monkeypatch.setenv("GROQ_MODELE", "modele-du-env")
+    monkeypatch.setenv("OLLAMA_NUM_CTX", "32768")
+    assert resoudre("groq-gptoss")["modele"] == "modele-du-env"
+    assert resoudre("ollama-qwen")["contexte"] == 32768
+    monkeypatch.delenv("GROQ_MODELE")
+    assert resoudre("groq-gptoss")["modele"] == "openai/gpt-oss-120b"

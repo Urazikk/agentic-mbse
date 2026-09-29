@@ -120,11 +120,18 @@ def appeler(llm, messages: list, agent: str) -> tuple[str, dict]:
 
 
 # SF2 : agents SA et Exigences
+def pour_llm(etat: dict, champs: tuple[str, ...]) -> dict:
+    """Extrait des champs à montrer au LLM, sans uuid_capella ni source : le code les réinjecte (reinjecter_import),
+    et ils faisaient près de la moitié des tokens d'un modèle S3."""
+    return {k: [{c: v for c, v in e.items() if c not in ("uuid_capella", "source")} if isinstance(e, dict) else e
+                for e in etat.get(k, [])] for k in champs}
+
+
 def agent_sa(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
-        precedent = {k: etat["etat"][k] for k in CHAMPS_SA}
-    existant = {k: etat["importe"][k] for k in CHAMPS_SA} if etat.get("importe") else None
+        precedent = pour_llm(etat["etat"], CHAMPS_SA)
+    existant = pour_llm(etat["importe"], CHAMPS_SA) if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_SA),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
     texte, conso = appeler(llm, msg, "SA")
@@ -135,9 +142,9 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
 def agent_exigences(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
-        precedent = {k: etat["etat"][k] for k in CHAMPS_EXIGENCES}
+        precedent = pour_llm(etat["etat"], CHAMPS_EXIGENCES)
     # S3 : exigences, liens et contraintes du modèle d'entrée, sans quoi l'agent les perd ou réutilise leurs IDs
-    existant = {k: etat["importe"][k] for k in CHAMPS_EXIGENCES} if etat.get("importe") else None
+    existant = pour_llm(etat["importe"], CHAMPS_EXIGENCES) if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
                                                       precedent, existant))]

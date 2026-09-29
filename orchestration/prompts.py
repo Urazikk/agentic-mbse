@@ -16,7 +16,10 @@ les références (fonctions d'une capacité ou d'une chaîne, source_fct, cible_
 identifiants, jamais les noms ; chaque capacité implique au moins une fonction et est décrite par au moins
 une chaîne fonctionnelle ("capacite" = son identifiant) qui enchaîne des fonctions reliées par des échanges,
 allouées au Système ou aux acteurs ; les fonctions sont
-nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur ;
+nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur, un même acteur
+portant toujours exactement le même nom ; chaque fonction, y compris celles des acteurs, figure dans au moins une
+capacité ou une chaîne ; un échange relie deux fonctions différentes ; une chaîne compte au moins deux fonctions,
+dans l'ordre des échanges (source puis cible) ;
 ne produis ni LA ni PA ; n'écris rien en dehors de l'objet JSON."""
 
 SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la méthode ARCADIA.
@@ -44,7 +47,8 @@ Méthode pour relier une exigence à ses fonctions sources :
 1. repère ce que l'exigence impose : une action, un résultat, une performance, une surveillance ;
 2. choisis la ou les fonctions DU SYSTÈME qui réalisent cette action ou produisent ce résultat ; une exigence
    de précision, de délai ou de qualité se relie à la fonction dont elle contraint le résultat ; une exigence
-   de sûreté ou de panne se relie à la fonction qui détecte ou réagit ;
+   de sûreté qui impose une action (détecter une panne, couper, alerter) se relie à la fonction qui détecte ou
+   réagit, alors qu'un taux de panne ou une probabilité à respecter reste une contrainte ;
 3. ne relie jamais une exigence système à une fonction d'acteur ; une exigence d'interface (informations
    échangées avec un acteur) se relie aux fonctions du Système qui produisent ou utilisent ces informations ;
 4. si une fonction est décomposée, relie la sous-fonction la plus précise qui convient ;
@@ -56,10 +60,12 @@ de celles des acteurs externes (utilisateurs, systèmes voisins)."""
 
 CONSIGNE_NIVEAUX = """Organise les fonctions du Système en deux niveaux :
 - 4 à 10 fonctions principales (parent null), chacune couvrant un ensemble cohérent du besoin (par exemple
-  se localiser, acquérir des données, les analyser, surveiller le système, échanger avec l'opérateur) ;
+  se localiser, acquérir des données, les analyser, surveiller le système, gérer la mission) ;
 - des sous-fonctions (parent = identifiant de leur fonction principale) quand une exigence vise un détail.
-Chaque exigence fournie doit être réalisée par au moins une fonction du Système. Les interactions avec
-l'extérieur sont des fonctions des acteurs, reliées au Système par des échanges.
+Chaque exigence fonctionnelle fournie doit être réalisée par au moins une fonction du Système ; une exigence
+non fonctionnelle (qualité ou limite globale : taux de panne, masse, norme) deviendra une contrainte, ne crée
+pas de fonction pour elle. Les interactions avec l'extérieur sont des fonctions des acteurs, reliées au Système
+par des échanges.
 Règle ARCADIA : ne crée pas de fonction « Échanger ... » (refusée par les contrôles). Une information
 échangée avec un acteur est un échange fonctionnel (liste "echanges") entre une fonction de l'acteur et la
 fonction du Système qui produit ou utilise cette information.
