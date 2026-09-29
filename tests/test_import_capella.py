@@ -109,10 +109,11 @@ def test_export_du_graphe_importe_si_configure(capella, copie, tmp_path, monkeyp
     ouverts = []
     monkeypatch.setattr(ic, "ouvrir_capella", lambda home, ws: ouverts.append(ws))
     journal, ok = importer_dans_capella(copie, tmp_path / "run1")
-    assert ok and (tmp_path / "ws" / "vide_run1").is_dir()
+    assert ok and (tmp_path / "ws" / "vide").is_dir()   # nom du dossier de la copie, unique par run
     assert journal[-2].startswith("SF5 : importé dans Capella") and "0 erreur, 7 avertissement(s)" in journal[-2]
     assert ouverts == [tmp_path / "ws"] and journal[-1].startswith("SF5 : Capella ouvert")
     monkeypatch.setenv("CAPELLA_OUVRIR", "0")
+    shutil.rmtree(tmp_path / "ws" / "vide")
     assert importer_dans_capella(copie, tmp_path / "run2")[0][-1].startswith("SF5 : importé dans Capella")
     assert len(ouverts) == 1
 

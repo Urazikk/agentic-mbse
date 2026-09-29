@@ -67,7 +67,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf5/export_capella.py` (SF5) : écrit l'état approuvé dans une **copie** du modèle (fonctions et
   décomposition, allocation système ou acteur, échanges, capacités, chaînes, module d'exigences et liens,
   exigences non fonctionnelles en `Constraint` de la SA avec éléments contraints et texte en spécification),
-  puis relit la copie (éléments présents, couche SA, liens exigence-fonction). Éléments avec
+  puis relit la copie (éléments présents, couche SA, liens exigence-fonction). Copie nommée d'après la demande et le run
+  (`nom_projet` : `drone_surveillance_autonome_<run>` pour le projet, les fichiers et la racine du modèle, sauf S3). Éléments avec
   `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
   toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
   Exigences déclaré dans le `.afm`, texte d'une `Constraint` écrit en XML (`bodies`/`languages`).

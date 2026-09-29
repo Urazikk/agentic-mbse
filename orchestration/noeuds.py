@@ -241,7 +241,7 @@ def importer_dans_capella(copie_aird: pathlib.Path, dossier: pathlib.Path) -> tu
     conf = configuration()
     if conf is None:
         return [], True
-    nom = f"{copie_aird.parent.name}_{dossier.name}"   # un projet par run, jamais écrasé
+    nom = copie_aird.parent.name   # déjà unique par run (sf5.export_capella.nom_projet)
     try:
         ri = importer(copie_aird, nom, *conf)
     except (OSError, FileExistsError, subprocess.TimeoutExpired) as e:
@@ -268,9 +268,11 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     dossier.mkdir(parents=True, exist_ok=True)
     journal, fichiers, statut = [], [], "exporte"
     if modele is not None:
-        from sf5.export_capella import exporter   # import tardif : capellambse est lourd à charger
+        from sf5.export_capella import exporter, nom_projet   # import tardif : capellambse est lourd à charger
         try:
-            rap = exporter(srd, modele, dossier)
+            nom = nom_projet(srd.besoin or " ".join(r.texte for r in srd.exigences[:1]), dossier.name)
+            titre = None if srd.scenario is Scenario.S3 else nom.rsplit("_", 1)[0].replace("_", " ").capitalize()
+            rap = exporter(srd, modele, dossier, nom=nom, titre=titre)
         except (ValueError, FileExistsError) as e:
             journal.append(f"SF5 : copie Capella impossible : {e}")
             statut = "export_incomplet"

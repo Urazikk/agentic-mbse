@@ -14,7 +14,9 @@ Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_so
 from __future__ import annotations
 import html
 import pathlib
+import re
 import shutil
+import unicodedata
 import sys
 import uuid
 import warnings
@@ -51,16 +53,41 @@ class RapportExport:
         return not self.erreurs
 
 
-def copier_modele(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
-    """Copie le dossier du projet Capella dans dossier/<nom>. Refuse d'écrire dans l'original."""
+MOTS_VIDES = {"le", "la", "les", "de", "des", "du", "d", "l", "un", "une", "et", "pour", "a", "au", "aux", "en",
+              "sur", "par", "avec", "qui", "que", "dans", "systeme", "doit", "doivent", "etre", "the", "of", "for"}
+
+
+def nom_projet(texte: str, run: str, mots: int = 3) -> str:
+    """Nom de projet Capella lisible tiré de la demande : « Drone de surveillance autonome pour... » et le run
+    6122dfdb donnent drone_surveillance_autonome_6122dfdb (sans accent ni espace, unique par run)."""
+    ascii_ = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
+    utiles = [w for w in re.findall(r"[a-z0-9]+", ascii_) if w not in MOTS_VIDES and len(w) > 1]
+    return "_".join(utiles[:mots] + [run]) if utiles else f"modele_{run}"
+
+
+def copier_modele(aird: pathlib.Path, dossier: pathlib.Path, nom: str | None = None) -> pathlib.Path:
+    """Copie le dossier du projet Capella dans dossier/<nom> (nom du dossier d'origine par défaut). Avec un nom,
+    les fichiers du modèle sont renommés <nom>.aird, .capella, .afm (sauf modèle fragmenté, laissé tel quel).
+    Refuse d'écrire dans l'original."""
     src = aird.resolve().parent
-    dst = (dossier / src.name).resolve()
+    dst = (dossier / (nom or src.name)).resolve()
     if dst == src or src in dst.parents:
         raise ValueError(f"la copie {dst} doit être hors du modèle d'origine {src}")
     if dst.exists():
         raise FileExistsError(f"{dst} existe déjà")
     shutil.copytree(src, dst)
-    return dst / aird.name
+    if not nom or nom == aird.stem or any(dst.rglob("*.capellafragment")):
+        return dst / aird.name
+    stem = aird.stem
+    for f in list(dst.iterdir()):   # empty.aird, empty.capella, empty.afm (et leurs .license)
+        if f.name.startswith(f"{stem}."):
+            f.rename(dst / f"{nom}{f.name[len(stem):]}")
+    nouveau = dst / f"{nom}.aird"
+    texte = nouveau.read_text(encoding="utf-8")   # le .aird référence le .capella et le .afm par leur nom
+    for ext in (".capella", ".afm"):
+        texte = re.sub(rf'(?<![\w.-]){re.escape(stem + ext)}(?=[<#"])', nom + ext, texte)
+    nouveau.write_text(texte, encoding="utf-8")
+    return nouveau
 
 
 def activer_viewpoints_exigences(aird: pathlib.Path) -> None:
@@ -144,12 +171,14 @@ def _allouer(m, fonction, allouee_a: str) -> None:
     acteur.allocated_functions.append(fonction)
 
 
-def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
+def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> RapportExport:
     fonctionnelles = [r for r in srd.exigences if r.nature == "fonctionnelle"]
     if fonctionnelles:
         activer_viewpoints_exigences(aird_copie)
     m = capellambse.MelodyModel(str(aird_copie))
     rap = RapportExport(modele=str(aird_copie))
+    if titre:   # racine du modèle affichée dans l'explorateur de Capella (« empty » pour le modèle vide)
+        m.project.name = m.project.model_root.name = titre
     obj: dict[str, object] = {}
 
     def reprendre(e) -> bool:
@@ -295,8 +324,11 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
     return erreurs
 
 
-def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path) -> RapportExport:
-    return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier)))
+def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path, nom: str | None = None,
+             titre: str | None = None) -> RapportExport:
+    """nom : nom du projet et des fichiers de la copie ; titre : nom de la racine du modèle (hors S3, où le modèle
+    de l'ingénieur garde le sien)."""
+    return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier), nom), titre)
 
 
 if __name__ == "__main__":

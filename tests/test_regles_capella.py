@@ -49,3 +49,25 @@ def test_echanges_homonymes_ports_distincts(tmp_path):
     rap = exporter(etat, "cas/modeles/vide/empty.aird", tmp_path)
     ports = [p.name for p in capellambse.MelodyModel(rap.modele).by_uuid(rap.uuids["FCT-002"]).outputs]
     assert ports == ["out Position", "out Position (EXC-002)"]
+
+
+def test_nom_projet_tire_de_la_demande():
+    from sf5.export_capella import nom_projet
+    assert nom_projet("Drone de surveillance autonome pour l'inspection de lignes électriques", "6122dfdb") \
+        == "drone_surveillance_autonome_6122dfdb"
+    assert nom_projet("", "abc") == "modele_abc"
+
+
+def test_copie_renommee_se_recharge(tmp_path):
+    """Projet, fichiers et racine du modèle renommés ; le .aird pointe vers les fichiers renommés."""
+    pytest.importorskip("capellambse")
+    import capellambse
+    from sf5.export_capella import exporter
+    rap = exporter(ETAT, "cas/modeles/vide/empty.aird", tmp_path, nom="drone_inspection_1", titre="Drone inspection")
+    copie = pathlib.Path(rap.modele)
+    assert copie == tmp_path / "drone_inspection_1" / "drone_inspection_1.aird" and rap.ok, rap.erreurs
+    assert not list(copie.parent.glob("empty.*"))
+    aird = copie.read_text(encoding="utf-8")
+    assert "empty." not in aird and "drone_inspection_1.capella" in aird and "drone_inspection_1.afm" in aird
+    m = capellambse.MelodyModel(str(copie))
+    assert m.project.name == m.project.model_root.name == "Drone inspection" and len(m.sa.all_functions) == 1 + 4

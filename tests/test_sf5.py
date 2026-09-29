@@ -98,6 +98,6 @@ def test_graphe_avec_export_capella(tmp_path):
     g.invoke({"cas": {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["x"]}}, config)
     res = g.invoke(Command(resume={"verdict": "accord"}), config)
     assert res["statut"] == "exporte"
-    assert any(f.endswith("empty.aird") for f in res["fichiers"])
+    assert any(f.endswith("drone_sortie.aird") for f in res["fichiers"])   # nom tiré du besoin et du run
     etat = json.loads((tmp_path / "sortie" / "etat_approuve.json").read_text(encoding="utf-8"))
     assert all(f["uuid_capella"] for f in etat["fonctions"] + etat["exigences"])

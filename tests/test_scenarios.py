@@ -55,7 +55,7 @@ def test_aucune_ecriture_capella_avant_accord_malgre_corrections_et_refus(tmp_pa
     assert res["corrections"] == 3
     res = g.invoke(Command(resume={"verdict": "accord"}), config)
     assert res["statut"] == "exporte"
-    assert (sortie / "vide" / "empty.capella").is_file() and (sortie / "etat_approuve.json").is_file()
+    assert any(sortie.glob("*/*.capella")) and (sortie / "etat_approuve.json").is_file()
 
 
 def test_refus_jusqu_a_epuisement_n_ecrit_jamais(tmp_path):
