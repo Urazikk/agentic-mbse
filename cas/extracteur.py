@@ -24,10 +24,14 @@ def _texte(riche: object) -> str:
 
 
 def _alloc(f) -> str:
+    """Composant de la fonction. Une fonction mère n'est pas allouée dans Capella (règles DWF_DC_09/15) : elle
+    prend l'allocation de ses sous-fonctions quand elles l'ont toutes en commun (sinon, elle était toujours
+    rangée au Système, même quand toute sa décomposition appartient à un acteur)."""
     owner = getattr(f, "owner", None)
-    if owner is None:
-        return "Systeme"
-    return "Systeme" if not getattr(owner, "is_actor", False) else owner.name
+    if owner is not None:
+        return owner.name if getattr(owner, "is_actor", False) else SYSTEME
+    enfants = {_alloc(c) for c in getattr(f, "functions", [])}
+    return enfants.pop() if len(enfants) == 1 else SYSTEME
 
 
 def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
@@ -37,11 +41,24 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
     fonctions = [f for f in sa.all_functions if f.uuid != root.uuid]
     ids: dict[str, str] = {}
     compteur: dict[str, int] = {}   # dernier numéro attribué par préfixe
+    exigences_capella, contraintes_capella = list(m.search("Requirement")), list(sa.constraints)
+    # identifiants déjà portés par le modèle (écrits par SF5 : « identifier » d'une exigence, début du résumé d'une
+    # contrainte) : repris s'ils sont uniques, pour que les ID d'un run précédent restent valables en S3
+    portes = {r.uuid: r.identifier for r in exigences_capella if re.fullmatch(r"REQ-\d{3,}", r.identifier or "")}
+    portes |= {c.uuid: x.group(0) for c in contraintes_capella if (x := re.match(r"CTR-\d{3,}\b", c.summary or ""))}
+    valeurs = list(portes.values())
+    reserves = {v for v in valeurs if valeurs.count(v) == 1}
 
     def nid(obj, pfx):
         if obj.uuid not in ids:
-            compteur[pfx] = compteur.get(pfx, 0) + 1
-            ids[obj.uuid] = f"{pfx}-{compteur[pfx]:03d}"
+            if portes.get(obj.uuid) in reserves:
+                ids[obj.uuid] = portes[obj.uuid]
+            else:
+                n = compteur.get(pfx, 0) + 1
+                while f"{pfx}-{n:03d}" in reserves:
+                    n += 1
+                compteur[pfx] = n
+                ids[obj.uuid] = f"{pfx}-{n:03d}"
         return ids[obj.uuid]
 
     fcts = []
@@ -72,7 +89,7 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
                for ch in sa.all_functional_chains]
 
     exigences, liens = [], []
-    for r in m.search("Requirement"):
+    for r in exigences_capella:
         rid = nid(r, "REQ")
         nom = r.long_name or r.identifier or rid   # une exigence sans texte ne doit pas rendre le modèle illisible
         exigences.append(Exigence(id=rid, nom=nom, texte=_texte(r.text) or nom, source="import", uuid_capella=r.uuid))
@@ -84,7 +101,7 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
     # contraintes de la SA (exigences non fonctionnelles, écrites par SF5 sous m.sa.constraints)
     racine = sa.root_component.uuid
     contraintes = []
-    for c in sa.constraints:
+    for c in contraintes_capella:
         cid = nid(c, "CTR")
         origine = re.search(r"exigence d'origine (REQ-\d{3,})", c.summary or "")
         elements = [SYSTEME if e.uuid == racine else ids[e.uuid] for e in c.constrained_elements

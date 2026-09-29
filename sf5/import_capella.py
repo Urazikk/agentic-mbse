@@ -63,10 +63,12 @@ def configuration() -> tuple[pathlib.Path, pathlib.Path] | None:
 
 def plugins(home: pathlib.Path) -> set[str]:
     """Identifiants des plugins installés (nom de fichier ou dossier sans « _version »), add-ons des dropins compris
-    (dropins/<add-on>/plugins ou dropins/<add-on>/eclipse/plugins)."""
+    (dropins/<add-on>/plugins, dropins/<add-on>/eclipse/plugins, ou les jars posés directement dans dropins)."""
     if not (home / "plugins").is_dir():
         return set()
-    dossiers = [home / "plugins", *(home / "dropins").glob("*/plugins"), *(home / "dropins").glob("*/eclipse/plugins")]
+    dropins = home / "dropins"
+    dossiers = [home / "plugins", *([dropins] if dropins.is_dir() else []), *dropins.glob("*/plugins"),
+                *dropins.glob("*/eclipse/plugins")]
     return {p.name.split("_", 1)[0] for d in dossiers for p in d.iterdir()}
 
 
@@ -167,14 +169,15 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     if workspace_verrouille(workspace):
         return RapportImport(projet="", erreurs=[f"workspace {workspace} utilisé par un Capella ouvert : fermer "
                                                  "Capella puis relancer l'export (la copie reste dans les sorties)"])
+    # add-on vérifié sur la copie, avant de la placer dans le workspace : sinon, une fois l'add-on installé,
+    # la nouvelle tentative échouait sur un projet « existe déjà »
+    afm = copie_aird.with_suffix(".afm").read_text(encoding="utf-8")
+    if PLUGIN_EXIGENCES in afm and PLUGIN_EXIGENCES not in installes:
+        return RapportImport(projet="", erreurs=["le modèle contient des exigences : installer l'add-on Requirements "
+                                                 f"Viewpoint dans Capella ({home / 'dropins'})"])
     projet = preparer_projet(copie_aird.parent, workspace, nom)
     rap = RapportImport(projet=str(projet))
     aird = projet / copie_aird.name
-    afm = aird.with_suffix(".afm").read_text(encoding="utf-8")
-    if PLUGIN_EXIGENCES in afm and PLUGIN_EXIGENCES not in installes:
-        rap.erreurs.append("le modèle contient des exigences : installer l'add-on Requirements Viewpoint dans Capella "
-                           f"({home / 'dropins'})")
-        return rap
 
     capella, modele = version_capella(home), version_modele(aird)
     if capella and modele and capella != modele:

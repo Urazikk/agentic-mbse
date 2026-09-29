@@ -349,3 +349,46 @@ def test_reprise_s3_decomposition_rebranchement_et_chaine(tmp_path):
     assert chaine.uuid_capella in {c.uuid for c in m.by_uuid(autre.uuid_capella).involved_chains}
     from sf5.verification import verifier
     assert verifier(rap.modele, VIDE) == []
+
+
+def test_reprise_sans_nouvelle_exigence_n_ajoute_pas_de_module(export_drone, tmp_path):
+    """S3 où toutes les exigences et tous les liens viennent du modèle : aucun module ni dossier de types vide
+    n'est ajouté au modèle de l'ingénieur."""
+    import capellambse
+    from cas.extracteur import extraire
+    rap, _ = export_drone
+    source = copier_modele(pathlib.Path(rap.modele), tmp_path / "source")
+    avant = capellambse.MelodyModel(str(source))
+    avant.sa.requirement_modules[0].long_name = "Exigences de l'ingénieur"   # module qui n'est pas le nôtre
+    avant.save()
+    modules, types = len(avant.sa.requirement_modules), len(avant.sa.requirement_types_folders)
+    x = extraire(str(source))
+    rap2 = exporter(x, source, tmp_path / "sortie")
+    assert rap2.ok, rap2.erreurs
+    apres = capellambse.MelodyModel(rap2.modele)
+    assert (len(apres.sa.requirement_modules), len(apres.sa.requirement_types_folders)) == (modules, types)
+
+
+def test_import_direct_refuse_quelle_que_soit_la_casse(tmp_path, monkeypatch):
+    """Sur un système insensible à la casse, « CAS/modeles/... » désigne un modèle du dépôt : refusé aussi."""
+    import sf5.export_capella as ec
+    monkeypatch.setattr(ec.os.path, "samefile", lambda a, b: pathlib.Path(a).name.lower() == "cas")
+    projet = tmp_path / "CAS" / "vide"
+    import shutil
+    shutil.copytree(VIDE.parent, projet)
+    with pytest.raises(ValueError, match="référence du dépôt"):
+        exporter_en_place(etat_drone(), projet / VIDE.name, tmp_path / "sortie")
+
+
+def test_extraction_garde_les_identifiants_d_exigence_et_de_contrainte(tmp_path):
+    """Les ID écrits par SF5 (identifier d'une exigence, résumé d'une contrainte) sont repris à l'extraction, même
+    non consécutifs : l'état approuvé d'un run précédent reste lisible face au modèle en S3."""
+    from cas.extracteur import extraire
+    texte = etat_avec_contraintes().model_dump_json().replace('"REQ-00', '"REQ-01').replace('"CTR-002"', '"CTR-007"')
+    e = EtatSRD.model_validate_json(texte)
+    rap = exporter(e, VIDE, tmp_path)
+    assert rap.ok, rap.erreurs
+    x = extraire(rap.modele)
+    assert {r.id for r in x.exigences} == {r.id for r in e.exigences}
+    assert {c.id for c in x.contraintes} == {"CTR-001", "CTR-007"}
+    assert {l.exigence for l in x.liens} == {l.exigence for l in e.liens}

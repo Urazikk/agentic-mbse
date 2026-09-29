@@ -13,6 +13,7 @@ sous la fonction racine SA. relire() vérifie que chaque élément écrit appart
 Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie [--en-place]
 """
 from __future__ import annotations
+import os
 import pathlib
 import re
 import shutil
@@ -285,14 +286,17 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         obj[ch.id] = chaine
 
     if srd.exigences:
-        module, type_lien = _module_exigences(m), _type_relation(m)
+        # module et type créés seulement s'il y a quelque chose de nouveau à y mettre (S3 : exigences importées)
+        module = type_lien = None
         for r in srd.exigences:
             if not reprendre(r):
+                module = module or _module_exigences(m)
                 obj[r.id] = module.requirements.create("Requirement", identifier=r.id, long_name=r.nom,
                                                        text=r.texte)
         for lien in srd.liens:
             req, fct = obj[lien.exigence], obj[lien.fonction]
             if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
+                type_lien = type_lien or _type_relation(m)
                 req.owned_relations.create("CapellaIncomingRelation", target=fct, type=type_lien)
 
     # Contraintes (exigences non fonctionnelles) : « Constraint » de la SA, allouée au système, à des capacités,
@@ -389,7 +393,8 @@ def exporter_en_place(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pat
     aird = pathlib.Path(aird).resolve()
     if not aird.is_file():
         raise ValueError(f"modèle introuvable : {aird}")
-    if CAS_PUBLICS in aird.parents:
+    # samefile : sur un système de fichiers insensible à la casse (macOS, Windows), « CAS/ » désigne aussi cas/
+    if any(p.is_dir() and os.path.samefile(p, CAS_PUBLICS) for p in aird.parents):
         raise ValueError(f"import direct refusé sur un modèle de référence du dépôt ({aird}) : utiliser la copie")
     dossier = pathlib.Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)

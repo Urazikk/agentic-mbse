@@ -8,6 +8,7 @@ elle ne juge pas le sens métier (revue humaine).
 from __future__ import annotations
 import re
 import unicodedata
+from collections import Counter
 from difflib import SequenceMatcher
 from sf3.etat import EtatSRD
 
@@ -66,11 +67,12 @@ def comparer(ref: EtatSRD, gen: EtatSRD, seuil: float = 0.5, systeme_seul: bool 
     rf, gf = fonctions_comparees(ref, gen, systeme_seul)
     m_fct = apparier(rf, gf, seuil)
     m_cap = apparier(ref.capacites, gen.capacites, seuil)
-    # un échange est retrouvé si ses deux extrémités sont appariées et reliées dans la sortie
+    # un échange est retrouvé si ses deux extrémités sont appariées et reliées dans la sortie, un pour un : deux
+    # échanges de référence entre les mêmes fonctions demandent deux échanges générés (sinon précision > 1)
     m_all = apparier(ref.fonctions, gen.fonctions, seuil)
-    gen_ex = {(e.source_fct, e.cible_fct) for e in gen.echanges}
-    ex_ok = sum(1 for e in ref.echanges
-                if (m_all.get(e.source_fct), m_all.get(e.cible_fct)) in gen_ex)
+    gen_ex = Counter((e.source_fct, e.cible_fct) for e in gen.echanges)
+    ref_ex = Counter((m_all.get(e.source_fct), m_all.get(e.cible_fct)) for e in ref.echanges)
+    ex_ok = sum(min(n, gen_ex[paire]) for paire, n in ref_ex.items() if None not in paire)
     scores = {"capacites": _score(len(m_cap), len(ref.capacites), len(gen.capacites)),
               "fonctions": _score(len(m_fct), len(rf), len(gf)),
               "echanges": _score(ex_ok, len(ref.echanges), len(gen.echanges)),

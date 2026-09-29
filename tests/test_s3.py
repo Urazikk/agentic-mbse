@@ -116,3 +116,28 @@ def test_s3_exigences_importees_donnees_a_l_agent_exigences(tmp_path):
     g.invoke({"cas": CAS | {"modele_entree": str(entree)}}, CONFIG)
     exig = [a["messages"][1].content for a in llm.appels if a["agent"] == "EXIGENCES"]
     assert exig and all("Le système doit déterminer sa position." in p and "CTR-001" in p for p in exig)
+
+
+def test_s3_modele_xml_casse(tmp_path):
+    """Un .aird au XML cassé lève une SyntaxError de lxml (ni OSError ni ValueError) : échec lisible en SF1."""
+    pytest.importorskip("capellambse")
+    import shutil
+    dossier = tmp_path / "casse"
+    shutil.copytree("cas/modeles/vide", dossier)
+    (dossier / "empty.capella").write_text("<pas du xml", encoding="utf-8")
+    llm = depuis_fichier(REPONSES / "ife_s3.json")
+    res = construire_graphe(llm, tmp_path / "sortie").invoke(
+        {"cas": {"scenario": "S3", "besoin": "x", "modele_entree": str(dossier / "empty.aird")}}, CONFIG)
+    assert res["statut"] == "echec" and llm.appels == []
+    assert any("illisible" in l for l in res["journal"])
+
+
+def test_trouer_nettoie_les_contraintes():
+    from cas.trouer import trouer
+    ref = IMPORTE.model_copy(update={"contraintes": []})
+    feuille = next(f.id for f in ref.fonctions if f.allouee_a == "Systeme"
+                   and not any(g.parent == f.id for g in ref.fonctions))
+    ref = EtatSRD.model_validate(ref.model_dump() | {"contraintes": [
+        {"id": "CTR-001", "nom": "c", "texte": "t", "elements": ["Systeme", feuille]}]})
+    troue = trouer(ref, 1.0, 1)
+    assert troue.contraintes[0].elements == ["Systeme"]

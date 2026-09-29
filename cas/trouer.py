@@ -21,6 +21,8 @@ def trouer(ref: EtatSRD, part: float, graine: int) -> EtatSRD:
     for c in d["capacites"] + d["chaines"]:
         c["fonctions"] = [f for f in c["fonctions"] if f not in retirees]
     d["liens"] = [l for l in d["liens"] if l["fonction"] not in retirees]
+    for ct in d.get("contraintes", []):
+        ct["elements"] = [e for e in ct["elements"] if e not in retirees]
     return EtatSRD.model_validate(d)
 
 

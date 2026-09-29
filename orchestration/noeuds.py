@@ -58,8 +58,8 @@ def qualifier(etat: EtatGraphe) -> dict:
     if scenario is Scenario.S3:
         try:
             srd = importer_modele(cas.get("modele_entree", ""))
-        except (OSError, ValueError) as e:
-            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {e}"]}
+        except Exception as e:   # fichier absent, XML cassé (lxml : SyntaxError), JSON invalide, pas un modèle
+            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {type(e).__name__} : {e}"]}
         srd.scenario, srd.besoin = scenario, cas.get("besoin", srd.besoin)
         maj["importe"] = srd.model_dump(mode="json")
         resume = (f"{len(srd.capacites)} capacités, {len(srd.fonctions)} fonctions, "

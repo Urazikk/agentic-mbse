@@ -20,7 +20,7 @@ def test_reference_contre_elle_meme():
 def test_sortie_partielle():
     ref = EtatSRD.model_validate_json(REF.read_text(encoding="utf-8"))
     d = json.loads(ref.model_dump_json())
-    d["fonctions"] = d["fonctions"][: len(d["fonctions"]) // 2]
+    d["fonctions"] = d["fonctions"][::2]   # une fonction sur deux (les premières sont des fonctions d'acteurs)
     d["capacites"] = []
     gen = EtatSRD.model_validate(d)
     r = comparer(ref, gen)
@@ -144,3 +144,16 @@ def test_liens_apparies_aux_seules_fonctions_du_systeme():
                   exigences=[Exigence(id="REQ-001", nom="a", texte="a")],
                   liens=[Lien(exigence="REQ-001", fonction="FCT-010")])
     assert comparer(ref, gen)["liens"]["f1"] == 1.0
+
+
+def test_echanges_apparies_un_pour_un():
+    """Deux échanges de référence entre les mêmes fonctions et un seul généré : rappel 0,5, précision 1 (avant :
+    les deux comptaient, précision 2,0 et F1 1,33)."""
+    fonctions = [{"id": "FCT-001", "nom": "Acquérir la position"}, {"id": "FCT-002", "nom": "Calculer la trajectoire"}]
+    x = {"source_fct": "FCT-001", "cible_fct": "FCT-002"}
+    ref = EtatSRD.model_validate({"scenario": "S2", "fonctions": fonctions, "echanges": [
+        {"id": "EXC-001", "nom": "Position", **x}, {"id": "EXC-002", "nom": "Vitesse", **x}]})
+    gen = EtatSRD.model_validate({"scenario": "S2", "fonctions": fonctions,
+                                  "echanges": [{"id": "EXC-001", "nom": "Position", **x}]})
+    s = comparer(ref, gen)["echanges"]
+    assert (s["rappel"], s["precision"]) == (0.5, 1.0)
