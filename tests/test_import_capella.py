@@ -1,0 +1,129 @@
+"""Import automatique dans Capella (SF5) : Capella est simulé (dossier plugins factice, subprocess.run remplacé)."""
+import pathlib
+import shutil
+import subprocess
+import pytest
+from sf5 import import_capella as ic
+
+VIDE = pathlib.Path("cas/modeles/vide")
+EXEMPLE = pathlib.Path("tests/validation_capella_exemple.html")   # rapport réel de Capella 7.1 (28/09)
+PLUGINS = ["org.polarsys.capella.core.data.gen_7.1.0.202606231255.jar",
+           "org.polarsys.capella.core.sirius.analysis_7.1.0.202606231255.jar",
+           "org.polarsys.kitalpha.ad.integration.sirius_7.0.1.202501061415.jar"]
+
+
+@pytest.fixture
+def capella(tmp_path):
+    home = tmp_path / "capella"
+    (home / "plugins").mkdir(parents=True)
+    for p in PLUGINS:
+        (home / "plugins" / p).touch()
+    return home
+
+
+@pytest.fixture
+def copie(tmp_path):
+    dst = tmp_path / "sorties" / "vide"
+    shutil.copytree(VIDE, dst)
+    return dst / "empty.aird"
+
+
+def faux_capella(appels, rapport=EXEMPLE, sortie=""):
+    """subprocess.run simulé : note la commande et, pour la validation, dépose le rapport HTML."""
+    def run(cmd, **kw):
+        appels.append(cmd)
+        if ic.VALIDATION in cmd:
+            ws, sortie_rel = pathlib.Path(cmd[cmd.index("-data") + 1]), cmd[cmd.index("-outputfolder") + 1]
+            dossier = ws / sortie_rel.strip("/") / "p" / "empty.aird"
+            dossier.mkdir(parents=True)
+            shutil.copy(rapport, dossier / "validation-results.html")
+        texte = "Migration of 'x' has been successful." if ic.MIGRATION in cmd else sortie
+        return subprocess.CompletedProcess(cmd, 0, texte, "")
+    return run
+
+
+def test_lire_validation_rapport_reel():
+    erreurs, avert = ic.lire_validation(EXEMPLE)
+    assert erreurs == [] and avert == 7
+
+
+def test_versions(capella, copie):
+    assert ic.version_capella(capella) == "7.1.0" and ic.version_modele(copie) == "7.0.0"
+
+
+def test_import_complet(capella, copie, tmp_path, monkeypatch):
+    appels = []
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella(appels))
+    ws = tmp_path / "ws"
+    r = ic.importer(copie, "vide_run1", capella, ws)
+    assert r.ok, r.erreurs
+    assert r.avertissements == 7
+    assert (ws / "vide_run1" / ".project").read_text(encoding="utf-8").count("<name>vide_run1</name>") == 1
+    assert "modèle migré de Capella 7.0.0 vers 7.1.0" in r.notes
+    assert [c[c.index("-appid") + 1] for c in appels] == [ic.MIGRATION, ic.VALIDATION]   # 7.0 -> 7.1
+    assert appels[1][appels[1].index("-input") + 1] == "/vide_run1/empty.aird"
+
+
+def test_sans_migration_si_meme_version(capella, copie, tmp_path, monkeypatch):
+    (capella / "plugins" / PLUGINS[0]).rename(capella / "plugins" / "org.polarsys.capella.core.data.gen_7.0.0.1.jar")
+    appels = []
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella(appels))
+    assert ic.importer(copie, "p", capella, tmp_path / "ws").ok
+    assert len(appels) == 1 and "-import" in appels[0]
+
+
+def test_exigences_sans_addon_requirements(capella, copie, tmp_path, monkeypatch):
+    from sf5.export_capella import activer_viewpoints_exigences
+    activer_viewpoints_exigences(copie)
+    monkeypatch.setattr(ic.subprocess, "run", lambda *a, **k: pytest.fail("Capella ne doit pas être lancé"))
+    r = ic.importer(copie, "p", capella, tmp_path / "ws")
+    assert not r.ok and "Requirements Viewpoint" in r.erreurs[0]
+    addon = capella / "dropins" / "capella-requirements-vp-0.14.0" / "plugins"   # add-on installé en dropins
+    addon.mkdir(parents=True)
+    (addon / "org.polarsys.capella.vp.requirements_0.14.0.jar").touch()
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella([]))
+    assert ic.importer(copie, "p2", capella, tmp_path / "ws").ok
+
+
+def test_erreur_de_validation_remontee(capella, copie, tmp_path, monkeypatch):
+    rapport = tmp_path / "r.html"
+    rapport.write_text("<table><tr><td>Élément invalide</td><td>Error</td><td>DWF_X</td></tr></table>", encoding="utf-8")
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella([], rapport))
+    r = ic.importer(copie, "p", capella, tmp_path / "ws")
+    assert r.erreurs == ["validation Capella : DWF_X : Élément invalide"]
+
+
+def test_capella_incomplet(tmp_path, copie):
+    r = ic.importer(copie, "p", tmp_path / "capella_vide", tmp_path / "ws")
+    assert not r.ok and "extraction du zip incomplète" in r.erreurs[0]
+
+
+def test_export_du_graphe_importe_si_configure(capella, copie, tmp_path, monkeypatch):
+    from orchestration.noeuds import importer_dans_capella
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella([]))
+    assert importer_dans_capella(copie) == ([], True)   # non configuré : rien
+    monkeypatch.setenv("CAPELLA_HOME", str(capella))
+    monkeypatch.setenv("CAPELLA_WORKSPACE", str(tmp_path / "ws"))
+    ouverts = []
+    monkeypatch.setattr(ic, "ouvrir_capella", lambda home, ws: ouverts.append(ws))
+    journal, ok = importer_dans_capella(copie)
+    assert ok and (tmp_path / "ws" / "vide").is_dir()   # nom du dossier de la copie, unique par run
+    assert journal[-2].startswith("SF5 : importé dans Capella") and "0 erreur, 7 avertissement(s)" in journal[-2]
+    assert ouverts == [tmp_path / "ws"] and journal[-1].startswith("SF5 : Capella ouvert")
+    monkeypatch.setenv("CAPELLA_OUVRIR", "0")
+    shutil.rmtree(tmp_path / "ws" / "vide")
+    assert importer_dans_capella(copie)[0][-1].startswith("SF5 : importé dans Capella")
+    assert len(ouverts) == 1
+
+
+def test_workspace_verrouille_par_capella_ouvert(capella, copie, tmp_path, monkeypatch):
+    monkeypatch.setattr(ic, "workspace_verrouille", lambda ws: True)
+    monkeypatch.setattr(ic.subprocess, "run", lambda *a, **k: pytest.fail("Capella ne doit pas être lancé"))
+    r = ic.importer(copie, "p", capella, tmp_path / "ws")
+    assert not r.ok and "fermer Capella" in r.erreurs[0] and not (tmp_path / "ws" / "p").exists()
+
+
+def test_workspace_libre(tmp_path):
+    (tmp_path / ".metadata").mkdir()
+    (tmp_path / ".metadata" / ".lock").touch()
+    assert not ic.workspace_verrouille(tmp_path) and not ic.workspace_verrouille(tmp_path / "absent")

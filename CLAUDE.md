@@ -83,6 +83,21 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
   ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
   `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
+  Copie nommée d'après la demande et le run (`nom_projet` : `drone_surveillance_autonome_<run>` pour le dossier, le
+  `.project`, les fichiers et la racine du modèle, sauf racine en S3). Règles relevées par la validation du vrai
+  Capella (29/09) : liens exigence-fonction typés « Fonction source » (REQ_Relation_01), seules les fonctions
+  feuilles allouées (DWF_DC_09/15), ports suffixés de l'ID d'échange si deux échanges homonymes (I_19), échange
+  relié à une fonction décomposée signalé par SF3 (`ECHANGE_FONCTION_MERE`, DCOM_20).
+- `sf5/import_capella.py` (SF5, import automatique de la **copie**) : Capella n'a pas d'API REST ; si `CAPELLA_HOME`
+  et `CAPELLA_WORKSPACE` sont dans `.env` (chemins propres à chaque poste), après l'export la copie devient un projet
+  du workspace, puis `capellac.exe` (ligne de commande Capella, sans fenêtre) l'importe, la migre si la version
+  diffère et la **valide avec les règles de Capella** (rapport HTML, cp1252 en 7.0.1 ; une erreur donne
+  `export_incomplet`), puis Capella s'ouvre sur le workspace (`CAPELLA_OUVRIR=0` pour ne pas l'ouvrir). Workspace
+  verrouillé par un Capella ouvert détecté avant toute copie ; add-on Requirements absent signalé avant tout
+  lancement. Pas d'import en mode `--en-place` (projet déjà dans le workspace de l'ingénieur). Validé le 29/09 avec
+  Capella 7.0.1 et Requirements VP 0.14.0 (paquet dropins compilé, pas les sources GitHub) : 0 erreur, environ 40 s.
+  Zip de Capella extrait dans un chemin long : incomplet sous Windows (extraire dans `C:\Capella70`). Testé sous
+  Windows seulement.
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
   rappel / précision / F1 face à une référence. Référence disponible : modèle IFE officiel
@@ -154,7 +169,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
-  clés API et, en option, un appel réel. Installation en une commande : `installer.sh` (Linux, macOS) et
+  clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
+  libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
   `installer.ps1` (Windows) : Python 3.11/3.12/3.13 (3.12 préféré ; 3.13 vérifié le 25/09 : tests, démos, installation), `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
@@ -164,7 +180,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (157 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (179 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
