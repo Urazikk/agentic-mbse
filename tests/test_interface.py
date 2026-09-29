@@ -14,7 +14,11 @@ def test_cas_depuis_message():
 
 
 @pytest.mark.parametrize("message, accord", [("ok", True), ("OK !", True), ("je valide", True),
-                                             ("ok mais ajoute une fonction", False), ("non", False)])
+                                             ("Ok, c'est bon.", True), ("Oui, je valide.", True),
+                                             ("C\u2019est validé.", True), ("Valider.", True),
+                                             ("ok mais ajoute une fonction", False), ("non", False),
+                                             ("pas ok", False), ("Ce n'est pas bon.", False), ("merci", False),
+                                             ("", False)])
 def test_est_accord(message, accord):
     assert session.est_accord(message) is accord
 
@@ -159,3 +163,13 @@ def test_schema_replie_sur_les_fonctions_principales():
     assert r["chaines"][0]["fonctions"] == ["FCT-001", "FCT-004"]
     dot = session.schema_dot(etat, "CHN-001", detail=False)
     assert "cluster_FCT" not in dot and "Interne" not in dot and "penwidth=2.2" in dot
+
+
+def test_accord_formule_librement_dans_le_chat(tmp_path, monkeypatch):
+    """Réponse dictée ou tapée librement (« Ok, c'est bon. ») : vaut accord, comme le bouton Valider et exporter ;
+    le message de l'ingénieur apparaît dans la conversation."""
+    at, run_id = _app_cas_pret(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Ok, c'est bon.").run()
+    assert not at.exception
+    assert session.lire(run_id)["statut"] == "exporte"
+    assert any(m.markdown and m.markdown[0].value == "Ok, c'est bon." for m in at.chat_message)

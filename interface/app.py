@@ -38,11 +38,21 @@ if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "texte": ACCUEIL}]
 
 
-def dire(role: str, texte: str = "", run_id: str | None = None) -> None:
-    """Ajoute un message ; avec run_id, la bulle affiche l'état du run à ce moment (proposition ou export)."""
+def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False) -> None:
+    """Ajoute un message ; avec run_id, la bulle affiche l'état du run à ce moment (proposition ou export).
+    dicte : message transcrit depuis le micro (mention sous la bulle)."""
     etapes = st.session_state.pop("etapes", []) if role == "assistant" else []
     st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
-                                      "vue": session.lire(run_id) if run_id else None})
+                                      "vue": session.lire(run_id) if run_id else None, "dicte": dicte})
+
+
+def montrer_tout_de_suite(texte: str, dicte: bool = False) -> None:
+    """Bulle de l'ingénieur affichée dès l'envoi, avant le travail des agents (1 à 3 min) : on voit ce qui a été
+    tapé ou compris de la dictée. Au rechargement suivant, elle est redessinée depuis l'historique."""
+    with st.chat_message("user"):
+        st.markdown(texte)
+        if dicte:
+            st.caption(":material/mic: dicté au micro")
 
 
 def afficher_schema(etat: dict, cle: str) -> None:
@@ -200,6 +210,8 @@ for i, m in enumerate(messages):
     with st.chat_message(m["role"]):
         if m["texte"]:
             st.markdown(m["texte"])
+        if m.get("dicte"):
+            st.caption(":material/mic: dicté au micro")
         if m.get("etapes"):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
@@ -211,6 +223,7 @@ for i, m in enumerate(messages):
 if decision:   # raccourci équivalent au chat : « ok » ou refus commenté
     verdict, commentaire = decision
     dire("user", commentaire)
+    montrer_tout_de_suite(commentaire)
     repondre(run_courant, verdict, commentaire)
     st.rerun()
 
@@ -223,9 +236,12 @@ def lire_saisie(saisie) -> str | None:
     return texte
 
 
-if message := lire_saisie(st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition "
-                                        "(clavier ou micro)", accept_audio=True)):
-    dire("user", message)
+saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier ou micro)",
+                       accept_audio=True)
+if message := lire_saisie(saisie):
+    dicte = getattr(saisie, "audio", None) is not None
+    dire("user", message, dicte=dicte)
+    montrer_tout_de_suite(message, dicte)
     run_id = st.session_state.get("run_id")
     en_pause = run_id and session.lire(run_id)["en_pause"]
     if not en_pause:   # nouveau run à partir du message
