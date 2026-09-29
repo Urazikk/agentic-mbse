@@ -1,0 +1,71 @@
+"""Dictée vocale dans l'interface : alternative au clavier pour décrire le besoin, dicter des exigences ou
+répondre à une proposition. L'audio enregistré par le micro du navigateur (st.chat_input(accept_audio=True))
+est transcrit par Voxtral de Mistral (même clé que le LLM, offre gratuite, environ 1 s pour une phrase),
+puis traité comme un message écrit. Seul appel sortant ajouté : l'audio part chez Mistral, comme le texte
+du message partirait au LLM.
+Modèle : TRANSCRIPTION_MODELE dans .env (voxtral-mini-latest par défaut).
+"""
+from __future__ import annotations
+import os
+import re
+import time
+import requests
+
+URL = "https://api.mistral.ai/v1/audio/transcriptions"
+MODELE = "voxtral-mini-latest"
+CLE = "MISTRAL_API_KEY"
+
+
+class DicteeImpossible(Exception):
+    """Message lisible pour l'ingénieur (clé absente, quota, réseau)."""
+
+
+def disponible() -> bool:
+    return bool(os.getenv(CLE))
+
+
+def en_lignes(texte: str) -> str:
+    """Une phrase par ligne : des exigences dictées à la suite (« Le système doit ... . Le système doit ... »)
+    deviennent des lignes distinctes, que le chat lit comme autant d'exigences (scénario S2)."""
+    return re.sub(r"(?<=[.!?;])\s+(?=[A-ZÀ-ÖØ-Ý])", "\n", texte.strip())
+
+
+def transcrire(audio: bytes, nom: str = "dictee.wav", essais: int = 3) -> str:
+    """Texte dicté, une phrase par ligne. Lève DicteeImpossible avec un message clair."""
+    cle = os.getenv(CLE)
+    if not cle:
+        raise DicteeImpossible(f"dictée indisponible : {CLE} absente de .env (voir .env.exemple)")
+    for essai in range(essais):
+        try:
+            r = requests.post(URL, headers={"Authorization": f"Bearer {cle}"},
+                              files={"file": (nom, audio, "audio/wav")},
+                              data={"model": os.getenv("TRANSCRIPTION_MODELE", MODELE), "language": "fr"},
+                              timeout=60)
+        except requests.RequestException as e:
+            raise DicteeImpossible(f"dictée impossible, Mistral injoignable : {e}") from None
+        if r.status_code == 429 and essai < essais - 1:   # offre gratuite : environ 1 requête par seconde
+            time.sleep(2)
+            continue
+        if r.status_code != 200:
+            raise DicteeImpossible(f"dictée refusée par Mistral (HTTP {r.status_code}) : {r.text[:200]}")
+        texte = en_lignes(r.json().get("text", ""))
+        if not texte:
+            raise DicteeImpossible("rien n'a été compris : parler plus près du micro puis réessayer")
+        return texte
+    raise DicteeImpossible("quota Mistral atteint : réessayer dans quelques secondes")
+
+
+def lire(saisie, transcrire=transcrire) -> tuple[str | None, str | None]:
+    """Valeur de st.chat_input -> (texte du message, erreur de dictée). Texte écrit seul, texte dicté seul, ou
+    les deux (le texte dicté suit le texte écrit)."""
+    if saisie is None or isinstance(saisie, str):
+        return saisie, None
+    texte = (getattr(saisie, "text", "") or "").strip()
+    audio = getattr(saisie, "audio", None)
+    if audio is None:
+        return texte or None, None
+    try:
+        dicte = transcrire(audio.getvalue())
+    except DicteeImpossible as e:
+        return texte or None, str(e)
+    return f"{texte}\n{dicte}".strip() or None, None

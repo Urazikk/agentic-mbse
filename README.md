@@ -144,7 +144,11 @@ une par ligne (« - Le système doit ... », scénario S2), ou partez d'un cas p
 L'assistant répond avec la proposition : capacités, fonctions, échanges, chaînes, exigences et leurs fonctions
 sources, anomalies SF3. Sous la proposition, **Valider et exporter** donne l'accord et propose les exports au
 téléchargement ; **Demander une correction** ouvre un commentaire (obligatoire), transmis aux agents comme refus.
-Le chat reste possible : **ok** vaut accord, tout autre message est un refus commenté. Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+Le chat reste possible : **ok** vaut accord, tout autre message est un refus commenté.
+**Dictée** : le bouton micro de la barre de saisie remplace le clavier (besoin, exigences, réponse à une
+proposition). L'audio est transcrit par Voxtral de Mistral (même clé `MISTRAL_API_KEY`, environ 1 s), une phrase
+par ligne : dicter « Le système doit ... . Le système doit ... » donne deux exigences (S2). Le navigateur demande
+l'accès au micro la première fois ; il ne l'accorde que sur http://localhost (ou en HTTPS). Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella
 
