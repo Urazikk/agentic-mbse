@@ -45,7 +45,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt
       - run: python -m sf8.diagnostic
       - run: python -m pytest tests -q
       - name: Démo S2 avec le faux LLM

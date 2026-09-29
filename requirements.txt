@@ -8,4 +8,5 @@ langchain-openai>=1.0
 python-dotenv
 langchain-ollama>=1.0
 langgraph-checkpoint-sqlite>=3.0
-streamlit>=1.40
+streamlit>=1.64   # chat_input(accept_audio), fragments, download_button(data=fonction)
+ruff==0.16.9   # même lint que la CI : ruff check .

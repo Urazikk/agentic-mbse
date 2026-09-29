@@ -83,9 +83,9 @@ if ((Test-Path $VenvPy) -and (VersionOk $VenvPy @())) {
     Write-Host ".venv créé"
 }
 
-Etape "Installation des dépendances (requirements.txt)"
+Etape "Installation des dépendances (requirements.txt, versions figées de constraints.txt)"
 Lancer $VenvPy @("-m", "pip", "install", "--upgrade", "pip")
-Lancer $VenvPy @("-m", "pip", "install", "-r", "requirements.txt")
+Lancer $VenvPy @("-m", "pip", "install", "-r", "requirements.txt", "-c", "constraints.txt")
 
 Etape "Fichier de configuration .env"
 if (Test-Path ".env") {
