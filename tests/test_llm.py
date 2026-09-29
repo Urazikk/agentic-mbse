@@ -103,3 +103,62 @@ def test_groq_reponse_non_tronquee(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "cle-test")
     assert creer_llm("groq-gptoss").bound.max_tokens == 12000
     assert creer_llm("groq:openai/gpt-oss-20b").bound.max_tokens == 12000
+
+
+def test_reponse_tronquee_devient_une_anomalie_corrigeable(monkeypatch, tmp_path):
+    """finish_reason « length » avec JSON imposé : langchain-openai lève LengthFinishReasonError. Avant, le run
+    s'arrêtait sur une trace brute ; désormais SF3 demande une réponse plus courte et les tokens sont comptés."""
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
+    appels, prompts = [], []
+
+    def repondre(req):
+        corps = json.loads(req.content)
+        agent = "EXIGENCES" if "agent Exigences" in corps["messages"][0]["content"] else "SA"
+        appels.append(agent)
+        prompts.append(corps["messages"][1]["content"])
+        coupe = agent == "SA" and appels.count("SA") == 1
+        texte = '{"capacites": [{"id": "CAP-001", "nom": "Surv' if coupe else json.dumps(DRONE[agent][-1])
+        return httpx.Response(200, json={
+            "id": "x", "object": "chat.completion", "created": 0, "model": corps["model"],
+            "choices": [{"index": 0, "finish_reason": "length" if coupe else "stop",
+                         "message": {"role": "assistant", "content": texte}}],
+            "usage": {"prompt_tokens": 1000, "completion_tokens": 4096 if coupe else 10, "total_tokens": 5096}})
+    llm = creer_llm("codestral", http_client=httpx.Client(transport=httpx.MockTransport(repondre)),
+                    rate_limiter=None)
+    res = construire_graphe(llm, tmp_path).invoke({"cas": CAS}, {"configurable": {"thread_id": "t"}})
+    assert "__interrupt__" in res and res["corrections"] == 1
+    assert res["consommation"][0] == {"agent": "SA", "entree": 1000, "sortie": 4096, "estime": False,
+                                      "alerte": "réponse coupée par la limite de sortie du modèle : correction demandée"}
+    # SA coupée : pas d'appel inutile à l'agent Exigences, l'agent SA est relancé avec le conseil de SF3
+    assert appels == ["SA", "SA", "EXIGENCES"]
+    assert "réponse coupée avant la fin" in prompts[1]
+
+
+def test_contenu_en_liste_des_modeles_qui_raisonnent():
+    from langchain_core.messages import AIMessage
+    from orchestration.noeuds import appeler
+
+    class Raisonneur(FauxLLM):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            from langchain_core.outputs import ChatGeneration, ChatResult
+            contenu = [{"type": "thinking", "thinking": "..."}, {"type": "text", "text": '{"a": 1}'}]
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content=contenu))])
+    texte, _ = appeler(Raisonneur(reponses={}), [], "SA")
+    assert json.loads(texte) == {"a": 1}
+
+
+@pytest.mark.parametrize(("code", "attendu"), [(403, "403"), (404, "404"), (400, "400"), (422, "422")])
+def test_erreur_api_codes_frequents(code, attendu):
+    class ErreurHttp(Exception):
+        status_code = code
+    assert attendu in erreur_api(ErreurHttp())
+
+
+def test_erreur_api_reseau():
+    class APITimeoutError(Exception):
+        pass
+
+    class APIConnectionError(Exception):
+        pass
+    assert "timeout" in erreur_api(APITimeoutError())
+    assert "ollama serve" in erreur_api(APIConnectionError())

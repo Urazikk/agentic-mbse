@@ -7,6 +7,7 @@ qui renvoient une anomalie à l'agent.
 from __future__ import annotations
 import json
 import re
+from difflib import SequenceMatcher
 
 PREFIXES = {"capacites": "CAP", "fonctions": "FCT", "echanges": "EXC", "chaines": "CHN", "exigences": "REQ",
             "contraintes": "CTR"}
@@ -102,6 +103,32 @@ def reparer(d: dict) -> list[str]:
     notes += _identifiants(d)
     notes += _references_par_nom(d)
     return notes
+
+
+SEUIL_TEXTE_FOURNI = 0.8   # au-dessus : même exigence, légèrement reformulée ; en dessous : anomalie SF3
+
+
+def _texte_normalise(texte: object) -> str:
+    return " ".join(str(texte).split())
+
+
+def retablir_textes_fournis(d: dict, fournies: list[str]) -> list[str]:
+    """S2 : l'exigence REQ-00i est la i-ème exigence fournie, dont le texte doit être repris mot pour mot. Une
+    reformulation légère (ponctuation, un mot) est remplacée par le texte fourni ; un texte vraiment différent
+    est laissé à SF3 (EXIGENCE_FOURNIE_MODIFIEE : texte réécrit ou identifiant erroné, l'agent tranche)."""
+    n = 0
+    for r in d.get("exigences") or []:
+        if not isinstance(r, dict) or not isinstance(r.get("texte"), str):
+            continue
+        m = re.fullmatch(r"REQ-(\d{3,})", str(r.get("id")))
+        i = int(m.group(1)) if m else 0
+        if not 1 <= i <= len(fournies):
+            continue
+        propose, fourni = _texte_normalise(r["texte"]), _texte_normalise(fournies[i - 1])
+        if propose != fourni and SequenceMatcher(None, propose, fourni).ratio() >= SEUIL_TEXTE_FOURNI:
+            r["texte"] = fournies[i - 1]
+            n += 1
+    return [f"{n} texte(s) d'exigence fournie rétabli(s) mot pour mot"] if n else []
 
 
 def _liens_imbriques(d: dict) -> list[str]:

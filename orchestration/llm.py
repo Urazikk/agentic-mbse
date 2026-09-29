@@ -44,8 +44,32 @@ def _ollama(f: dict, temperature: float):
     return llm.with_config(metadata={"contexte": f["contexte"]})
 
 
+def reponse_tronquee(e: Exception):
+    """Réponse coupée par la limite de sortie (finish_reason « length ») : langchain-openai lève
+    LengthFinishReasonError quand le JSON est imposé. On récupère le texte partiel et sa consommation pour que SF3
+    en fasse une anomalie de format corrigeable, au lieu d'arrêter le run. None pour toute autre erreur."""
+    if type(e).__name__ != "LengthFinishReasonError" or getattr(e, "completion", None) is None:
+        return None
+    from langchain_core.messages import AIMessage
+    choix, usage = e.completion.choices[0], e.completion.usage
+    meta = {"finish_reason": "length"}
+    if usage is None:
+        return AIMessage(content=choix.message.content or "", response_metadata=meta)
+    return AIMessage(content=choix.message.content or "", response_metadata=meta,
+                     usage_metadata={"input_tokens": usage.prompt_tokens, "output_tokens": usage.completion_tokens,
+                                     "total_tokens": usage.total_tokens})
+
+
 def erreur_api(e: Exception) -> str | None:
     """Message clair pour les erreurs du fournisseur les plus fréquentes, None pour les autres."""
+    nom = type(e).__name__
+    if nom in ("APITimeoutError", "ReadTimeout", "TimeoutException"):
+        return "pas de réponse du fournisseur dans le délai (timeout) : relancer, ou choisir un modèle plus rapide"
+    if nom in ("APIConnectionError", "ConnectError", "ConnectionError"):
+        return ("fournisseur injoignable (réseau, proxy, ou serveur Ollama arrêté : lancer « ollama serve ») : "
+                "vérifier la connexion puis relancer")
+    if nom == "LengthFinishReasonError":
+        return "réponse coupée par la limite de sortie du modèle : choisir un modèle à plus grande sortie"
     code = getattr(e, "status_code", None)
     if code == 429:
         return ("limite de débit ou quota du fournisseur atteint (429) malgré les nouvelles tentatives. "
@@ -55,6 +79,14 @@ def erreur_api(e: Exception) -> str | None:
         return "modèle du fournisseur surchargé (503), problème temporaire : relancer plus tard"
     if code == 401:
         return "clé API refusée (401) : vérifier la valeur de la clé dans .env ou dans les secrets GitHub"
+    if code == 403:
+        return ("accès refusé au modèle (403) : il n'est pas inclus dans l'offre de la clé (ex. mistral-large hors "
+                "offre gratuite) ; choisir un autre modèle")
+    if code == 404:
+        return "modèle inconnu du fournisseur (404) : vérifier son nom avec python -m sf8.diagnostic --modeles <nom>"
+    if code in (400, 422):
+        return (f"requête refusée par le fournisseur ({code}) : prompt trop long pour ce modèle ou option non "
+                "prise en charge (sortie JSON imposée)")
     return None
 
 

@@ -73,7 +73,8 @@ def test_json_tronque_relance_agent(tmp_path):
     g = construire_graphe(llm, tmp_path)
     res = g.invoke({"cas": CAS}, CONFIG)
     assert res["__interrupt__"][0].value["anomalies"] == []
-    assert [a["agent"] for a in llm.appels] == ["SA", "EXIGENCES", "SA", "EXIGENCES"]
+    # SA illisible : l'agent Exigences n'est pas appelé pour rien, l'agent SA est relancé directement
+    assert [a["agent"] for a in llm.appels] == ["SA", "SA", "EXIGENCES"]
 
 
 def test_contraintes_reparees():
