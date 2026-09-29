@@ -13,12 +13,13 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # lancé hors du paquet par streamlit
 
+from contextlib import nullcontext
 import streamlit as st
 from dotenv import load_dotenv
 from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
-from interface import session
+from interface import session, voix
 
-load_dotenv()
+load_dotenv(override=True)   # une clé ajoutée à .env est prise en compte sans redémarrer
 st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:", layout="wide")
 ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénario S1) ou collez ses exigences, "
            "une par ligne (« - Le système doit ... », scénario S2). Vous pouvez aussi partir d'un cas prêt "
@@ -80,6 +81,9 @@ def afficher_run(v: dict, cle_bulle: str = "") -> None:
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
         st.success("Validé et exporté.")
+        for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
+            if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")):
+                st.info(ligne.removeprefix("SF5 : "))
         for f in v["fichiers"]:
             chemin = pathlib.Path(f)
             if chemin.is_file():
@@ -210,7 +214,17 @@ if decision:   # raccourci équivalent au chat : « ok » ou refus commenté
     repondre(run_courant, verdict, commentaire)
     st.rerun()
 
-if message := st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition"):
+def lire_saisie(saisie) -> str | None:
+    """Texte du chat : écrit, ou dicté au micro (transcrit par interface.voix) et ajouté au texte écrit."""
+    with st.spinner("Transcription de la dictée...") if getattr(saisie, "audio", None) is not None else nullcontext():
+        texte, erreur = voix.lire(saisie)
+    if erreur:
+        st.error(erreur)
+    return texte
+
+
+if message := lire_saisie(st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition "
+                                        "(clavier ou micro)", accept_audio=True)):
     dire("user", message)
     run_id = st.session_state.get("run_id")
     en_pause = run_id and session.lire(run_id)["en_pause"]

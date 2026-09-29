@@ -16,6 +16,7 @@ import pathlib
 import re
 import shutil
 import sys
+import unicodedata
 import uuid
 import warnings
 from datetime import datetime
@@ -30,6 +31,10 @@ warnings.filterwarnings("ignore")
 VIEWPOINTS_EXIGENCES = {"org.polarsys.kitalpha.vp.requirements": "0.14.0",
                         "org.polarsys.capella.vp.requirements": "0.14.0"}
 NOM_MODULE = "Exigences système (Agentic MBSE)"
+# type des liens exigence -> fonction : la validation Capella (règle REQ_Relation_01, Requirements Viewpoint)
+# refuse une relation sans type
+NOM_TYPES = "Types (Agentic MBSE)"
+NOM_RELATION = "Fonction source"
 COUCHES_INTERDITES = ("oa", "la", "pa")   # modules capellambse.metamodel.* hors périmètre SA
 # plugins fournis par Capella public : toute vue du .aird qui en référence un autre bloque l'ouverture
 PLUGINS_PUBLICS = ("org.polarsys.", "org.eclipse.")
@@ -51,18 +56,49 @@ class RapportExport:
         return not self.erreurs
 
 
-def copier_modele(aird: pathlib.Path, dossier: pathlib.Path) -> pathlib.Path:
-    """Copie le dossier du projet Capella dans dossier/<nom>. Refuse d'écrire dans l'original."""
+MOTS_VIDES = {"le", "la", "les", "de", "des", "du", "d", "l", "un", "une", "et", "pour", "a", "au", "aux", "en",
+              "sur", "par", "avec", "qui", "que", "dans", "systeme", "doit", "doivent", "etre", "the", "of", "for"}
+
+
+def nom_projet(texte: str, run: str, mots: int = 3) -> str:
+    """Nom de projet Capella lisible tiré de la demande : « Drone de surveillance autonome pour... » et le run
+    6122dfdb donnent drone_surveillance_autonome_6122dfdb (sans accent ni espace, unique par run)."""
+    ascii_ = unicodedata.normalize("NFKD", texte.lower()).encode("ascii", "ignore").decode()
+    utiles = [w for w in re.findall(r"[a-z0-9]+", ascii_) if w not in MOTS_VIDES and len(w) > 1]
+    return "_".join(utiles[:mots] + [run]) if utiles else f"modele_{run}"
+
+
+def copier_modele(aird: pathlib.Path, dossier: pathlib.Path, nom: str | None = None) -> pathlib.Path:
+    """Copie le dossier du projet Capella dans dossier/<nom> (nom du dossier d'origine par défaut). Avec un nom,
+    le projet et les fichiers du modèle sont renommés <nom>.aird, .capella, .afm (sauf modèle fragmenté, laissé
+    tel quel). Refuse d'écrire dans l'original."""
     src = aird.resolve().parent
-    dst = (dossier / src.name).resolve()
+    dst = (dossier / (nom or src.name)).resolve()
     if dst == src or src in dst.parents:
         raise ValueError(f"la copie {dst} doit être hors du modèle d'origine {src}")
     if dst.exists():
         raise FileExistsError(f"{dst} existe déjà")
     shutil.copytree(src, dst)
-    renommer_projet(dst, f"{src.name}_{dst.parent.name}")
-    retirer_vues_hors_capella(dst / aird.name)
-    return dst / aird.name
+    renommer_projet(dst, nom or f"{src.name}_{dst.parent.name}")
+    copie = renommer_fichiers(dst, aird.stem, nom) if nom else dst / aird.name
+    retirer_vues_hors_capella(copie)
+    return copie
+
+
+def renommer_fichiers(dossier: pathlib.Path, stem: str, nom: str) -> pathlib.Path:
+    """empty.aird, .capella, .afm (et leurs .license) -> <nom>.* ; le .aird référence le .capella et le .afm
+    par leur nom. Un modèle fragmenté (.capellafragment) garde ses noms."""
+    if nom == stem or any(dossier.rglob("*.capellafragment")):
+        return dossier / f"{stem}.aird"
+    for f in list(dossier.iterdir()):
+        if f.name.startswith(f"{stem}."):
+            f.rename(dossier / f"{nom}{f.name[len(stem):]}")
+    aird = dossier / f"{nom}.aird"
+    texte = aird.read_text(encoding="utf-8")
+    for ext in (".capella", ".afm"):
+        texte = re.sub(rf'(?<![\w.-]){re.escape(stem + ext)}(?=[<#"])', nom + ext, texte)
+    aird.write_text(texte, encoding="utf-8")
+    return aird
 
 
 def renommer_projet(dossier: pathlib.Path, nom: str) -> None:
@@ -123,6 +159,21 @@ def _module_exigences(m):
     return m.sa.requirement_modules.create("CapellaModule", long_name=NOM_MODULE)
 
 
+def _type_relation(m):
+    for t in m.sa.all_relation_types:
+        if t.long_name == NOM_RELATION:
+            return t
+    dossier = m.sa.requirement_types_folders.create("CapellaTypesFolder", long_name=NOM_TYPES)
+    return dossier.types.create("RelationType", long_name=NOM_RELATION)
+
+
+def _nom_port(ports, sens: str, x) -> str:
+    """« out <échange> », suffixé de l'identifiant si la fonction a déjà un port de ce nom (règle Capella I_19 :
+    deux éléments de même nom dans une fonction, cas de deux échanges homonymes)."""
+    nom = f"{sens} {x.nom}"
+    return nom if nom not in {p.name for p in ports} else f"{nom} ({x.id})"
+
+
 def _allouer(m, fonction, allouee_a: str) -> None:
     if allouee_a == "Systeme":
         m.sa.root_component.allocated_functions.append(fonction)
@@ -133,11 +184,13 @@ def _allouer(m, fonction, allouee_a: str) -> None:
     acteur.allocated_functions.append(fonction)
 
 
-def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
+def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> RapportExport:
     if srd.exigences:
         activer_viewpoints_exigences(aird_copie)
     m = capellambse.MelodyModel(str(aird_copie))
     rap = RapportExport(modele=str(aird_copie))
+    if titre:   # racine du modèle affichée dans l'explorateur de Capella (« empty » pour le modèle vide)
+        m.project.name = m.project.model_root.name = titre
     obj: dict[str, object] = {}
 
     def reprendre(e) -> bool:
@@ -152,7 +205,9 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
         rap.crees += 1
         return False
 
-    # fonctions : parents d'abord, pour que la décomposition existe au moment de créer les enfants
+    # fonctions : parents d'abord, pour que la décomposition existe au moment de créer les enfants ; seules les
+    # fonctions feuilles sont allouées (règles Capella DWF_DC_09 et DWF_DC_15 : pas d'allocation d'une fonction mère)
+    meres = {f.parent for f in srd.fonctions if f.parent}
     restantes = list(srd.fonctions)
     while restantes:
         pretes = [f for f in restantes if not f.parent or f.parent in obj]
@@ -162,7 +217,8 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
             if not reprendre(f):
                 parent = obj[f.parent] if f.parent else m.sa.root_function
                 obj[f.id] = parent.functions.create("SystemFunction", name=f.nom)
-                _allouer(m, obj[f.id], f.allouee_a)
+                if f.id not in meres:
+                    _allouer(m, obj[f.id], f.allouee_a)
             restantes.remove(f)
 
     for x in srd.echanges:
@@ -170,8 +226,8 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
             src, cib = obj[x.source_fct], obj[x.cible_fct]
             obj[x.id] = m.sa.root_function.exchanges.create(
                 "FunctionalExchange", name=x.nom,
-                source=src.outputs.create("FunctionOutputPort", name=f"out {x.nom}"),
-                target=cib.inputs.create("FunctionInputPort", name=f"in {x.nom}"))
+                source=src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x)),
+                target=cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x)))
 
     for c in srd.capacites:
         if not reprendre(c):
@@ -206,7 +262,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
         obj[ch.id] = chaine
 
     if srd.exigences:
-        module = _module_exigences(m)
+        module, type_lien = _module_exigences(m), _type_relation(m)
         for r in srd.exigences:
             if not reprendre(r):
                 obj[r.id] = module.requirements.create("Requirement", identifier=r.id, long_name=r.nom,
@@ -214,7 +270,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
         for lien in srd.liens:
             req, fct = obj[lien.exigence], obj[lien.fonction]
             if fct.uuid not in {rel.target.uuid for rel in req.owned_relations}:   # pas de doublon en S3
-                req.owned_relations.create("CapellaIncomingRelation", target=fct)
+                req.owned_relations.create("CapellaIncomingRelation", target=fct, type=type_lien)
 
     # Contraintes (exigences non fonctionnelles) : « Constraint » de la SA, allouée au système, à des capacités,
     # des chaînes ou des fonctions (cadrage du tuteur Thales, 28/09)
@@ -275,8 +331,11 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
     return erreurs
 
 
-def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path) -> RapportExport:
-    return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier)))
+def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path, nom: str | None = None,
+             titre: str | None = None) -> RapportExport:
+    """nom : nom du projet et des fichiers de la copie ; titre : nom de la racine du modèle (hors S3, où le modèle
+    de l'ingénieur garde le sien)."""
+    return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier), nom), titre)
 
 
 CAS_PUBLICS = pathlib.Path(__file__).resolve().parent.parent / "cas"   # modèles de référence du dépôt

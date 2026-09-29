@@ -144,7 +144,47 @@ une par ligne (« - Le système doit ... », scénario S2), ou partez d'un cas p
 L'assistant répond avec la proposition : capacités, fonctions, échanges, chaînes, exigences et leurs fonctions
 sources, anomalies SF3. Sous la proposition, **Valider et exporter** donne l'accord et propose les exports au
 téléchargement ; **Demander une correction** ouvre un commentaire (obligatoire), transmis aux agents comme refus.
-Le chat reste possible : **ok** vaut accord, tout autre message est un refus commenté. Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+Le chat reste possible : **ok** vaut accord, tout autre message est un refus commenté.
+**Dictée** : le bouton micro de la barre de saisie remplace le clavier (besoin, exigences, réponse à une
+proposition). L'audio est transcrit par Voxtral de Mistral (même clé `MISTRAL_API_KEY`, environ 1 s), une phrase
+par ligne : dicter « Le système doit ... . Le système doit ... » donne deux exigences (S2). Le navigateur demande
+l'accès au micro la première fois ; il ne l'accorde que sur http://localhost (ou en HTTPS). Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+
+## Import automatique dans Capella
+
+Après **Valider et exporter**, le modèle peut arriver directement dans Capella, sans import manuel (demande du
+tuteur). Capella n'a pas d'API : le code utilise sa ligne de commande (`capellac.exe`, sans fenêtre) pour
+importer la copie dans votre workspace, la migrer si besoin, la **valider avec les règles de Capella**, puis
+ouvrir Capella sur ce workspace. Le modèle d'origine n'est jamais modifié. Cet import concerne la copie ;
+avec l'import direct (`--en-place`, case « Import direct dans ce projet »), le projet de l'ingénieur, déjà
+dans son workspace, est modifié après sauvegarde : rafraîchir (F5) dans Capella. Sans cette configuration, tout
+fonctionne aussi : la copie est écrite dans `sorties/<run>/`, à importer à la main (File > Import).
+
+Installation, une fois par poste (testé sous Windows) :
+
+1. **Capella 7.0.1**, la version de l'équipe :
+   https://download.eclipse.org/capella/core/products/releases/7.0.1/capella-7.0.1.202503211540-win32-win32-x86_64.zip
+   Extraire dans un **chemin court**, par exemple `C:\Capella70`. Dans un chemin long (Téléchargements),
+   Windows abandonne les fichiers trop profonds sans prévenir : Capella ne démarre pas.
+2. **Add-on Requirements Viewpoint** (sans lui, Capella refuse tout modèle qui contient des exigences) :
+   télécharger `Requirements-dropins-0.14.0.202407170938.zip` sur
+   https://download.eclipse.org/capella/addons/requirements/dropins/releases/0.14.0/ et le dézipper dans
+   `C:\Capella70\capella\dropins` (on obtient `dropins\Requirements\eclipse\plugins`).
+   Attention : le zip « Code » de GitHub contient les sources, pas l'add-on utilisable.
+3. Dans `.env`, les chemins **de votre poste** :
+   ```
+   CAPELLA_HOME=C:\Capella70\capella
+   CAPELLA_WORKSPACE=C:\Users\<vous>\capella-workspace-70
+   ```
+   `CAPELLA_OUVRIR=0` pour ne pas ouvrir Capella après l'import.
+4. Vérifier : `python -m sf8.diagnostic` (Capella complet, version 7.0, add-on présent, workspace libre).
+
+À l'usage : **fermer Capella avant d'exporter** (un Capella ouvert verrouille le workspace ; l'export le signale).
+Dans l'interface, choisir « modèle Capella vide » avant d'envoyer la demande. Le projet porte le nom de la
+demande et du run (`drone_surveillance_autonome_<run>`). Les diagrammes ne sont pas générés : clic droit sur
+**Root System Function** > **New Diagram / Table** > **System Data Flow Blank**, puis glisser les fonctions
+depuis l'explorateur. Le journal du run affiche le résultat de la validation Capella (erreurs et avertissements) ;
+une erreur arrête l'export avant l'ouverture de Capella (statut `export_incomplet`).
 
 ## Comparer les LLM gratuits
 
@@ -206,7 +246,7 @@ Résultats du 23 septembre 2026 (capellambse 0.8.1, commit IFE `739641d`) :
 | Export S2 | `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord --modele "ife/In-Flight Entertainment System.aird"` | 24 éléments créés dont 5 exigences et 7 liens (module d'exigences créé), relecture OK |
 | Export S3 | idem avec `cas/definitions/ife_s3.json` | 43 éléments créés, 78 repris sans doublon, relecture OK |
 
-Reste à faire à la main : ouvrir une copie dans Capella 7.0 (critère 1).
+Copies du modèle vide ouvertes et validées par Capella 7.0.1 le 29/09 (voir Import automatique dans Capella).
 
 ## Organisation
 
@@ -214,7 +254,7 @@ Reste à faire à la main : ouvrir une copie dans Capella 7.0 (critère 1).
 |---|---|
 | `orchestration/` | graphe LangGraph (SF6), nœuds, prompts des agents (SF2), choix du LLM (SF7) |
 | `sf3/` | état partagé `EtatSRD` et contrôles automatiques |
-| `sf5/` | export de l'état approuvé dans une copie du modèle Capella |
+| `sf5/` | export de l'état approuvé dans une copie du modèle Capella, import automatique dans Capella |
 | `sf8/` | diagnostic d'installation |
 | `cas/` | cas d'usage, extracteur Capella, comparateur face à une référence |
 | `benchmark/` | comparaison des LLM gratuits |
@@ -230,3 +270,7 @@ Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`
 | `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt` |
 | Délai dépassé, erreur de connexion | vérifier `HTTPS_PROXY`, ou tester `--llm faux` |
 | `429 Too Many Requests` | quota gratuit atteint : attendre ou changer de fournisseur |
+| `export_incomplet`, « utilisé par un Capella ouvert » | fermer Capella puis relancer l'export |
+| « Some viewpoints are missing », « Requirements Viewpoint » | installer l'add-on compilé (Import automatique dans Capella, étape 2) |
+| Capella ne démarre pas, dossier de quelques Mo | zip extrait dans un chemin trop long : réextraire dans `C:\Capella70` |
+| `validation Capella : <règle> : ...` dans le journal | erreur de modélisation relevée par Capella : copier le journal à l'équipe (SF3/SF5) |
