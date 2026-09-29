@@ -127,6 +127,13 @@ def elements_contraints(srd: EtatSRD) -> dict[str, list[str]]:
     return res
 
 
+def _nom_port(ports, sens: str, x) -> str:
+    """« out <échange> », suffixé de l'identifiant si la fonction a déjà un port de ce nom (règle Capella I_19 :
+    deux éléments de même nom dans une fonction, cas de deux échanges homonymes)."""
+    nom = f"{sens} {x.nom}"
+    return nom if nom not in {p.name for p in ports} else f"{nom} ({x.id})"
+
+
 def _allouer(m, fonction, allouee_a: str) -> None:
     if allouee_a == "Systeme":
         m.sa.root_component.allocated_functions.append(fonction)
@@ -178,8 +185,8 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path) -> RapportExport:
             src, cib = obj[x.source_fct], obj[x.cible_fct]
             obj[x.id] = m.sa.root_function.exchanges.create(
                 "FunctionalExchange", name=x.nom,
-                source=src.outputs.create("FunctionOutputPort", name=f"out {x.nom}"),
-                target=cib.inputs.create("FunctionInputPort", name=f"in {x.nom}"))
+                source=src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x)),
+                target=cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x)))
 
     for c in srd.capacites:
         if not reprendre(c):

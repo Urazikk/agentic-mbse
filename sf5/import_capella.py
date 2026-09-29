@@ -134,7 +134,8 @@ def lancer(home: pathlib.Path, workspace: pathlib.Path, appid: str, *args: str) 
     """Une commande Capella sans fenêtre. Chemins du workspace en « /projet/... » (relatifs au workspace)."""
     cmd = [str(home / "capellac.exe" if os.name == "nt" else home / "capella"), "-nosplash", "-consolelog",
            "-application", APPLICATION, "-appid", appid, "-data", str(workspace), *args]
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    sans_fenetre = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}   # pas de console
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **sans_fenetre,
                           timeout=DUREE_MAX)
 
 

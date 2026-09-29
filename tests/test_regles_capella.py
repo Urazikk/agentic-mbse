@@ -36,3 +36,16 @@ def test_rapport_validation_en_cp1252(tmp_path):
     rapport.write_bytes("<table><tr><td>Erreur sur Acquérir des données</td><td>Error</td><td>DWF_DC_09</td></tr>"
                         "</table>".encode("cp1252"))
     assert lire_validation(rapport)[0] == ["DWF_DC_09 : Erreur sur Acquérir des données"]
+
+
+def test_echanges_homonymes_ports_distincts(tmp_path):
+    """Règle Capella I_19 : deux échanges « Position » depuis la même fonction ne donnent pas deux ports homonymes."""
+    pytest.importorskip("capellambse")
+    import capellambse
+    from sf5.export_capella import exporter
+    etat = ETAT.model_copy(update={"echanges": [
+        Echange(id="EXC-001", nom="Position", source_fct="FCT-002", cible_fct="FCT-003"),
+        Echange(id="EXC-002", nom="Position", source_fct="FCT-002", cible_fct="FCT-004")]})
+    rap = exporter(etat, "cas/modeles/vide/empty.aird", tmp_path)
+    ports = [p.name for p in capellambse.MelodyModel(rap.modele).by_uuid(rap.uuids["FCT-002"]).outputs]
+    assert ports == ["out Position", "out Position (EXC-002)"]
