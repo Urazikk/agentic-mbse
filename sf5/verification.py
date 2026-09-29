@@ -9,7 +9,7 @@ Contrôles faits sans Capella (automatiques, en CI) sur les fichiers de la copie
 5. le .afm déclare les viewpoints Exigences si la copie contient des exigences ;
 6. le .aird ne référence que des plugins du Capella public (org.polarsys, org.eclipse), et chaque vue
    de selectedViews existe ;
-7. aucun élément LA ou PA n'a été ajouté par rapport au modèle d'origine (périmètre SA) ;
+7. aucun élément OA, LA ou PA n'a été ajouté par rapport au modèle d'origine (périmètre SA) ;
 8. capellambse rouvre la copie.
 La réouverture dans l'application Capella reste à faire à la main : voir docs/verification_capella.md.
 
@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import pathlib
 import re
+from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 
 VIEWPOINTS_EXIGENCES = ("org.polarsys.kitalpha.vp.requirements", "org.polarsys.capella.vp.requirements")
@@ -29,7 +30,7 @@ _REFERENCES = re.compile(r'="((?:#[^"\s]+\s*)+)"')
 _ID = re.compile(r'\bid="([^"]+)"')
 _PLUGIN = re.compile(r'platform:/plugin/([^/"]+)/')
 PLUGINS_PUBLICS = ("org.polarsys.", "org.eclipse.")
-_COUCHE = re.compile(r'xsi:type="org\.polarsys\.capella\.core\.data\.(la|pa):')
+_COUCHE = re.compile(r'xsi:type="org\.polarsys\.capella\.core\.data\.(oa|la|pa):')   # hors SA
 
 
 def _fichiers(aird: pathlib.Path) -> dict[str, pathlib.Path]:
@@ -67,7 +68,8 @@ def verifier(aird: str | pathlib.Path, origine: str | pathlib.Path | None = None
     orphelines = sorted({t[1:] for refs in _REFERENCES.findall(capella) for t in refs.split()} - ids)
     problemes += [f"{fichiers['.capella'].name} : référence vers un élément inexistant #{r}" for r in orphelines]
 
-    ressources = set(re.findall(r"<semanticResources>([^<]+)</semanticResources>", textes[".aird"]))
+    # noms encodés en URL par Capella (« In-Flight%20Entertainment%20System.capella »)
+    ressources = {unquote(r) for r in re.findall(r"<semanticResources>([^<]+)</semanticResources>", textes[".aird"])}
     problemes += [f"{aird.name} : ressource sémantique {p.name} non déclarée"
                   for p in (fichiers[".capella"], fichiers[".afm"]) if p.name not in ressources]
 
@@ -93,7 +95,7 @@ def verifier(aird: str | pathlib.Path, origine: str | pathlib.Path | None = None
         avant = elements_la_pa(pathlib.Path(origine).with_suffix(".capella"))
         apres = elements_la_pa(fichiers[".capella"])
         if apres != avant:
-            problemes.append(f"éléments LA ou PA : {avant} dans le modèle d'origine, {apres} dans la copie "
+            problemes.append(f"éléments OA, LA ou PA : {avant} dans le modèle d'origine, {apres} dans la copie "
                              "(le projet se limite à la SA)")
 
     try:
@@ -107,7 +109,7 @@ def verifier(aird: str | pathlib.Path, origine: str | pathlib.Path | None = None
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("aird", help="fichier .aird de la copie exportée")
-    p.add_argument("--origine", help="fichier .aird du modèle d'origine (contrôle : aucun élément LA ou PA ajouté)")
+    p.add_argument("--origine", help="fichier .aird du modèle d'origine (contrôle : aucun élément OA, LA ou PA ajouté)")
     a = p.parse_args()
     problemes = verifier(a.aird, a.origine)
     for pb in problemes:

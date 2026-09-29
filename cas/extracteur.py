@@ -60,7 +60,7 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
 
     echs = []
     for e in sa.all_function_exchanges:
-        s, t = e.source.owner, e.target.owner
+        s, t = e.source.parent, e.target.parent
         if s.uuid in ids and t.uuid in ids:
             echs.append(Echange(id=nid(e, "EXC"), nom=e.name or "(sans nom)", source="import",
                                 uuid_capella=e.uuid, source_fct=ids[s.uuid], cible_fct=ids[t.uuid]))

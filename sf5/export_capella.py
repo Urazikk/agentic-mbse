@@ -21,6 +21,7 @@ import unicodedata
 import uuid
 import warnings
 from datetime import datetime
+from urllib.parse import quote
 from itertools import pairwise
 from xml.etree import ElementTree
 from dataclasses import dataclass, field
@@ -89,7 +90,8 @@ def copier_modele(aird: pathlib.Path, dossier: pathlib.Path, nom: str | None = N
 
 def renommer_fichiers(dossier: pathlib.Path, stem: str, nom: str) -> pathlib.Path:
     """empty.aird, .capella, .afm (et leurs .license) -> <nom>.* ; le .aird référence le .capella et le .afm
-    par leur nom. Un modèle fragmenté (.capellafragment) garde ses noms."""
+    par leur nom, encodé en URL par Capella dès qu'il contient un espace ou un accent (« In-Flight%20... »).
+    Un modèle fragmenté (.capellafragment) garde ses noms."""
     if nom == stem or any(dossier.rglob("*.capellafragment")):
         return dossier / f"{stem}.aird"
     for f in list(dossier.iterdir()):
@@ -98,7 +100,8 @@ def renommer_fichiers(dossier: pathlib.Path, stem: str, nom: str) -> pathlib.Pat
     aird = dossier / f"{nom}.aird"
     texte = aird.read_text(encoding="utf-8")
     for ext in (".capella", ".afm"):
-        texte = re.sub(rf'(?<![\w.-]){re.escape(stem + ext)}(?=[<#"])', nom + ext, texte)
+        for ancien, nouveau in ((stem + ext, nom + ext), (quote(stem + ext), quote(nom + ext))):
+            texte = re.sub(rf'(?<![\w.%-]){re.escape(ancien)}(?=[<#"])', nouveau, texte)
     aird.write_text(texte, encoding="utf-8")
     return aird
 
@@ -222,14 +225,28 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
                 if f.id not in meres:
                     _allouer(m, obj[f.id], f.allouee_a)
             restantes.remove(f)
+    # S3 : une fonction feuille importée que l'agent a décomposée devient mère, elle n'est plus allouée
+    composants = {c.uuid: c for c in (m.sa.root_component, *m.sa.all_components)}.values()
+    for f in srd.fonctions:
+        if f.uuid_capella and f.id in meres:
+            for comp in composants:
+                if obj[f.id].uuid in {a.uuid for a in comp.allocated_functions}:
+                    comp.allocated_functions.remove(obj[f.id])
 
     for x in srd.echanges:
+        src, cib = obj[x.source_fct], obj[x.cible_fct]
         if not reprendre(x):
-            src, cib = obj[x.source_fct], obj[x.cible_fct]
             obj[x.id] = m.sa.root_function.exchanges.create(
                 "FunctionalExchange", name=x.nom,
                 source=src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x)),
                 target=cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x)))
+            continue
+        # échange importé rebranché par l'agent (typiquement sur une sous-fonction, règle DCOM_20) : nouveau port
+        # sur la nouvelle fonction ; l'ancien port reste, un diagramme du .aird peut le référencer
+        if obj[x.id].source.parent.uuid != src.uuid:
+            obj[x.id].source = src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x))
+        if obj[x.id].target.parent.uuid != cib.uuid:
+            obj[x.id].target = cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x))
 
     for c in srd.capacites:
         if not reprendre(c):
@@ -249,6 +266,10 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
             for f in ch.fonctions:
                 if obj[f].uuid not in deja:
                     obj[ch.id].involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
+            # chaîne importée rattachée à une capacité (correction de CAPACITE_SANS_CHAINE)
+            if ch.capacite and obj[ch.id].uuid not in {c.uuid for c in obj[ch.capacite].involved_chains}:
+                obj[ch.capacite].chain_involvements.create("FunctionalChainAbstractCapabilityInvolvement",
+                                                           involved=obj[ch.id])
             continue
         chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
         involv = [chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
@@ -313,6 +334,14 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
         for lien in (l for l in srd.liens if l.exigence == r.id):
             if uuids.get(lien.fonction) not in cibles:
                 erreurs.append(f"lien {r.id} -> {lien.fonction} absent après relecture")
+    for x in srd.echanges:   # extrémités, y compris d'un échange importé rebranché
+        if x.id in uuids:
+            e = m.by_uuid(uuids[x.id])
+            if (e.source.parent.uuid, e.target.parent.uuid) != (uuids.get(x.source_fct), uuids.get(x.cible_fct)):
+                erreurs.append(f"{x.id} ne relie pas {x.source_fct} à {x.cible_fct} après relecture")
+    alloues = {a.uuid for comp in (m.sa.root_component, *m.sa.all_components) for a in comp.allocated_functions}
+    erreurs += [f"{f.id} est décomposée mais encore allouée (règles Capella DWF_DC_09 et DWF_DC_15)"
+                for f in srd.fonctions if f.id in {g.parent for g in srd.fonctions} and uuids.get(f.id) in alloues]
     for c in srd.capacites:
         if c.id in uuids:
             impliquees = {f.uuid for f in m.by_uuid(uuids[c.id]).involved_functions}

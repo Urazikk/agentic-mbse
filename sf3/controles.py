@@ -197,8 +197,10 @@ def controler_conservation(etat: EtatSRD, importe: EtatSRD) -> list[Anomalie]:
                 anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_SUPPRIME", e.id,
                                      f"élément du modèle d'entrée ({e.nom}) absent de la proposition"))
                 continue
-            # l'export reprend l'élément importé tel quel : ces changements n'iraient pas dans Capella
-            changes = [c for c in ("nom", "texte", "parent", "allouee_a", "source_fct", "cible_fct")
+            # l'export reprend l'élément importé tel quel (seules ses nouvelles fonctions, sa désallocation s'il
+            # devient mère et les extrémités d'un échange rebranché sont écrites) : ces changements n'iraient pas
+            # dans Capella
+            changes = [c for c in ("nom", "texte", "parent", "allouee_a")
                        if hasattr(e, c) and " ".join(str(getattr(e, c)).split()) != " ".join(str(getattr(p, c)).split())]
             if changes:
                 anos.append(Anomalie("tracabilite", "ELEMENT_IMPORTE_MODIFIE", e.id,
