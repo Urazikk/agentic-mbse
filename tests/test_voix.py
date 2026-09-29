@@ -102,3 +102,21 @@ def test_transcription_cas_limites(monkeypatch):
 
 def test_pas_de_coupure_apres_une_abreviation():
     assert voix.en_lignes("M. Dupont valide. Le système doit voler.") == "M. Dupont valide.\nLe système doit voler."
+
+
+def test_une_dictee_n_est_jamais_envoyee_directement():
+    """Le texte dicté revient dans la zone de saisie pour être relu, corrigé ou complété ; seul un message tapé
+    (ou relu puis envoyé par Entrée) part tel quel. Transcription en échec : le texte tapé revient dans la zone."""
+    def dicter(audio):
+        return "Le système doit détecter un mouvement."
+
+    def echec(audio):
+        raise voix.DicteeImpossible("quota Mistral atteint")
+    assert voix.depouiller("ok") == ("ok", None, None)
+    assert voix.depouiller(_saisie("Drone.")) == ("Drone.", None, None)
+    assert voix.depouiller(_saisie(audio=b"RIFF"), dicter) == (None, "Le système doit détecter un mouvement.", None)
+    assert voix.depouiller(_saisie("Drone.", b"RIFF"), dicter) == (
+        None, "Drone.\nLe système doit détecter un mouvement.", None)
+    assert voix.depouiller(_saisie("Drone.", b"RIFF"), echec) == (None, "Drone.", "quota Mistral atteint")
+    assert voix.depouiller(_saisie(audio=b"RIFF"), echec) == (None, None, "quota Mistral atteint")
+    assert voix.depouiller(None) == (None, None, None)

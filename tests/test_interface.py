@@ -275,3 +275,55 @@ def test_cles_du_terminal_non_effacees_par_un_env_vide(tmp_path, monkeypatch):
     import os
     assert os.environ["MISTRAL_API_KEY"] == "cle-du-terminal" and os.environ["AUTRE_CLE"] == "x"
     monkeypatch.delenv("AUTRE_CLE")
+
+
+def test_import_capella_rate_puis_reessaye_sans_rappeler_les_agents(tmp_path, monkeypatch):
+    """Export fait mais import dans Capella en échec (workspace verrouillé) : l'interface le dit, propose les
+    téléchargements et « Réessayer l'import dans Capella », qui relance l'import seul (aucun appel au LLM)."""
+    pytest.importorskip("capellambse")
+    from orchestration import noeuds
+    tentatives = []
+
+    def importer(copie):
+        tentatives.append(copie)
+        if len(tentatives) == 1:
+            return ["SF5 : import Capella : workspace utilisé par un autre Capella"], False
+        return ["SF5 : importé dans Capella (ws/p), validation Capella : 0 erreur, 3 avertissement(s)"], True
+    monkeypatch.setattr(noeuds, "importer_dans_capella", importer)
+    at = _app(tmp_path, monkeypatch)
+    at.selectbox(key="modele").set_value("modèle Capella vide").run()
+    at.chat_input[0].set_value("Drone.\n- Le système doit voler.\n- Le système doit filmer.").run()
+    run_id = at.session_state["run_id"]
+    appels_llm = len(session._LLMS[run_id].appels)
+    at.chat_input[0].set_value("ok").run()
+    assert not at.exception
+    assert any("une étape de l'export n'a pas abouti" in w.value for w in at.warning)
+    reessayer = [b.key for b in at.button if b.key and b.key.startswith("reimport-")]
+    assert len(reessayer) == 1 and at.get("download_button")   # état approuvé, spécification, copie en zip
+    at.button(key=reessayer[0]).click().run()
+    assert not at.exception
+    assert len(tentatives) == 2 and tentatives[0] == tentatives[1]   # même copie, rien n'est réécrit
+    assert "Importé dans Capella." in at.chat_message[-1].markdown[0].value
+    assert len(session._LLMS[run_id].appels) == appels_llm
+
+
+def test_dictee_remise_dans_la_zone_de_saisie_puis_envoyee_apres_relecture(tmp_path, monkeypatch):
+    """Fin d'une dictée : rien n'est envoyé ni lancé, la transcription est dans la zone de saisie ; l'ingénieur la
+    complète puis l'envoie, et c'est la version relue qui part (mention « dicté au micro, relu avant l'envoi »)."""
+    from interface import voix
+    transcription = "Le système doit détecter un mouvement.\nLe système doit alerter l'opérateur."
+    vrai = voix.depouiller
+    monkeypatch.setattr(voix, "depouiller",
+                        lambda s, *a: (None, transcription, None) if s == "<dictée>" else vrai(s, *a))
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("<dictée>").run()
+    assert not at.exception
+    assert at.chat_input[0].value == transcription   # dans la zone de saisie, pas envoyé
+    assert any("relisez ou complétez" in toast.value for toast in at.toast)
+    assert not (tmp_path / "reprise").exists() and not any(m.name == "user" for m in at.chat_message)
+    at.chat_input[0].set_value(transcription + "\nLe système doit enregistrer les alertes.").run()
+    assert not at.exception
+    envoye = next(m for m in at.chat_message if m.name == "user")
+    assert "enregistrer les alertes" in envoye.markdown[0].value
+    assert any("relu avant l'envoi" in c.value for c in envoye.caption)
+    assert "3 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value

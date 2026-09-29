@@ -323,6 +323,17 @@ def lire(run_id: str, sortie: pathlib.Path | None = None) -> dict:
             "consommation": valeurs.get("consommation", [])}
 
 
+def reimporter(run_id: str, sortie: pathlib.Path | None = None) -> tuple[list[str], bool]:
+    """Relance l'import dans Capella de la copie d'un run déjà exporté (Capella fermé entre-temps, par exemple),
+    sans rappeler les agents ni refaire l'export. Renvoie les lignes de journal SF5 et la réussite."""
+    from orchestration.noeuds import importer_dans_capella
+    aird = next((f for f in lire(run_id, sortie)["fichiers"] if f.endswith(".aird")), None)
+    if aird is None:
+        raise ValueError("ce run n'a pas de copie Capella à importer")
+    lignes, ok = importer_dans_capella(pathlib.Path(aird))
+    return lignes or ["SF5 : import automatique non configuré (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env)"], ok
+
+
 def archive_copie(aird: str | pathlib.Path) -> bytes:
     """Dossier de la copie Capella en zip (le .aird seul ne s'ouvre pas sans son .capella et son .afm)."""
     dossier = pathlib.Path(aird).parent
