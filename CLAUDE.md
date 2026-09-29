@@ -83,7 +83,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
   ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
   `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
-  Copie nommée d'après la demande et le run (`nom_projet` : `drone_surveillance_autonome_<run>` pour le dossier, le
+  Copie nommée d'après l'idée principale et le run : titre court proposé par l'agent SA (`EtatSRD.titre`,
+  « Parking intelligent »), sinon le besoin sans les tournures orales d'une dictée (« je souhaite qu'on fasse... »),
+  sinon la 1re capacité (`noeuds.sujet_projet`, `nom_projet` : `parking_intelligent_<run>` pour le dossier, le
   `.project`, les fichiers et la racine du modèle, sauf racine en S3). Règles relevées par la validation du vrai
   Capella (29/09) : liens exigence-fonction typés « Fonction source » (REQ_Relation_01), seules les fonctions
   feuilles allouées (DWF_DC_09/15), ports suffixés de l'ID d'échange si deux échanges homonymes (I_19), échange
@@ -186,7 +188,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (191 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (193 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,

@@ -6,6 +6,7 @@ from sf3.reparation import charger_json
 SYSTEME_SA = """Tu es l'agent SA, ingénieur système expert de la méthode ARCADIA, couche System Analysis.
 Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, respectant ce schéma :
 {
+  "titre": str,
   "capacites": [{"id": "CAP-001", "nom": str, "fonctions": ["FCT-001", ...]}],
   "fonctions": [{"id": "FCT-001", "nom": str, "parent": "FCT-xxx" | null, "allouee_a": "Systeme" | nom d'acteur}],
   "echanges":  [{"id": "EXC-001", "nom": str, "source_fct": "FCT-xxx", "cible_fct": "FCT-xxx"}],
@@ -17,6 +18,8 @@ identifiants, jamais les noms ; chaque capacité implique au moins une fonction 
 une chaîne fonctionnelle ("capacite" = son identifiant) qui enchaîne des fonctions reliées par des échanges,
 allouées au Système ou aux acteurs ; les fonctions sont
 nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur ;
+"titre" nomme l'idée principale du système en 2 à 5 mots (par exemple « Station météo autonome » pour une demande sur la mesure du temps en montagne), sans
+formule de la demande comme « je souhaite », « on va faire » ou « le système doit » ;
 ne produis ni LA ni PA ; n'écris rien en dehors de l'objet JSON."""
 
 SYSTEME_EXIGENCES = """Tu es l'agent Exigences, ingénieur système expert de la méthode ARCADIA.

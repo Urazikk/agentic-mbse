@@ -56,6 +56,19 @@ def test_nom_projet_tire_de_la_demande():
     assert nom_projet("Drone de surveillance autonome pour l'inspection de lignes électriques", "6122dfdb") \
         == "drone_surveillance_autonome_6122dfdb"
     assert nom_projet("", "abc") == "modele_abc"
+    # demande dictée : tournures orales filtrées
+    assert nom_projet("Je souhaite qu'on fasse un drone qui inspecte des lignes électriques", "r1") \
+        == "drone_inspecte_lignes_r1"
+    assert nom_projet("Alors on va faire un système de gestion de parking", "r2") == "gestion_parking_r2"
+
+
+def test_sujet_projet_prefere_le_titre_de_l_agent_sa():
+    from orchestration.noeuds import sujet_projet
+    from sf3.etat import Capacite, EtatSRD
+    e = EtatSRD(scenario="S1", besoin="Je souhaite qu'on fasse un truc", titre="Drone d'inspection de lignes")
+    assert sujet_projet(e) == "Drone d'inspection de lignes"
+    assert sujet_projet(EtatSRD(scenario="S3", capacites=[Capacite(id="CAP-001", nom="Inspecter une ligne")])) \
+        == "Inspecter une ligne"
 
 
 def test_copie_renommee_se_recharge(tmp_path):

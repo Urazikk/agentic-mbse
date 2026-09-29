@@ -66,6 +66,7 @@ class Decision(BaseModel):
 class EtatSRD(BaseModel):
     scenario: Scenario
     besoin: str = ""
+    titre: str = ""                 # idée principale du système en quelques mots (agent SA) : nom du projet Capella
     capacites: list[Capacite] = []
     fonctions: list[Fonction] = []
     echanges: list[Echange] = []
