@@ -163,7 +163,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`. Tests : `tests/test_interface.py` (AppTest).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
-  clés API et, en option, un appel réel. Installation en une commande : `installer.sh` (Linux, macOS) et
+  clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
+  libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
   `installer.ps1` (Windows) : Python 3.11/3.12/3.13 (3.12 préféré ; 3.13 vérifié le 25/09 : tests, démos, installation), `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
@@ -173,7 +174,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (163 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
+- Tests : `python -m pytest tests -q` (169 tests). Aucun ne doit dépendre du réseau ou d'une clé API.
 
 ## Prochaine étape (chemin critique)
 Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
