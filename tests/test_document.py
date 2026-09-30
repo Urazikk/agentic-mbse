@@ -31,6 +31,85 @@ def pdf(pages: list[list[str]]) -> bytes:
     return sortie.getvalue()
 
 
+def pdf_mot_a_mot(elements: list[tuple[float, float, str]]) -> bytes:
+    """PDF construit comme ceux de Google Docs (Skia) : repère de la page retourné (« 1 0 0 -1 0 842 cm »), chaque mot
+    et chaque espace dans son propre objet texte. (Le mot par ligne du vrai PDF vient aussi de sa police CID, non
+    reproduite ici.) Police à chasse fixe déclarée (/Widths) pour que les positions soient exactes."""
+    flux = ["1 0 0 -1 0 842 cm"]
+    for x0, y, texte in elements:
+        x = x0
+        for mot in texte.split(" "):
+            m = mot.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            flux.append(f"BT /F1 10 Tf 1 0 0 -1 {x:.1f} {842 - y} Tm ({m}) Tj ET")
+            flux.append(f"BT /F1 10 Tf 1 0 0 -1 {x + len(mot) * 5:.1f} {842 - y} Tm ( ) Tj ET")
+            x += (len(mot) + 1) * 5
+    return _assembler(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+                       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding "
+                       f"/FirstChar 32 /LastChar 255 /Widths [{' '.join(['500'] * 224)}] >>",
+                       _flux("\n".join(flux)),
+                       "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+                       "/Resources << /Font << /F1 3 0 R >> >> >>"])
+
+
+def _flux(contenu: str) -> str:
+    return f"<< /Length {len(contenu.encode('cp1252'))} >>\nstream\n{contenu}\nendstream"
+
+
+def _assembler(objets: list[str]) -> bytes:
+    sortie, positions = io.BytesIO(), []
+    sortie.write(b"%PDF-1.4\n")
+    for n, objet in enumerate(objets, 1):
+        positions.append(sortie.tell())
+        sortie.write(f"{n} 0 obj\n{objet}\nendobj\n".encode("cp1252"))
+    debut = sortie.tell()
+    sortie.write(f"xref\n0 {len(objets) + 1}\n0000000000 65535 f \n".encode())
+    sortie.write("".join(f"{p:010d} 00000 n \n" for p in positions).encode())
+    sortie.write(f"trailer\n<< /Size {len(objets) + 1} /Root 1 0 R >>\nstartxref\n{debut}\n%%EOF\n".encode())
+    return sortie.getvalue()
+
+
+def test_pdf_google_docs_mot_a_mot_et_tableau_d_exigences():
+    """Régression du 30/09 (expression de besoin exportée de Google Docs) : le mode par défaut de pypdf rendait un
+    mot par ligne ; chaque mot devenait un paragraphe, « doit » seul une exigence, et les nombres seuls étaient
+    retirés comme numéros de page. Le mode « layout » reconstruit les lignes, et une rangée de tableau dont les
+    cellules tiennent sur deux lignes redevient une ligne « cellule : cellule : niveau »."""
+    donnees = pdf_mot_a_mot([
+        (40, 800, "2. Synthèse des exigences"),
+        (40, 770, "Caractéristique"), (220, 770, "Besoin spécifié"), (420, 770, "Niveau"),
+        (40, 740, "Temps de réaction"), (220, 740, "< 3,5 secondes (de la"), (420, 740, "Critique"),
+        (220, 728, "détection au tir)"),
+        (40, 700, "Altitude d'interception"), (220, 700, "20 m à 6 000 m"), (420, 700, "Impératif"),
+        (40, 660, "Le système doit détecter, poursuivre et détruire :"),
+        (60, 646, "\u2022 Missiles de croisière à basse altitude."),   # puce « • » (Google Docs : « ● »)
+        (60, 632, "\u2022 Drones d'attaque de classe 2 et 3."),
+        (40, 600, "Référence du projet : EBC-2026")])
+    texte = document.extraire("ebc.pdf", donnees)
+    assert texte.splitlines() == [
+        "2. Synthèse des exigences", "Caractéristique : Besoin spécifié : Niveau",
+        "Temps de réaction : < 3,5 secondes (de la détection au tir) : Critique",
+        "Altitude d'interception : 20 m à 6 000 m : Impératif",
+        "Le système doit détecter, poursuivre et détruire :",
+        "- Missiles de croisière à basse altitude.", "- Drones d'attaque de classe 2 et 3.",
+        "Référence du projet : EBC-2026"]
+    cas = session.cas_depuis_document(texte)
+    assert cas["exigences_fournies"] == [
+        "Temps de réaction : < 3,5 secondes (de la détection au tir) : Critique",
+        "Altitude d'interception : 20 m à 6 000 m : Impératif",
+        "Le système doit détecter, poursuivre et détruire : Missiles de croisière à basse altitude.",
+        "Le système doit détecter, poursuivre et détruire : Drones d'attaque de classe 2 et 3."]
+    assert "Caractéristique : Besoin spécifié : Niveau" in cas["besoin"] and "EBC-2026" in cas["besoin"]
+
+
+def test_phrase_avec_doit_isolee_de_son_paragraphe():
+    cas = session.cas_depuis_document(
+        "Le présent document définit le besoin (SHORAD / C-RAM). Face aux menaces, le système doit intercepter "
+        "rapidement. L'objectif est de protéger les sites.\nEBC-SHORAD-2026\nEX-4 Autonomie de 30 min au moins")
+    assert cas["exigences_fournies"] == ["Face aux menaces, le système doit intercepter rapidement.",
+                                         "EX-4 Autonomie de 30 min au moins"]
+    assert cas["besoin"] == ("Le présent document définit le besoin (SHORAD / C-RAM). L'objectif est de protéger "
+                             "les sites. EBC-SHORAD-2026")   # identifiant seul (référence de projet) : besoin
+
+
 def test_pdf_exigences_coupees_sur_deux_lignes_puis_cas_s2():
     donnees = pdf([["Cahier des charges : drone d'inspection de ponts",
                     "",

@@ -234,20 +234,43 @@ def cas_depuis_message(texte: str) -> dict:
 MODAL = re.compile(r"\b(?:doit|doivent|devra|devront|shall|must)\b", re.I)
 IDENTIFIANT = re.compile(r"^[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*[-_]\d+\b")   # « EX-12 », « REQ_3 », « SYS-FUN-04 »
 NUMERO_LISTE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+|[a-z][.)]\s+)")
+# Dernière cellule d'une rangée de tableau d'exigences (« Portée : 1,5 km à 12 km : Impératif ») : niveau ou priorité
+NIVEAU = re.compile(r"^(?:impératif|imperatif|critique|obligatoire|essentiel|important|souhaité|souhaitable|"
+                    r"recommandé|optionnel|facultatif|haute|moyenne|basse|must|should|may)$", re.I)
+FIN_PHRASE = re.compile(r"(?<=[^\s.]{2}[.!?])\s+(?=[A-ZÀ-ÖØ-Ý«(])")   # pas après une initiale (« M. Dupont »)
 
 
 def cas_depuis_document(texte: str) -> dict:
     """Texte extrait d'un document déposé (un paragraphe par ligne) -> cas. Plus strict que le chat : un document a des
-    titres numérotés (« 1. Contexte ») et des listes descriptives, qui ne sont pas des exigences. Exigence =
-    paragraphe avec « doit », « devra », « shall »... ou commençant par un identifiant (« EX-12 ... », gardé dans le
-    texte pour la traçabilité avec le document du client) ; puce ou numéro de liste retiré. Le reste forme le besoin.
-    Aucune exigence (ou une seule phrase en tout) : consigne seule, S1."""
+    titres numérotés (« 1. Contexte ») et des listes descriptives, qui ne sont pas des exigences. Exigences :
+    - phrase avec « doit », « devra », « shall »... (les autres phrases de son paragraphe vont au besoin) ;
+    - phrase « ... doit ... : » suivie d'une liste : une exigence par puce, précédée de l'introduction ;
+    - paragraphe commençant par un identifiant suivi d'un texte (« EX-12 Le ... », gardé pour la traçabilité avec
+      le document du client ; un identifiant seul, comme une référence de projet, n'en est pas une) ;
+    - rangée de tableau finie par un niveau d'exigence (« Temps de réaction : < 3,5 s : Critique »), forme usuelle
+      des exigences de performance d'une expression de besoin.
+    Puce ou numéro de liste retiré. Le reste forme le besoin. Aucune exigence (ou une seule phrase en tout) :
+    consigne seule, S1."""
     exigences, besoin = [], []
     lignes = [l.strip() for l in texte.splitlines() if l.strip()]
-    for ligne in lignes:
+    i = 0
+    while i < len(lignes):
+        ligne = lignes[i]
         corps = NUMERO_LISTE.sub("", ligne, count=1)
-        if MODAL.search(corps) or IDENTIFIANT.match(corps):
+        i += 1
+        cellules = ligne.split(" : ")
+        if len(cellules) >= 3 and NIVEAU.match(cellules[-1].strip()):
+            exigences.append(ligne)
+        elif IDENTIFIANT.match(corps) and len(corps.split()) >= 4:
             exigences.append(corps)
+        elif MODAL.search(corps) and corps.endswith(":") and i < len(lignes) and lignes[i].startswith("- "):
+            introduction = corps.rstrip(" :")
+            while i < len(lignes) and lignes[i].startswith("- "):
+                exigences.append(f"{introduction} : {lignes[i][2:]}")
+                i += 1
+        elif MODAL.search(corps):
+            for phrase in FIN_PHRASE.split(corps):
+                (exigences if MODAL.search(phrase) else besoin).append(phrase)
         else:
             besoin.append(ligne)
     if len(exigences) == 1 and len(lignes) == 1:

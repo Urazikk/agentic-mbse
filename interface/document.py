@@ -21,12 +21,50 @@ class DocumentIllisible(Exception):
     """Message lisible pour l'ingénieur (format, PDF scanné, fichier abîmé, document trop long)."""
 
 
-# Puces : « - », « * », « – » suivis d'un espace (« -40 °C » en début de ligne n'en est pas une), « • » et les
-# puces des polices Symbol et Wingdings (U+F0B7, U+F0A7) telles que pypdf les extrait
-PUCE = re.compile("^(?:[-*\u2013]\\s+|[\u2022\u25aa\u25e6\uf0b7\uf0a7]\\s*)(?=\\S)")
+# Puces : « - », « * », « – » suivis d'un espace (« -40 °C » en début de ligne n'en est pas une), « • », « ● »,
+# « ■ », « ► »... et les puces des polices Symbol et Wingdings (U+F0B7, U+F0A7) telles que pypdf les extrait
+SYMBOLES_PUCE = "\u2022\u25cf\u25cb\u25aa\u25a0\u25e6\u25ba\u27a2\u2713\uf0b7\uf0a7"
+PUCE = re.compile(f"^(?:[-*\u2013]\\s+|[{SYMBOLES_PUCE}]\\s*)(?=\\S)")
 # Autre début de paragraphe dans le texte d'un PDF (en plus d'une puce) : numéro de liste, identifiant d'exigence
 DEBUT_PARAGRAPHE = re.compile(r"^(?:\d+[.)]\s|[a-z][.)]\s|[A-Z][A-Z0-9]*[-_]\d+)")
 NUMERO_PAGE = re.compile(r"^(?:page\s*)?\d+(?:\s*(?:/|sur)\s*\d+)?$", re.I)
+LIGATURES = str.maketrans({"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl"})
+# Dans le texte « layout », 5 espaces ou plus séparent deux cellules ; un texte justifié en laisse parfois 2 ou 3
+ECART_COLONNES = re.compile(r"\S(?: {5,})(?=\S)")
+
+
+def tableaux_en_lignes(texte: str) -> str:
+    """Texte « layout » d'un PDF (positions conservées par des espaces) : une rangée de tableau, dont les cellules
+    tiennent souvent sur deux lignes (« Temps de réaction   < 3,5 secondes (de la   Critique » puis « détection au
+    tir) »), devient une ligne « cellule : cellule : cellule », comme une rangée de tableau Word. Rangée = bloc de
+    lignes entre deux lignes vides dont la première a au moins trois cellules ; chaque morceau des lignes suivantes
+    rejoint la colonne où il commence. Les autres blocs sont gardés tels quels."""
+    def cellules(ligne: str) -> list[tuple[int, str]]:
+        debut = len(ligne) - len(ligne.lstrip())
+        puce = re.match(rf"[{SYMBOLES_PUCE}]\s+", ligne[debut:])   # l'écart après une puce n'est pas une colonne
+        if puce:
+            debut += puce.end()
+        morceaux, position = [], debut
+        for m in ECART_COLONNES.finditer(ligne, debut):
+            morceaux.append((position, ligne[position:m.start() + 1]))
+            position = m.end()
+        morceaux.append((position, ligne[position:].rstrip()))
+        return [(pos, txt.strip()) for pos, txt in morceaux if txt.strip()]
+
+    sortie: list[str] = []
+    for bloc in re.split(r"\n\s*\n", texte):
+        lignes = [ligne for ligne in bloc.split("\n") if ligne.strip()]
+        entete = cellules(lignes[0]) if lignes else []
+        if len(entete) < 3:
+            sortie.append(bloc)
+            continue
+        colonnes = [[txt] for _, txt in entete]
+        for ligne in lignes[1:]:
+            for pos, txt in cellules(ligne):
+                i = max((k for k, (debut, _) in enumerate(entete) if debut <= pos + 2), default=0)
+                colonnes[i].append(txt)
+        sortie.append(" : ".join(" ".join(c) for c in colonnes))
+    return "\n\n".join(sortie)
 
 
 def en_paragraphes(texte: str) -> str:
@@ -71,13 +109,23 @@ def _pdf(donnees: bytes) -> str:
         lecteur = PdfReader(io.BytesIO(donnees))
         if lecteur.is_encrypted and not lecteur.decrypt(""):
             raise DocumentIllisible("PDF protégé par un mot de passe : enregistrez-en une copie sans protection")
-        texte = "\n\n".join(page.extract_text() or "" for page in lecteur.pages)
+        texte = "\n\n".join(_texte_page(page) for page in lecteur.pages)
     except (PdfReadError, ValueError, KeyError, TypeError) as e:
         raise DocumentIllisible(f"PDF illisible ({e}) : réenregistrez-le ou déposez le Word d'origine") from None
     if not texte.strip():
         raise DocumentIllisible("ce PDF ne contient pas de texte (document scanné ?) : déposez un PDF texte ou le "
                                 "Word d'origine")
-    return en_paragraphes(texte)
+    return en_paragraphes(texte.translate(LIGATURES))
+
+
+def _texte_page(page) -> str:
+    """Mode « layout » (lignes reconstruites d'après la position des caractères) : le mode par défaut de pypdf rend
+    un mot par ligne sur les PDF de Google Docs, chaque mot y étant placé à part. Retour au mode par défaut si le
+    mode « layout » échoue sur une page."""
+    try:
+        return tableaux_en_lignes(page.extract_text(extraction_mode="layout") or "")
+    except Exception:   # police ou matrice exotique : pypdf lève des exceptions variées dans ce mode
+        return page.extract_text() or ""
 
 
 def _paragraphe_docx(p) -> str:
