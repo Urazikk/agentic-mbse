@@ -128,7 +128,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants ; SF3 signale toute
   exigence fournie omise (`EXIGENCE_FOURNIE_ABSENTE`). Cas `aida_liens` : SA d'AIDA complète en entrée (S3) + les 27
   exigences, pour mesurer l'agent Exigences seul (F1 liens indépendant de la SA générée). L'agent Exigences reçoit un
-  catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`).
+  catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`), ainsi que le besoin : il
+  ajoute une exigence ou une contrainte pour chaque point du besoin qu'aucune exigence fournie ne couvre (numérotée
+  après la dernière fournie ; liens notés sur les seules exigences de la référence, F1 non faussé).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
   `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
   SF3 le fait respecter, anomalie de traçabilité `FONCTION_ECHANGE` sur une fonction système « Échanger ... ») ;
@@ -151,7 +153,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   chaque refus ouvre un nouveau cycle (`plafond`) et sa demande est rappelée aux agents pendant les corrections
   (`demande`) ; une anomalie sur une exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ;
   un refus relance les deux ; une réponse SA illisible ne déclenche pas l'agent Exigences. Export = JSON approuvé (avec
-  les uuid Capella) + spécification Markdown + copie Capella si `modele` est donné. S1, S2 et S3 branchés (S1 : consigne seule, l'agent SA déduit la SA du besoin).
+  les uuid Capella) + spécification Markdown (avec les anomalies SF3 acceptées à la validation, section
+  « Anomalies acceptées à la validation ») + copie Capella si `modele` est donné. S1, S2 et S3 branchés (S1 : consigne seule, l'agent SA déduit la SA du besoin).
   Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]
   [--modele chemin.aird]` (avec `--modele`, l'export écrit aussi une copie Capella).
 - S3 : `modele_entree` du cas = état JSON ou `.aird` (extracteur). L'agent SA reçoit le modèle à compléter ;
@@ -192,11 +195,24 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   d'un espace) ou lignes avec « doit » -> S2, sauf une phrase unique, sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
   message = refus commenté ; bulle de l'ingénieur affichée dès l'envoi, mention « dicté au micro ») ; même stockage de reprise que
   `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; sous la dernière proposition en pause seulement,
+  anomalies SF3 regroupées par code et message, message complet et éléments concernés avec leur nom
+  (`session.anomalies_groupees`, 30/09) ;
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; dictée vocale (`interface/voix.py` : micro de `st.chat_input(accept_audio=True)`, transcription Voxtral de
   Mistral avec la même clé, une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
   jamais envoyée directement : la transcription revient dans la zone de saisie (`voix.depouiller`, clé `saisie`)
-  pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; habillage d'après la maquette Claude Design
+  pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; dépôt d'un document
+  (`interface/document.py` : trombone de `st.chat_input(accept_file="multiple")`, PDF via pypdf, Word .docx via
+  python-docx, .txt/.md, extraction locale ; PDF lu en mode « layout » de pypdf (le mode par défaut rendait un mot
+  par ligne sur un PDF Google Docs : exigences « doit » seules et nombres perdus, corrigé le 30/09), rangées de
+  tableau sur deux lignes recollées (`tableaux_en_lignes`, colonnes = 5 espaces ou plus), lignes recollées en
+  paragraphes (`en_paragraphes`), listes et tableaux Word une ligne chacun ; l'analyse part aussitôt, choix de
+  l'équipe du 30/09 ; `session.cas_depuis_document`, plus strict que le chat : exigence = phrase avec
+  doit/devra/shall (le reste du paragraphe au besoin), une par puce après « ... doit ... : », rangée de tableau
+  finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé ; titres
+  numérotés et listes descriptives dans le besoin, que l'agent Exigences reçoit aussi (30/09 : il y ajoute
+  les points sans « doit » non couverts, numérotés après les exigences fournies) ; texte extrait dans un dépliant sous
+  la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`.
   Suivi en direct : chaque étape du graphe s'affiche dès qu'elle se termine (`st.status`, `session.lancer/decider(suivi=)`,
   `etape_lisible`), puis le déroulé est rangé sous la réponse. Onglet « Schéma » : `session.schema_dot` (DOT rendu par
@@ -223,7 +239,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (253 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (273 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

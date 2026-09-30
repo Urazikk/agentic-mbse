@@ -314,7 +314,8 @@ def test_dictee_remise_dans_la_zone_de_saisie_puis_envoyee_apres_relecture(tmp_p
     transcription = "Le système doit détecter un mouvement.\nLe système doit alerter l'opérateur."
     vrai = voix.depouiller
     monkeypatch.setattr(voix, "depouiller",
-                        lambda s, *a: (None, transcription, None) if s == "<dictée>" else vrai(s, *a))
+                        lambda s, *a: (None, transcription, None) if getattr(s, "text", s) == "<dictée>"
+                        else vrai(s, *a))
     at = _app(tmp_path, monkeypatch)
     at.chat_input[0].set_value("<dictée>").run()
     assert not at.exception
@@ -327,3 +328,71 @@ def test_dictee_remise_dans_la_zone_de_saisie_puis_envoyee_apres_relecture(tmp_p
     assert "enregistrer les alertes" in envoye.markdown[0].value
     assert any("relu avant l'envoi" in c.value for c in envoye.caption)
     assert "3 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value
+
+
+def test_document_depose_lance_l_analyse_aussitot(tmp_path, monkeypatch):
+    """Un document déposé (trombone de la barre de saisie) lance l'analyse sans autre clic : la bulle de l'ingénieur
+    nomme le fichier et montre le texte extrait, la réponse dit ce qui a été compris ; même pendant une pause,
+    c'est une nouvelle analyse et non une décision."""
+    from types import SimpleNamespace
+    from interface import document
+    cdc = ("Parking intelligent de 200 places.\n"
+           "- Le système doit détecter l'occupation de chaque place.\n"
+           "- Le système doit guider le conducteur vers une place libre.\n").encode()
+
+    class Fichier:
+        name = "cdc.txt"
+
+        def getvalue(self):
+            return cdc
+
+    vrai = document.lire
+    monkeypatch.setattr(document, "lire", lambda s, *a: vrai(SimpleNamespace(text="", files=[Fichier()]), *a)
+                        if getattr(s, "text", s) == "<fichier>" else vrai(s, *a))
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("<fichier>").run()
+    assert not at.exception
+    envoye = next(m for m in at.chat_message if m.name == "user")
+    assert any("cdc.txt" in c.value for c in envoye.caption)
+    assert "Texte extrait" in envoye.expander[0].label
+    assert "J'ai lu cdc.txt : 2 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value
+    premier = at.session_state["run_id"]
+    assert session.etat_run(premier, tmp_path) == "en_pause"
+    at.chat_input[0].set_value("<fichier>").run()   # proposition en attente : nouvelle analyse, pas un refus
+    assert not at.exception
+    assert at.session_state["run_id"] != premier and session.lire(premier, tmp_path)["refus"] == 0
+
+
+def test_document_illisible_rien_n_est_lance(tmp_path, monkeypatch):
+    """Document illisible (PDF scanné) : message clair, aucun run ; le texte tapé avec lui revient dans la zone."""
+    from interface import document
+    vrai = document.lire
+    monkeypatch.setattr(document, "lire", lambda s, *a: (None, "ce PDF ne contient pas de texte")
+                        if getattr(s, "text", s) == "Voici le CDC" else vrai(s, *a))
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Voici le CDC").run()
+    assert not at.exception
+    assert any("Document non lu : ce PDF ne contient pas de texte" in e.value for e in at.error)
+    assert at.chat_input[0].value == "Voici le CDC"
+    assert not (tmp_path / "reprise").exists() and not any(m.name == "user" for m in at.chat_message)
+
+
+def test_anomalies_regroupees_avec_les_elements_concernes(tmp_path, monkeypatch):
+    """Un même défaut sur plusieurs éléments est lu une fois : code, message complet, éléments concernés avec leur
+    nom. Après l'accord, l'interface dit que les anomalies acceptées sont dans la spécification."""
+    etat = {"echanges": [{"id": "EXC-001", "nom": "Piste"}, {"id": "EXC-002", "nom": "Alerte"}]}
+    msg = "FCT-001 est décomposée : relie l'échange à une sous-fonction"
+    groupes = session.anomalies_groupees(
+        [{"code": "ECHANGE_FONCTION_MERE", "element": "EXC-001", "message": msg},
+         {"code": "ECHANGE_FONCTION_MERE", "element": "EXC-002", "message": msg},
+         {"code": "SA_VIDE", "element": "Systeme", "message": "aucune fonction", "preexistante": True}], etat)
+    assert [(g["code"], g["elements"], g["preexistante"]) for g in groupes] == [
+        ("ECHANGE_FONCTION_MERE", ["EXC-001 Piste", "EXC-002 Alerte"], False), ("SA_VIDE", ["Systeme"], True)]
+    at = _app(tmp_path, monkeypatch)   # exigences tapées : le faux LLM répond sur d'autres textes (anomalies)
+    at.chat_input[0].set_value("Drone de surveillance.\n- Le système doit suivre une trajectoire.").run()
+    assert not at.exception
+    assert any("EXIGENCE_FOURNIE_MODIFIEE" in m.value for m in at.markdown)
+    assert any(c.value.startswith("Élément concerné : REQ-001") for c in at.caption)
+    at.chat_input[0].set_value("ok").run()
+    assert not at.exception
+    assert any("anomalie(s) acceptée(s) à la validation" in i.value for i in at.info)

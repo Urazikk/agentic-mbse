@@ -8,5 +8,7 @@ langchain-openai>=1.0
 python-dotenv
 langchain-ollama>=1.0
 langgraph-checkpoint-sqlite>=3.0
-streamlit>=1.64   # chat_input(accept_audio), fragments, download_button(data=fonction)
+streamlit>=1.64   # chat_input(accept_audio, accept_file), fragments, download_button(data=fonction)
+pypdf>=6   # document déposé dans l'interface : texte d'un PDF, en local
+python-docx>=1.1   # document déposé dans l'interface : Word (.docx), iter_inner_content
 ruff==0.16.9   # même lint que la CI : ruff check .

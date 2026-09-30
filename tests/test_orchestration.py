@@ -269,3 +269,24 @@ def test_defaut_de_structure_preexistant_corrige(tmp_path):
                     max_corrections=1)
     assert res["statut"] == "echec" and "__interrupt__" not in res
     assert "REF_INCONNUE" in prompts_sa(llm)[1]
+
+
+def test_anomalies_acceptees_gardees_dans_la_specification(tmp_path):
+    """Valider malgré des anomalies SF3 les accepte : la spécification exportée en garde la trace (élément et nom),
+    le journal le signale ; sans anomalie, la spécification le dit aussi."""
+    from orchestration.noeuds import export, specification_markdown
+    from sf3.etat import EtatSRD
+    srd = EtatSRD.model_validate({
+        "scenario": "S2", "fonctions": [{"id": "FCT-001", "nom": "Détecter"}, {"id": "FCT-002", "nom": "Suivre",
+                                                                               "parent": "FCT-001"}],
+        "echanges": [{"id": "EXC-001", "nom": "Piste", "source_fct": "FCT-001", "cible_fct": "FCT-002"}],
+        "decisions": [{"iteration": 1, "verdict": "accord", "commentaire": "ok"}]})
+    anomalie = {"niveau": "tracabilite", "code": "ECHANGE_FONCTION_MERE", "element": "EXC-001",
+                "message": "FCT-001 est décomposée : relie l'échange à une sous-fonction", "preexistante": False}
+    maj = export({"etat": srd.model_dump(mode="json"), "anomalies": [anomalie], "journal": []}, tmp_path)
+    spec = (tmp_path / "specification.md").read_text(encoding="utf-8")
+    assert "## Anomalies acceptées à la validation" in spec
+    assert "- [ECHANGE_FONCTION_MERE] EXC-001 Piste : FCT-001 est décomposée" in spec
+    assert any("1 anomalie(s) acceptée(s) à la validation" in ligne for ligne in maj["journal"])
+    assert "Aucune : la proposition validée ne portait aucune anomalie SF3." in specification_markdown(srd, [])
+    assert "Anomalies acceptées" not in specification_markdown(srd)   # aperçu (run.py) : pas de section

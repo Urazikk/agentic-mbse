@@ -151,7 +151,15 @@ Le message envoyé s'affiche tout de suite dans la conversation, avec la mention
 **Dictée** : le bouton micro de la barre de saisie remplace le clavier (besoin, exigences, réponse à une
 proposition). L'audio est transcrit par Voxtral de Mistral (même clé `MISTRAL_API_KEY`, environ 1 s), une phrase
 par ligne : dicter « Le système doit ... . Le système doit ... » donne deux exigences (S2). Le navigateur demande
-l'accès au micro la première fois ; il ne l'accorde que sur http://localhost (ou en HTTPS). Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+l'accès au micro la première fois ; il ne l'accorde que sur http://localhost (ou en HTTPS).
+**Document** : le trombone de la barre de saisie accepte un PDF, un Word (.docx) ou un texte (.txt, .md), 20 Mo
+au plus ; l'analyse part aussitôt. Le texte est extrait en local (pypdf, python-docx) : les phrases avec
+« doit », « devra », « shall », chaque puce d'une liste introduite par « ... doit ... : », les rangées de tableau
+finies par un niveau (« Temps de réaction : < 3,5 s : Critique ») et les paragraphes commençant par un
+identifiant (« EX-12 ... », gardé) deviennent les exigences (S2), le reste le besoin ; sans exigence, consigne seule (S1). Le texte extrait est visible sous le message.
+Un PDF scanné (sans texte), un ancien .doc ou un document de plus de 60 000 caractères est refusé avec un
+message clair. Le contenu part au LLM comme un message tapé : cas publics uniquement.
+Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella
 

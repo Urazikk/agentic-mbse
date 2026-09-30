@@ -265,7 +265,15 @@ def validation_humaine(etat: EtatGraphe) -> dict:
 
 
 # SF5 : exporter (état approuvé uniquement) : copie Capella optionnelle, JSON et spécification
-def specification_markdown(srd: EtatSRD) -> str:
+def noms_elements(srd: EtatSRD) -> dict[str, str]:
+    """Identifiant -> nom de chaque élément de l'état, pour situer un élément cité par une anomalie."""
+    return {e.id: e.nom for groupe in (srd.capacites, srd.fonctions, srd.echanges, srd.chaines, srd.exigences,
+                                       srd.contraintes) for e in groupe}
+
+
+def specification_markdown(srd: EtatSRD, anomalies: list[dict] | None = None) -> str:
+    """anomalies : rapport SF3 au moment de l'accord (export) ; l'ingénieur a validé la proposition malgré elles,
+    la spécification en garde la trace. None : pas de section (aperçu de la proposition, run.py)."""
     fct = {f.id: f.nom for f in srd.fonctions}
     lignes = [f"# Spécification système\n\nBesoin : {srd.besoin}\n", "## Capacités"]
     lignes += [f"- {c.id} {c.nom} : {', '.join(c.fonctions)}" for c in srd.capacites]
@@ -284,6 +292,12 @@ def specification_markdown(srd: EtatSRD) -> str:
             cibles = ", ".join(el if el == "Systeme" else f"{el} {noms.get(el, '?')}" for el in ct.elements)
             origine = f" (exigence {ct.origine})" if ct.origine else ""
             lignes.append(f"- **{ct.id}** {ct.texte}{origine}\n  - Contraint : {cibles}")
+    if anomalies is not None:
+        lignes += ["\n## Anomalies acceptées à la validation"]
+        noms = noms_elements(srd)
+        lignes += [f"- [{a['code']}] {a['element']} {noms.get(a['element'], '')}".rstrip() + f" : {a['message']}"
+                   + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else "") for a in anomalies] \
+            or ["Aucune : la proposition validée ne portait aucune anomalie SF3."]
     return "\n".join(lignes) + "\n"
 
 
@@ -367,6 +381,10 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     json_ = dossier / "etat_approuve.json"
     spec = dossier / "specification.md"
     json_.write_text(srd.model_dump_json(indent=2), encoding="utf-8")
-    spec.write_text(specification_markdown(srd), encoding="utf-8")
+    anomalies = etat.get("anomalies", [])   # dernier rapport SF3, celui que l'ingénieur a vu en donnant son accord
+    spec.write_text(specification_markdown(srd, anomalies), encoding="utf-8")
+    if anomalies:
+        journal.append(f"SF5 : {len(anomalies)} anomalie(s) acceptée(s) à la validation, listées dans "
+                       "specification.md")
     return {"statut": statut, "fichiers": [str(json_), str(spec), *fichiers],
             "journal": [*journal, "SF5 : export"]}
