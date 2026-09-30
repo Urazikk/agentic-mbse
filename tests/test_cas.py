@@ -71,6 +71,17 @@ def test_exigences_fournies_numerotees():
     assert "- REQ-001 : Le système doit A." in txt and "- REQ-002 : Le système doit B." in txt
 
 
+def test_agent_exigences_recoit_le_besoin():
+    """Un document déposé laisse au besoin des exigences sans « doit » (« Rechargement : en moins de 15 minutes ») :
+    l'agent Exigences les voit et peut les ajouter après les exigences fournies. Sans besoin (S3), rien n'est ajouté."""
+    from orchestration.prompts import SYSTEME_EXIGENCES, utilisateur_exigences
+    txt = utilisateur_exigences({"besoin": "Rechargement : en moins de 15 minutes.",
+                                 "exigences_fournies": ["Le système doit A."]}, "{}")
+    assert txt.startswith("Besoin : Rechargement : en moins de 15 minutes.") and "- REQ-001 : Le système doit A." in txt
+    assert "Besoin" not in utilisateur_exigences({"besoin": "", "exigences_fournies": ["A"]}, "{}")
+    assert "numérotée après la dernière exigence fournie" in SYSTEME_EXIGENCES
+
+
 def test_lien_vers_sous_fonction():
     """Une SA générée plus détaillée : un lien vers une sous-fonction compte pour la fonction de référence
     appariée à son parent."""

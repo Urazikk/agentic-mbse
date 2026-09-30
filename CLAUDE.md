@@ -128,7 +128,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   En S2, les exigences fournies sont numérotées REQ-001... et l'agent garde ces identifiants ; SF3 signale toute
   exigence fournie omise (`EXIGENCE_FOURNIE_ABSENTE`). Cas `aida_liens` : SA d'AIDA complète en entrée (S3) + les 27
   exigences, pour mesurer l'agent Exigences seul (F1 liens indépendant de la SA générée). L'agent Exigences reçoit un
-  catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`).
+  catalogue des fonctions (Système / acteurs) et une méthode de liaison (`prompts.catalogue_fonctions`), ainsi que le besoin : il
+  ajoute une exigence ou une contrainte pour chaque point du besoin qu'aucune exigence fournie ne couvre (numérotée
+  après la dernière fournie ; liens notés sur les seules exigences de la référence, F1 non faussé).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
   `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
   SF3 le fait respecter, anomalie de traçabilité `FONCTION_ECHANGE` sur une fonction système « Échanger ... ») ;
@@ -205,7 +207,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   l'équipe du 30/09 ; `session.cas_depuis_document`, plus strict que le chat : exigence = phrase avec
   doit/devra/shall (le reste du paragraphe au besoin), une par puce après « ... doit ... : », rangée de tableau
   finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé ; titres
-  numérotés et listes descriptives dans le besoin (l'agent Exigences ne reçoit pas le besoin) ; texte extrait dans un dépliant sous
+  numérotés et listes descriptives dans le besoin, que l'agent Exigences reçoit aussi (30/09 : il y ajoute
+  les points sans « doit » non couverts, numérotés après les exigences fournies) ; texte extrait dans un dépliant sous
   la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`.
   Suivi en direct : chaque étape du graphe s'affiche dès qu'elle se termine (`st.status`, `session.lancer/decider(suivi=)`,
@@ -233,7 +236,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (270 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (271 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

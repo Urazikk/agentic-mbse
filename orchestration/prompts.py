@@ -44,7 +44,13 @@ fonction. Elle ne va ni dans "exigences" ni dans "liens".
 Règles : reprends le texte et l'identifiant (REQ-nnn) de CHAQUE exigence fonctionnelle fournie, sans en
 fusionner ni en omettre ; chaque exigence fournie est soit une exigence, soit l'origine d'une contrainte ;
 si aucune n'est fournie, rédige les exigences système à partir des fonctions du modèle SA
-(« Le système doit ... ») ; chaque exigence est reliée à au moins une fonction ; n'utilise que les
+(« Le système doit ... ») ;
+le besoin (texte de l'ingénieur ou document déposé) peut porter des exigences écrites sans « doit » :
+caractéristique chiffrée, élément de liste (« Rechargement : en moins de 15 minutes ») ; pour chaque point du
+besoin qu'aucune exigence fournie ne couvre, ajoute une exigence (« Le système doit ... », fonctionnelle) ou une
+contrainte ("origine": null, non fonctionnelle), numérotée après la dernière exigence fournie ; n'ajoute rien
+qui ne soit dans le besoin ni ce qu'une exigence fournie dit déjà ;
+chaque exigence est reliée à au moins une fonction ; n'utilise que les
 identifiants du catalogue des fonctions, n'en invente pas ; les liens vont dans la liste "liens", pas à
 l'intérieur des exigences ; identifiants à trois chiffres (REQ-001) ; rien en dehors du JSON.
 Méthode pour relier une exigence à ses fonctions sources :
@@ -144,7 +150,9 @@ def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent
                           existant: dict | None = None) -> str:
     """existant (S3) : exigences, liens et contraintes du modèle d'entrée, redonnés à chaque tour : ce sont eux
     qu'une proposition précédente a pu perdre."""
-    txt = (f"Exigences système fournies :\n{_exigences(cas)}\n\n{catalogue_fonctions(sortie_sa)}"
+    besoin = (cas.get("besoin") or "").strip()   # exigences écrites sans « doit » d'un document déposé, par exemple
+    txt = ((f"Besoin : {besoin}\n\n" if besoin else "")
+           + f"Exigences système fournies :\n{_exigences(cas)}\n\n{catalogue_fonctions(sortie_sa)}"
            f"Modèle SA proposé :\n{sortie_sa}\n")
     if existant and any(existant.values()):
         txt += f"\n{CONSIGNE_S3_EXIGENCES}\n" + json.dumps(existant, ensure_ascii=False) + "\n"
