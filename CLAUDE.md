@@ -196,7 +196,13 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; dictée vocale (`interface/voix.py` : micro de `st.chat_input(accept_audio=True)`, transcription Voxtral de
   Mistral avec la même clé, une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
   jamais envoyée directement : la transcription revient dans la zone de saisie (`voix.depouiller`, clé `saisie`)
-  pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; habillage d'après la maquette Claude Design
+  pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; dépôt d'un document
+  (`interface/document.py` : trombone de `st.chat_input(accept_file="multiple")`, PDF via pypdf, Word .docx via
+  python-docx, .txt/.md, extraction locale ; lignes d'un PDF recollées en paragraphes (`en_paragraphes`), listes et
+  tableaux Word une ligne chacun ; l'analyse part aussitôt, choix de l'équipe du 30/09 ; `session.cas_depuis_document`,
+  plus strict que le chat : exigence = paragraphe avec doit/devra/shall ou commençant par un identifiant client
+  gardé dans le texte, titres numérotés et listes descriptives dans le besoin ; texte extrait dans un dépliant sous
+  la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`.
   Suivi en direct : chaque étape du graphe s'affiche dès qu'elle se termine (`st.status`, `session.lancer/decider(suivi=)`,
   `etape_lisible`), puis le déroulé est rangé sous la réponse. Onglet « Schéma » : `session.schema_dot` (DOT rendu par
@@ -223,7 +229,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (253 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (268 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

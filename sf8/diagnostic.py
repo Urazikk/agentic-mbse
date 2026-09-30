@@ -14,7 +14,8 @@ import time
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 PAQUETS = ["pydantic", "langgraph", "langgraph-checkpoint-sqlite", "langchain-core", "langchain-openai",
-           "langchain-ollama", "python-dotenv", "capellambse", "requests", "pytest", "streamlit"]
+           "langchain-ollama", "python-dotenv", "capellambse", "requests", "pytest", "streamlit",
+           "pypdf", "python-docx"]
 PYTHON_MIN = (3, 11)
 AUCUNE_CLE = "aucune clé API"
 # avertissements : signalés sans bloquer (la démo marche sans clé, l'export sans import automatique)

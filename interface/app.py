@@ -1,6 +1,7 @@
 """SF4 : interface de validation en conversation (Streamlit). Lancement : streamlit run interface/app.py
 
-L'ingénieur écrit son besoin (S1) ou colle ses exigences (S2), ou part d'un cas prêt ; l'assistant répond
+L'ingénieur écrit son besoin (S1) ou colle ses exigences (S2), les dicte, dépose un document (PDF, Word) qui les
+contient, ou part d'un cas prêt ; l'assistant répond
 avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). Sous la dernière proposition,
 « Valider et exporter » vaut accord et déclenche l'export ; « Demander une correction » ouvre un commentaire
 transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, tout autre message est un refus.
@@ -20,7 +21,7 @@ from contextlib import nullcontext
 import streamlit as st
 from dotenv import dotenv_values
 from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT, resoudre
-from interface import session, voix
+from interface import document, session, voix
 
 # Une clé ajoutée à .env est prise en compte sans redémarrer ; une valeur vide de .env (« MISTRAL_API_KEY= » du
 # modèle .env.exemple) n'efface pas une clé exportée dans le terminal
@@ -29,28 +30,32 @@ for _cle, _valeur in dotenv_values(session.RACINE / ".env").items():
         os.environ[_cle] = _valeur
 st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:", layout="wide")
 ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénario S1) ou collez ses exigences, "
-           "une par ligne (« - Le système doit ... », scénario S2). Vous pouvez aussi partir d'un cas prêt "
-           "dans le panneau de gauche. Je propose l'analyse système (SA) et les exigences reliées à leurs "
-           "fonctions ; rien n'est écrit sans votre accord.")
+           "une par ligne (« - Le système doit ... », scénario S2), ou déposez un document (PDF, Word) qui les "
+           "contient. Vous pouvez aussi partir d'un cas prêt dans le panneau de gauche. Je propose l'analyse "
+           "système (SA) et les exigences reliées à leurs fonctions ; rien n'est écrit sans votre accord.")
 STYLE = pathlib.Path(__file__).with_name("style.css")
 LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" '
         'stroke="#7FC4EE" stroke-width="2"><rect x="3" y="3" width="10" height="8" rx="2"/>'
         '<rect x="19" y="3" width="10" height="8" rx="2"/><rect x="11" y="21" width="10" height="8" rx="2"/>'
         '<path d="M8 11v5h16v-5M16 16v5"/></svg>')
 SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je déduis la SA."),
-             ("S2", "Partir des exigences", "Collez-les, une par ligne : « - Le système doit ... »."),
+             ("S2", "Partir des exigences", "Collez-les, une par ligne (« - Le système doit ... »), ou déposez "
+                                                  "le PDF ou le Word qui les contient."),
              ("S3", "Compléter un modèle", "Cas prêts aida_s3 et ife_s3 dans le panneau de gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle conversation » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
 
 
-def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False) -> None:
+def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False,
+         fichiers: list[str] | None = None, extrait: str = "") -> None:
     """Ajoute un message ; avec run_id, la bulle affiche l'état du run à ce moment (proposition ou export).
-    dicte : message transcrit depuis le micro (mention sous la bulle)."""
+    dicte : message transcrit depuis le micro (mention sous la bulle). fichiers, extrait : documents déposés et
+    texte qui en a été tiré (dépliant sous la bulle : on voit ce que les agents ont reçu)."""
     etapes = st.session_state.pop("etapes", []) if role == "assistant" else []
     st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
-                                      "vue": session.lire(run_id) if run_id else None, "dicte": dicte})
+                                      "vue": session.lire(run_id) if run_id else None, "dicte": dicte,
+                                      "fichiers": fichiers or [], "extrait": extrait})
 
 
 def noter_run(run_id: str) -> None:
@@ -69,13 +74,26 @@ if "messages" not in st.session_state:
             dire("assistant", "Conversation reprise après le rechargement de la page.", repris)
 
 
-def montrer_tout_de_suite(texte: str, dicte: bool = False) -> None:
+def mentions(dicte: bool = False, fichiers: list[str] | None = None, extrait: str = "") -> None:
+    """Sous une bulle de l'ingénieur : origine du message (micro, document déposé) et texte extrait du document."""
+    if dicte:
+        st.caption(":material/mic: dicté au micro, relu avant l'envoi")
+    if fichiers:
+        st.caption(":material/attach_file: " + ", ".join(fichiers))
+    if extrait:
+        with st.expander(f"Texte extrait ({len(extrait.splitlines())} paragraphes)"):
+            st.text(extrait)
+
+
+def montrer_tout_de_suite(texte: str, dicte: bool = False, fichiers: list[str] | None = None,
+                          extrait: str = "") -> None:
     """Bulle de l'ingénieur affichée dès l'envoi, avant le travail des agents (1 à 3 min) : on voit ce qui a été
-    tapé ou compris de la dictée. Au rechargement suivant, elle est redessinée depuis l'historique."""
+    tapé, compris de la dictée ou lu dans le document. Au rechargement suivant, elle est redessinée depuis
+    l'historique."""
     with st.chat_message("user"):
-        st.markdown(texte)
-        if dicte:
-            st.caption(":material/mic: dicté au micro, relu avant l'envoi")
+        if texte:
+            st.markdown(texte)
+        mentions(dicte, fichiers, extrait)
 
 
 @st.fragment
@@ -296,11 +314,26 @@ def boutons_decision(run_id: str, i: int) -> tuple[str, str] | None:
     return None
 
 
-def lire_saisie(saisie) -> tuple[str | None, bool]:
-    """Message à traiter et s'il vient d'une dictée. Une dictée n'est pas envoyée : sa transcription est remise
-    dans la zone de saisie (réaffichage), l'ingénieur la relit, la corrige ou la complète, puis l'envoie par
-    Entrée. Une erreur de dictée est gardée pour être affichée après le réaffichage."""
+def lire_saisie(saisie) -> tuple[str | None, bool, dict | None]:
+    """Message à traiter, s'il vient d'une dictée, et document déposé (voir document.lire). Une dictée n'est pas
+    envoyée : sa transcription est remise dans la zone de saisie (réaffichage), l'ingénieur la relit, la corrige ou
+    la complète, puis l'envoie par Entrée. Un document lisible lance l'analyse aussitôt ; illisible, rien n'est
+    lancé et le texte tapé avec lui revient dans la zone de saisie. Les erreurs sont gardées pour être affichées
+    après le réaffichage."""
     audio = getattr(saisie, "audio", None) is not None
+    fichiers = bool(getattr(saisie, "files", None))
+    if fichiers and audio:   # dictée prioritaire : le fichier est à redéposer
+        st.session_state.erreur_document = "Fichier non pris en compte avec une dictée : redéposez-le seul."
+    else:
+        with st.spinner("Lecture du document...") if fichiers else nullcontext():
+            doc, erreur = document.lire(saisie)
+        if erreur:
+            st.session_state.erreur_document = f"Document non lu : {erreur}."
+            if texte := (getattr(saisie, "text", "") or "").strip():
+                st.session_state.a_remplir = texte
+            st.rerun()
+        if doc:
+            return None, False, doc
     with st.spinner("Transcription de la dictée...") if audio else nullcontext():
         message, a_remplir, erreur = voix.depouiller(saisie)
     if a_remplir or erreur:   # dictée : rien n'est envoyé, le texte revient dans la zone de saisie
@@ -310,7 +343,7 @@ def lire_saisie(saisie) -> tuple[str | None, bool]:
             st.session_state.a_remplir = a_remplir
             st.session_state.dictee_a_relire = not erreur
         st.rerun()
-    return message, bool(message) and st.session_state.pop("dictee_a_relire", False)
+    return message, bool(message) and st.session_state.pop("dictee_a_relire", False), None
 
 
 # Dictée transcrite au tour précédent : remise dans la zone de saisie, avant la création du widget (Streamlit
@@ -320,10 +353,11 @@ if "a_remplir" in st.session_state:
     if st.session_state.get("dictee_a_relire"):
         st.toast("Dictée transcrite : relisez ou complétez, puis Entrée pour l'envoyer.", icon=":material/mic:")
 # Saisie lue avant l'affichage (la barre reste en bas de page) : l'écran d'accueil disparaît dès l'envoi
-saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier ou micro)",
-                       key="saisie", accept_audio=voix.disponible())
-message, dicte = lire_saisie(saisie)
-accueil = (len(st.session_state.messages) == 1 and not message and not st.session_state.get("cas_a_lancer")
+saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier, micro ou document)",
+                       key="saisie", accept_audio=voix.disponible(), accept_file="multiple",
+                       file_type=document.FORMATS, max_upload_size=document.TAILLE_MAX_MO)
+message, dicte, doc = lire_saisie(saisie)
+accueil = (len(st.session_state.messages) == 1 and not message and not doc and not st.session_state.get("cas_a_lancer")
            and not st.session_state.get("run_id"))
 if accueil:
     st.html('<div class="accueil"><h1>Quel système analysons-nous ?</h1><p>Décrivez le besoin ou collez vos '
@@ -331,8 +365,9 @@ if accueil:
             'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
             '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span>'
                                                 '</div>' for c, t, d in SCENARIOS) + '</div>')
-if erreur := st.session_state.pop("erreur_dictee", None):
-    st.error(erreur)
+for cle_erreur in ("erreur_dictee", "erreur_document"):
+    if erreur := st.session_state.pop(cle_erreur, None):
+        st.error(erreur)
 
 messages = [] if len(st.session_state.messages) == 1 and accueil else st.session_state.messages
 run_courant = st.session_state.get("run_id")
@@ -344,8 +379,7 @@ for i, m in enumerate(messages):
     with st.chat_message(m["role"]):
         if m["texte"]:
             st.markdown(m["texte"])
-        if m.get("dicte"):
-            st.caption(":material/mic: dicté au micro, relu avant l'envoi")
+        mentions(m.get("dicte", False), m.get("fichiers"), m.get("extrait", ""))
         if m.get("etapes"):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
@@ -363,12 +397,17 @@ if run_courant and session.etat_run(run_courant) == "interrompu":
         if message:
             dire("user", message, dicte=dicte)
             montrer_tout_de_suite(message, dicte)
+        if doc:
+            dire("user", doc["tape"], fichiers=doc["noms"])
+            montrer_tout_de_suite(doc["tape"], fichiers=doc["noms"])
         st.session_state.pop("run_en_echec", None)
         executer(lambda suivi: session.poursuivre(run_courant, suivi=suivi), "Reprise du travail des agents...")
         if session.etat_run(run_courant) != "interrompu":
             dire("assistant", "Travail des agents repris après une interruption"
                  + (" ; votre message, arrivé pendant ce travail, n'est pas pris comme décision : répondez après "
-                    "avoir lu la proposition." if message else "."), run_courant)
+                    "avoir lu la proposition" if message else "")
+                 + (" ; votre document, arrivé pendant ce travail, n'a pas été analysé : redéposez-le pour une "
+                    "nouvelle analyse" if doc else "") + ".", run_courant)
         st.rerun()
 
 if decision:   # raccourci équivalent au chat : « ok » ou refus commenté
@@ -384,6 +423,14 @@ if cas_a_lancer := st.session_state.pop("cas_a_lancer", None):
     lancer(cas_a_lancer, "")
     st.rerun()
 
+if doc:   # document déposé : toujours une nouvelle analyse (même si une proposition attend une réponse)
+    dire("user", doc["tape"], fichiers=doc["noms"], extrait=doc["texte"])
+    montrer_tout_de_suite(doc["tape"], fichiers=doc["noms"], extrait=doc["texte"])
+    cas = session.cas_depuis_document(doc["texte"])
+    lancer(cas, f"J'ai lu {', '.join(doc['noms'])} : {session.resumer(cas)}. Le texte extrait est sous votre "
+                "message.")
+    st.rerun()
+
 if message:
     dire("user", message, dicte=dicte)
     montrer_tout_de_suite(message, dicte)
@@ -394,7 +441,5 @@ if message:
         dire("assistant", TERMINE)
     else:   # nouveau run à partir du message
         cas = session.cas_depuis_message(message)
-        resume = (f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2" if cas["scenario"] == "S2"
-                  else "consigne seule : scénario S1")
-        lancer(cas, f"J'ai compris : {resume}.")
+        lancer(cas, f"J'ai compris : {session.resumer(cas)}.")
     st.rerun()

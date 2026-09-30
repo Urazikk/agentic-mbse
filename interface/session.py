@@ -231,6 +231,39 @@ def cas_depuis_message(texte: str) -> dict:
     return {"scenario": "S1", "besoin": " ".join(besoin)}
 
 
+MODAL = re.compile(r"\b(?:doit|doivent|devra|devront|shall|must)\b", re.I)
+IDENTIFIANT = re.compile(r"^[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*[-_]\d+\b")   # « EX-12 », « REQ_3 », « SYS-FUN-04 »
+NUMERO_LISTE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+|[a-z][.)]\s+)")
+
+
+def cas_depuis_document(texte: str) -> dict:
+    """Texte extrait d'un document déposé (un paragraphe par ligne) -> cas. Plus strict que le chat : un document a des
+    titres numérotés (« 1. Contexte ») et des listes descriptives, qui ne sont pas des exigences. Exigence =
+    paragraphe avec « doit », « devra », « shall »... ou commençant par un identifiant (« EX-12 ... », gardé dans le
+    texte pour la traçabilité avec le document du client) ; puce ou numéro de liste retiré. Le reste forme le besoin.
+    Aucune exigence (ou une seule phrase en tout) : consigne seule, S1."""
+    exigences, besoin = [], []
+    lignes = [l.strip() for l in texte.splitlines() if l.strip()]
+    for ligne in lignes:
+        corps = NUMERO_LISTE.sub("", ligne, count=1)
+        if MODAL.search(corps) or IDENTIFIANT.match(corps):
+            exigences.append(corps)
+        else:
+            besoin.append(ligne)
+    if len(exigences) == 1 and len(lignes) == 1:
+        exigences, besoin = [], lignes
+    if exigences:
+        return {"scenario": "S2", "besoin": " ".join(besoin), "exigences_fournies": exigences}
+    return {"scenario": "S1", "besoin": " ".join(besoin)}
+
+
+def resumer(cas: dict) -> str:
+    """Ce que la conversation a compris d'un message ou d'un document."""
+    if cas["scenario"] == "S2":
+        return f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2"
+    return "consigne seule : scénario S1"
+
+
 def _mots(message: str) -> list[str]:
     return re.findall(r"[\w'-]+", message.lower().replace("\u2019", "'"))
 
