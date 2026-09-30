@@ -375,3 +375,24 @@ def test_document_illisible_rien_n_est_lance(tmp_path, monkeypatch):
     assert any("Document non lu : ce PDF ne contient pas de texte" in e.value for e in at.error)
     assert at.chat_input[0].value == "Voici le CDC"
     assert not (tmp_path / "reprise").exists() and not any(m.name == "user" for m in at.chat_message)
+
+
+def test_anomalies_regroupees_avec_les_elements_concernes(tmp_path, monkeypatch):
+    """Un même défaut sur plusieurs éléments est lu une fois : code, message complet, éléments concernés avec leur
+    nom. Après l'accord, l'interface dit que les anomalies acceptées sont dans la spécification."""
+    etat = {"echanges": [{"id": "EXC-001", "nom": "Piste"}, {"id": "EXC-002", "nom": "Alerte"}]}
+    msg = "FCT-001 est décomposée : relie l'échange à une sous-fonction"
+    groupes = session.anomalies_groupees(
+        [{"code": "ECHANGE_FONCTION_MERE", "element": "EXC-001", "message": msg},
+         {"code": "ECHANGE_FONCTION_MERE", "element": "EXC-002", "message": msg},
+         {"code": "SA_VIDE", "element": "Systeme", "message": "aucune fonction", "preexistante": True}], etat)
+    assert [(g["code"], g["elements"], g["preexistante"]) for g in groupes] == [
+        ("ECHANGE_FONCTION_MERE", ["EXC-001 Piste", "EXC-002 Alerte"], False), ("SA_VIDE", ["Systeme"], True)]
+    at = _app(tmp_path, monkeypatch)   # exigences tapées : le faux LLM répond sur d'autres textes (anomalies)
+    at.chat_input[0].set_value("Drone de surveillance.\n- Le système doit suivre une trajectoire.").run()
+    assert not at.exception
+    assert any("EXIGENCE_FOURNIE_MODIFIEE" in m.value for m in at.markdown)
+    assert any(c.value.startswith("Élément concerné : REQ-001") for c in at.caption)
+    at.chat_input[0].set_value("ok").run()
+    assert not at.exception
+    assert any("anomalie(s) acceptée(s) à la validation" in i.value for i in at.info)

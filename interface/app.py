@@ -45,6 +45,7 @@ SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je d
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle conversation » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
+ACCEPTEES = "anomalie(s) acceptée(s) à la validation"   # ligne du journal de l'export (noeuds.export)
 
 
 def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False,
@@ -162,9 +163,15 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             st.warning(f"{len(nouvelles)} anomalie(s) à arbitrer"
                        + (f", plus {len(anomalies) - len(nouvelles)} déjà dans le modèle d'entrée"
                           if len(nouvelles) < len(anomalies) else ""))
-            st.dataframe([{"code": a["code"], "élément": a["element"], "message": a["message"],
-                           "déjà dans le modèle d'entrée": "oui" if a.get("preexistante") else ""}
-                          for a in anomalies], hide_index=True)
+            st.caption("Chaque anomalie : son code, le message complet des contrôles SF3 et les éléments concernés, "
+                       "à retrouver dans les onglets ci-dessous (EXC : Échanges, FCT : Fonctions, REQ : Exigences...). "
+                       "Valider quand même les accepte : elles seront listées dans la spécification exportée.")
+            for g in session.anomalies_groupees(anomalies, etat):
+                with st.container(border=True):
+                    st.markdown(f"**{g['code']}**" + (" · déjà dans le modèle d'entrée" if g["preexistante"] else "")
+                                + f"  \n{g['message']}")
+                    st.caption(f"Élément{'s' if len(g['elements']) > 1 else ''} concerné"
+                               f"{'s' if len(g['elements']) > 1 else ''} : " + " ; ".join(g["elements"]))
         else:
             st.success("Aucune anomalie SF3")
         tables = session.tableaux(etat)
@@ -177,7 +184,8 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
     elif v["statut"] == "exporte":
         st.success("Validé et exporté.")
         for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
-            if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")):
+            if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")) \
+                    or ACCEPTEES in ligne:
                 st.info(ligne.removeprefix("SF5 : "))
         afficher_telechargements(v, cle_bulle)
     elif v["statut"] == "export_incomplet":
@@ -185,8 +193,11 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
         # SF5 (copie, relecture ou import dans Capella) n'a pas abouti
         st.warning("Validé et exporté, mais une étape de l'export n'a pas abouti :")
         etapes_sf5 = [ligne.removeprefix("SF5 : ") for ligne in v["journal"]
-                      if ligne.startswith("SF5 : ") and ligne != "SF5 : export"]
+                      if ligne.startswith("SF5 : ") and ligne != "SF5 : export" and ACCEPTEES not in ligne]
         st.markdown("\n".join(f"- {ligne}" for ligne in etapes_sf5))
+        for ligne in v["journal"]:   # pas une étape ratée : la trace de l'arbitrage de l'ingénieur
+            if ACCEPTEES in ligne:
+                st.info(ligne.removeprefix("SF5 : "))
         afficher_telechargements(v, cle_bulle)
         import_rate = any(ligne.startswith("import Capella") for ligne in etapes_sf5)
         if detail and run_id and import_rate and any(f.endswith(".aird") for f in v["fichiers"]):

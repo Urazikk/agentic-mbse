@@ -401,6 +401,21 @@ def archive_copie(aird: str | pathlib.Path) -> bytes:
     return tampon.getvalue()
 
 
+def anomalies_groupees(anomalies: list[dict], etat: dict) -> list[dict]:
+    """Anomalies SF3 regroupées par code et message : un même défaut sur plusieurs éléments (« FCT-001 est
+    décomposée » sur 4 échanges) est lu une fois, avec la liste des éléments concernés et leur nom (où les
+    retrouver : onglets de la proposition). Ordre du rapport conservé."""
+    noms = {e["id"]: e.get("nom", "") for champ in ("capacites", "fonctions", "echanges", "chaines", "exigences",
+                                                     "contraintes") for e in etat.get(champ, [])}
+    groupes: dict[tuple, dict] = {}
+    for a in anomalies:
+        cle = (a["code"], a["message"], bool(a.get("preexistante")))
+        g = groupes.setdefault(cle, {"code": a["code"], "message": a["message"], "niveau": a.get("niveau", ""),
+                                     "preexistante": bool(a.get("preexistante")), "elements": []})
+        g["elements"].append(f'{a["element"]} {noms.get(a["element"], "")}'.rstrip())
+    return list(groupes.values())
+
+
 def tableaux(etat: dict) -> dict[str, list[dict]]:
     """Lignes à afficher par onglet ; les exigences portent leurs fonctions sources (critère soutenance 2)."""
     fct = {f["id"]: f["nom"] for f in etat.get("fonctions", [])}

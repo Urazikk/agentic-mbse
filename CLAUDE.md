@@ -153,7 +153,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   chaque refus ouvre un nouveau cycle (`plafond`) et sa demande est rappelée aux agents pendant les corrections
   (`demande`) ; une anomalie sur une exigence ou un lien relance seulement l'agent Exigences, sinon les deux agents ;
   un refus relance les deux ; une réponse SA illisible ne déclenche pas l'agent Exigences. Export = JSON approuvé (avec
-  les uuid Capella) + spécification Markdown + copie Capella si `modele` est donné. S1, S2 et S3 branchés (S1 : consigne seule, l'agent SA déduit la SA du besoin).
+  les uuid Capella) + spécification Markdown (avec les anomalies SF3 acceptées à la validation, section
+  « Anomalies acceptées à la validation ») + copie Capella si `modele` est donné. S1, S2 et S3 branchés (S1 : consigne seule, l'agent SA déduit la SA du besoin).
   Démo : `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json [--auto accord] [--llm faux]
   [--modele chemin.aird]` (avec `--modele`, l'export écrit aussi une copie Capella).
 - S3 : `modele_entree` du cas = état JSON ou `.aird` (extracteur). L'agent SA reçoit le modèle à compléter ;
@@ -194,6 +195,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   d'un espace) ou lignes avec « doit » -> S2, sauf une phrase unique, sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
   message = refus commenté ; bulle de l'ingénieur affichée dès l'envoi, mention « dicté au micro ») ; même stockage de reprise que
   `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; sous la dernière proposition en pause seulement,
+  anomalies SF3 regroupées par code et message, message complet et éléments concernés avec leur nom
+  (`session.anomalies_groupees`, 30/09) ;
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; dictée vocale (`interface/voix.py` : micro de `st.chat_input(accept_audio=True)`, transcription Voxtral de
   Mistral avec la même clé, une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
@@ -236,7 +239,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (271 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (273 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
