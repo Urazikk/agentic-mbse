@@ -409,3 +409,34 @@ def test_projet_nomme_d_apres_le_titre_de_l_agent_sa(tmp_path):
     aird = next(f for f in res["fichiers"] if f.endswith(".aird"))
     assert pathlib.Path(aird).name == "drone_inspection_lignes_run1.aird"
     assert capellambse.MelodyModel(aird).project.model_root.name == "Drone d'inspection de lignes"
+
+
+def test_chaines_construites_par_leurs_echanges_et_capacites_impliquant_acteurs(export_drone):
+    """Cadrage du tuteur : une chaîne appelle fonctions et échanges (DWF_DF_03) ; le Système et les acteurs qui
+    réalisent une capacité y sont impliqués (DCOV_07, DWF_CA_08)."""
+    import capellambse
+    rap, _ = export_drone
+    m = capellambse.MelodyModel(rap.modele)
+    inspection = m.by_uuid(rap.uuids["CHN-001"])
+    assert [x.uuid for x in inspection.involved_links] == [rap.uuids["EXC-001"], rap.uuids["EXC-004"]]
+    impliques = {c.id: {x.name for x in m.by_uuid(rap.uuids[c.id]).involved_components}
+                 for c in etat_drone().capacites}
+    assert impliques == {"CAP-001": {"System", "Opérateur"}, "CAP-002": {"System"}}
+
+
+def test_relire_detecte_echange_de_chaine_et_acteur_absents(export_drone):
+    rap, _ = export_drone
+    e = etat_drone()
+    e.chaines[1].echanges.append("EXC-006")             # non écrit dans la chaîne de la copie
+    e.fonctions[7].allouee_a = "Opérateur"              # FCT-008 : l'Opérateur n'est pas impliqué dans CAP-002
+    erreurs = relire(e, pathlib.Path(rap.modele), rap.uuids)
+    assert "CHN-002 n'implique pas l'échange EXC-006" in erreurs and "CAP-002 n'implique pas Opérateur" in erreurs
+
+
+def test_aller_retour_des_echanges_de_chaine(export_drone):
+    from cas.extracteur import extraire
+    rap, _ = export_drone
+    x = extraire(rap.modele)
+    nom = {e.id: e.nom for e in x.echanges}
+    assert {ch.nom: [nom[i] for i in ch.echanges] for ch in x.chaines} == {
+        "Inspection": ["Plan de mission", "Flux vidéo"], "Retour de sécurité": ["Niveau batterie"]}

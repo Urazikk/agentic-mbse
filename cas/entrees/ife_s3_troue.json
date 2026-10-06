@@ -574,6 +574,10 @@
         "FCT-025",
         "FCT-016"
       ],
+      "echanges": [
+        "EXC-018",
+        "EXC-024"
+      ],
       "capacite": "CAP-001"
     },
     {
@@ -588,6 +592,9 @@
         "FCT-042",
         "FCT-025"
       ],
+      "echanges": [
+        "EXC-024"
+      ],
       "capacite": "CAP-001"
     },
     {
@@ -596,6 +603,7 @@
       "source": "import",
       "uuid_capella": "7d375159-5cdb-4959-8e5c-98f43941240c",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-001"
     },
     {
@@ -604,6 +612,7 @@
       "source": "import",
       "uuid_capella": "2c6157aa-a353-4db7-9f05-05bb1db08215",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-001"
     },
     {
@@ -618,6 +627,7 @@
         "FCT-042",
         "FCT-009"
       ],
+      "echanges": [],
       "capacite": "CAP-001"
     },
     {
@@ -631,6 +641,7 @@
         "FCT-008",
         "FCT-025"
       ],
+      "echanges": [],
       "capacite": "CAP-002"
     },
     {
@@ -644,6 +655,7 @@
         "FCT-042",
         "FCT-025"
       ],
+      "echanges": [],
       "capacite": "CAP-002"
     },
     {
@@ -652,6 +664,7 @@
       "source": "import",
       "uuid_capella": "0293672b-2202-4438-8ad4-86af57df02c3",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-002"
     },
     {
@@ -660,6 +673,7 @@
       "source": "import",
       "uuid_capella": "b69dc23e-97e5-4f8f-b4b4-704fcd851d9e",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-002"
     },
     {
@@ -668,6 +682,7 @@
       "source": "import",
       "uuid_capella": "10a21953-49e6-4179-8ce8-aafc125e9540",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-002"
     }
   ],

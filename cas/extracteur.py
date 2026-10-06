@@ -85,6 +85,7 @@ def extraire(chemin_aird: str, besoin: str = "") -> EtatSRD:
     cap_de_chaine = {ch.uuid: c.uuid for c in sa.all_capabilities for ch in getattr(c, "involved_chains", [])}
     chaines = [Chaine(id=nid(ch, "CHN"), nom=ch.name, source="import", uuid_capella=ch.uuid,
                       fonctions=[ids[f.uuid] for f in ch.involved_functions if f.uuid in ids],
+                      echanges=[ids[e.uuid] for e in ch.involved_links if e.uuid in ids],
                       capacite=ids.get(cap_de_chaine.get(ch.uuid)))
                for ch in sa.all_functional_chains]
 

@@ -89,3 +89,19 @@ def test_contraintes_reparees():
     c1, c2 = d["contraintes"]
     assert c1 == {**c1, "id": "CTR-001", "origine": "REQ-003", "elements": ["Systeme"]}
     assert c2 == {**c2, "id": "CTR-002", "origine": None, "elements": ["FCT-001", "CAP-001"]}
+
+
+def test_echanges_de_chaine_deduits_sans_ambiguite():
+    d = {"echanges": [{"id": "EXC-001", "source_fct": "FCT-001", "cible_fct": "FCT-002"},
+                      {"id": "EXC-002", "source_fct": "FCT-002", "cible_fct": "FCT-003"},
+                      {"id": "EXC-003", "source_fct": "FCT-002", "cible_fct": "FCT-003"}],
+         "chaines": [{"id": "CHN-001", "fonctions": ["FCT-001", "FCT-002"]},
+                     {"id": "CHN-002", "fonctions": ["FCT-002", "FCT-003"]},    # deux échanges : ambigu
+                     {"id": "CHN-003", "fonctions": ["FCT-003", "FCT-001"]},    # aucun échange
+                     {"id": "CHN-004", "fonctions": ["FCT-001", "FCT-002"], "echanges": ["EXC-1"]}]}
+    notes = reparer(d)
+    ch = {c["id"]: c for c in d["chaines"]}
+    assert ch["CHN-001"]["echanges"] == ["EXC-001"]
+    assert "echanges" not in ch["CHN-002"] and "echanges" not in ch["CHN-003"]
+    assert ch["CHN-004"]["echanges"] == ["EXC-001"]   # fournis par l'agent : seulement remis au format
+    assert any("1 chaîne(s) complétée(s)" in n for n in notes)

@@ -16,7 +16,7 @@ CAS = {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["a", "b", "c"
 def test_evaluer_valide():
     r = run.evaluer(json.dumps(BON), CAS)
     assert r["json_valide"] and r["nb_structure"] == 0
-    assert r["nb_tracabilite"] == 2  # REQ-002 orpheline, FCT-002 orpheline
+    assert r["nb_tracabilite"] == 3  # REQ-002 orpheline, FCT-002 orpheline, CHN-001 sans échange
     assert r["couverture_exigences"] == 0.5 and r["exigences_liees"] == 0.5   # REQ-001 et 002 sur 4 ; REQ-001 liée
 
 

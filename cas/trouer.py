@@ -1,6 +1,6 @@
 """Fabrique une entrée S3 en retirant une part du modèle de référence.
 L'agent doit compléter ; on compare ensuite sa sortie à la référence complète.
-Usage : python -m cas.trouer cas/references/ife_sa.json cas/entrees/ife_s3_troue.json --part 0.3 --graine 1
+Usage : python -m cas.trouer cas/references/ife_sa.json cas/entrees/ife_s3_troue.json --part 0.5 --graine 1
 """
 from __future__ import annotations
 import argparse
@@ -20,6 +20,9 @@ def trouer(ref: EtatSRD, part: float, graine: int) -> EtatSRD:
     d["echanges"] = [e for e in d["echanges"] if e["source_fct"] not in retirees and e["cible_fct"] not in retirees]
     for c in d["capacites"] + d["chaines"]:
         c["fonctions"] = [f for f in c["fonctions"] if f not in retirees]
+    restants = {e["id"] for e in d["echanges"]}
+    for ch in d["chaines"]:
+        ch["echanges"] = [e for e in ch.get("echanges", []) if e in restants]
     d["liens"] = [l for l in d["liens"] if l["fonction"] not in retirees]
     for ct in d.get("contraintes", []):
         ct["elements"] = [e for e in ct["elements"] if e not in retirees]

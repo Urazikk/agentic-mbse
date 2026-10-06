@@ -87,6 +87,7 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
 
     # Niveau 2 : traçabilité
     fct_ids = {f.id for f in etat.fonctions}
+    echanges = {x.id: x for x in etat.echanges}
     meres = {f.parent for f in etat.fonctions if f.parent}
     req_ids = {r.id for r in etat.exigences}
     for c in etat.capacites:
@@ -128,6 +129,19 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                 anos.append(Anomalie("structure", "REF_INCONNUE", ch.id, f"fonction {f} inexistante"))
         if ch.capacite and ch.capacite not in cap_ids:
             anos.append(Anomalie("structure", "REF_INCONNUE", ch.id, f"capacité {ch.capacite} inexistante"))
+        # Cadrage Thales : une chaîne appelle des fonctions et des échanges (règle Capella DWF_DF_03). Pas de
+        # contrôle de continuité : le modèle IFE officiel a des chaînes dont une fonction n'est reliée par aucun
+        # de leurs échanges.
+        for x in ch.echanges:
+            if x not in echanges:
+                anos.append(Anomalie("structure", "REF_INCONNUE", ch.id, f"échange {x} inexistant"))
+            elif not {echanges[x].source_fct, echanges[x].cible_fct} <= set(ch.fonctions):
+                anos.append(Anomalie("structure", "CHAINE_ECHANGE_HORS", ch.id,
+                                     f"{x} relie {echanges[x].source_fct} à {echanges[x].cible_fct} : ajoute ces "
+                                     "fonctions à la chaîne ou retire l'échange"))
+        if len(ch.fonctions) >= 2 and not ch.echanges:
+            anos.append(Anomalie("tracabilite", "CHAINE_SANS_ECHANGE", ch.id,
+                                 "liste dans \"echanges\" les échanges parcourus par la chaîne, dans l'ordre"))
     for l in etat.liens:
         if l.exigence not in req_ids:
             anos.append(Anomalie("structure", "REF_INCONNUE", l.exigence, "exigence inexistante"))

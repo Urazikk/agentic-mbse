@@ -37,6 +37,7 @@ class Echange(Element):
 
 class Chaine(Element):
     fonctions: list[str] = []       # IDs FCT dans l'ordre du parcours
+    echanges: list[str] = []        # IDs EXC parcourus, dans l'ordre (chacun relie deux fonctions de la chaîne)
     capacite: str | None = None     # ID CAP illustrée
 
 

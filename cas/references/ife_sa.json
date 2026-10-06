@@ -814,6 +814,15 @@
         "FCT-025",
         "FCT-016"
       ],
+      "echanges": [
+        "EXC-025",
+        "EXC-019",
+        "EXC-018",
+        "EXC-017",
+        "EXC-024",
+        "EXC-026",
+        "EXC-027"
+      ],
       "capacite": "CAP-001"
     },
     {
@@ -829,6 +838,15 @@
         "FCT-041",
         "FCT-025"
       ],
+      "echanges": [
+        "EXC-017",
+        "EXC-024",
+        "EXC-026",
+        "EXC-003",
+        "EXC-013",
+        "EXC-027",
+        "EXC-004"
+      ],
       "capacite": "CAP-001"
     },
     {
@@ -837,6 +855,7 @@
       "source": "import",
       "uuid_capella": "7d375159-5cdb-4959-8e5c-98f43941240c",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-001"
     },
     {
@@ -845,6 +864,7 @@
       "source": "import",
       "uuid_capella": "2c6157aa-a353-4db7-9f05-05bb1db08215",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-001"
     },
     {
@@ -859,6 +879,11 @@
         "FCT-041",
         "FCT-042",
         "FCT-009"
+      ],
+      "echanges": [
+        "EXC-039",
+        "EXC-004",
+        "EXC-041"
       ],
       "capacite": "CAP-001"
     },
@@ -875,6 +900,13 @@
         "FCT-041",
         "FCT-025"
       ],
+      "echanges": [
+        "EXC-016",
+        "EXC-013",
+        "EXC-017",
+        "EXC-028",
+        "EXC-003"
+      ],
       "capacite": "CAP-002"
     },
     {
@@ -890,6 +922,13 @@
         "FCT-032",
         "FCT-025"
       ],
+      "echanges": [
+        "EXC-016",
+        "EXC-013",
+        "EXC-017",
+        "EXC-003",
+        "EXC-028"
+      ],
       "capacite": "CAP-002"
     },
     {
@@ -898,6 +937,7 @@
       "source": "import",
       "uuid_capella": "0293672b-2202-4438-8ad4-86af57df02c3",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-002"
     },
     {
@@ -906,6 +946,7 @@
       "source": "import",
       "uuid_capella": "b69dc23e-97e5-4f8f-b4b4-704fcd851d9e",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-002"
     },
     {
@@ -914,11 +955,13 @@
       "source": "import",
       "uuid_capella": "10a21953-49e6-4179-8ce8-aafc125e9540",
       "fonctions": [],
+      "echanges": [],
       "capacite": "CAP-002"
     }
   ],
   "exigences": [],
   "liens": [],
+  "contraintes": [],
   "decisions": [],
   "journal": [],
   "iteration": 0

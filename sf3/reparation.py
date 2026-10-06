@@ -102,7 +102,27 @@ def reparer(d: dict) -> list[str]:
     notes += _liens_imbriques(d)
     notes += _identifiants(d)
     notes += _references_par_nom(d)
+    notes += _echanges_de_chaine(d)
     return notes
+
+
+def _echanges_de_chaine(d: dict) -> list[str]:
+    """Chaîne sans « echanges » : chaque paire de fonctions consécutives reliée par un seul échange source -> cible
+    reçoit cet échange. Si une paire n'a aucun échange ou en a plusieurs, la chaîne reste sans échanges
+    (CHAINE_SANS_ECHANGE, l'agent choisit)."""
+    entre: dict[tuple, list[str]] = {}
+    for x in d.get("echanges") or []:
+        if isinstance(x, dict):
+            entre.setdefault((x.get("source_fct"), x.get("cible_fct")), []).append(x.get("id"))
+    n = 0
+    for ch in d.get("chaines") or []:
+        if not isinstance(ch, dict) or ch.get("echanges") or not isinstance(ch.get("fonctions"), list):
+            continue
+        paires = list(zip(ch["fonctions"], ch["fonctions"][1:]))
+        if paires and all(len(entre.get(p, [])) == 1 for p in paires):
+            ch["echanges"] = [entre[p][0] for p in paires]
+            n += 1
+    return [f"{n} chaîne(s) complétée(s) par les échanges qui relient leurs fonctions consécutives"] if n else []
 
 
 SEUIL_TEXTE_FOURNI = 0.8   # au-dessus : même exigence, légèrement reformulée ; en dessous : anomalie SF3
@@ -181,6 +201,8 @@ def _identifiants(d: dict) -> list[str]:
     for e in d.get("chaines") or []:
         if isinstance(e, dict):
             e["capacite"] = ref(e.get("capacite"), "CAP")
+            if isinstance(e.get("echanges"), list):
+                e["echanges"] = [ref(x, "EXC") for x in e["echanges"]]
     for l in d.get("liens") or []:
         if isinstance(l, dict):
             l["exigence"], l["fonction"] = ref(l.get("exigence"), "REQ"), ref(l.get("fonction"), "FCT")
