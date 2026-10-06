@@ -57,12 +57,12 @@ Prérequis et cas particuliers :
 |---|---|---|---|
 | 1 | Aucune fenêtre d'erreur à l'ouverture | à l'écran, et vue **Error Log** (Window > Show View) | |
 | 2 | Les fonctions système sont là, avec leur décomposition | Project Explorer : System Analysis > System Functions | |
-| 3 | Les fonctions d'acteur sont allouées aux bons acteurs | System Analysis > Structure > chaque acteur | |
+| 3 | Les fonctions d'acteur sont allouées aux bons acteurs | sélectionner un acteur (System Analysis > Structure), vue **Semantic Browser** > Allocated Functions | |
 | 4 | Les capacités impliquent leurs fonctions | System Analysis > Capabilities, onglet des propriétés | |
-| 5 | Les échanges fonctionnels relient les bonnes fonctions | propriétés d'un échange : Source, Target | |
-| 6 | Les chaînes fonctionnelles existent | System Analysis > Capabilities > chaque capacité | |
+| 5 | Les échanges fonctionnels relient les bonnes fonctions | sélectionner une fonction, vue **Semantic Browser** > Outgoing Functional Exchanges (l'explorateur n'affiche pas les échanges) | |
+| 6 | Les chaînes fonctionnelles existent | propriétés d'une capacité : Involved Functional Chains ; chaînes aussi sous Root System Function | |
 | 7 | Le module d'exigences est présent avec toutes les exigences | System Analysis > module « Exigences système (Agentic MBSE) » | |
-| 8 | Chaque exigence est reliée à sa fonction source | sélectionner une exigence, vue **Semantic Browser** | |
+| 8 | Chaque exigence est reliée à sa fonction source | double-clic sur une exigence, onglet **Requirements Allocation** : lien sortant « Fonction source » (le Semantic Browser ne montre pas ces liens) | |
 | 9 | Rien n'a été créé en Logical ou Physical Architecture | seuls les éléments par défaut du modèle vide y figurent (contrôlé aussi par l'étape 2) | |
 | 10 | Validation du modèle sans erreur bloquante | clic droit sur la racine du modèle > **Validation > Validate Model** | |
 
@@ -70,7 +70,37 @@ Limite connue : le fichier `.aird` n'est pas mis à jour par l'export, il n'y a 
 pas une erreur : les éléments sont dans le modèle et on peut créer un diagramme à la main (clic droit sur
 System Analysis > New Representation).
 
+Workspace : un chemin court (`C:\Users\<nom>\capella-workspace-70`). Avec un chemin très long, la validation par
+`capellac` échoue (`NullPointerException` sur la session, « rapport introuvable »).
+
 ## 5. Tracer le résultat
 
 Faire une capture de l'écran après l'étape 4 et des points 2, 7 et 8, les ranger dans `docs/captures/capella/`,
 et noter le résultat de chaque ligne de la grille dans la PR ou le compte rendu d'étape.
+
+## Résultat du 07/10/2026 (Drone S2, Windows 11, Capella 7.0.1, Requirements VP 0.14.0)
+
+Copie produite par `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord
+--modele cas/modeles/vide/empty.aird` (chaînes avec leurs échanges, capacités impliquant le Système et les acteurs),
+importée et validée automatiquement par `capellac`, puis ouverte dans Capella. Captures dans `docs/captures/capella/`.
+
+| # | Résultat | Preuve |
+|---|---|---|
+| 1 | OK : aucune erreur liée au modèle (seulement l'information de migration 7.0.0 vers 7.0.1) | `point1_error_log.png` |
+| 2 | OK : 9 fonctions et 2 chaînes sous Root System Function (scénario à un seul niveau) | `point2_fonctions_systeme.png` |
+| 3 | OK par relecture automatique (`relire()`) ; pas de capture de l'Opérateur, allocation au Système visible | `point5_echanges.png` |
+| 4 | OK : fonctions impliquées, composants impliqués « System, Opérateur » (DCOV_07) | `point4_6_capacite_chaine.png` |
+| 5 | OK : « Position » va de « Déterminer la position » à « Suivre la trajectoire planifiée » | `point5_echanges.png` |
+| 6 | OK : chaîne « Inspection » impliquée dans « Inspecter une ligne électrique » | `point4_6_capacite_chaine.png` |
+| 7 | OK : module « Exigences système (Agentic MBSE) » avec les 5 exigences | `point7_exigences.png` |
+| 8 | OK : lien « Fonction source » vers « Déterminer la position », vu des deux côtés | `point8_lien_exigence_fonction.png`, `point8_lien_vu_de_la_fonction.png` |
+| 9 | OK : `python -m sf5.verification` donne `[OK] copie Capella cohérente` | sortie de commande |
+| 10 | OK : validation `capellac` 0 erreur, 36 avertissements | sortie de `orchestration.run` |
+
+Avertissements restants, sans erreur : réalisation en LA et missions (hors périmètre SA) ; DWF_DF_03 sur la chaîne
+« Inspection », non continue (aucun échange entre « Suivre la trajectoire planifiée » et « Transmettre la vidéo » dans
+la réponse enregistrée du faux LLM ; SF3 ne contrôle pas la continuité) ; DCOV_07 sur « Assurer la sécurité du vol »
+(toutes ses fonctions sont au Système). DWF_CA_08 a disparu.
+
+Non vérifié ici : une copie produite avec le vrai LLM, et IFE S3. Le modèle IFE a déjà 128 erreurs de validation
+Capella avant tout export ; l'import les compte et donne `export_incomplet`.
