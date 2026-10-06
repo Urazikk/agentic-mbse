@@ -72,7 +72,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
   unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences, sortie emballée
   `{"modele_sa": {...}}`, échanges d'une chaîne déduits quand chaque paire de fonctions consécutives est reliée par
-  un seul échange, texte d'exigence fournie à peine reformulé rétabli mot pour mot). Chaque réparation est
+  un seul échange, fonction reliée par un échange de sa chaîne ajoutée à la chaîne (06/10 : tous les échecs du
+  benchmark codestral venaient de `CHAINE_ECHANGE_HORS`), texte d'exigence fournie à peine reformulé rétabli mot pour mot). Chaque réparation est
   journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent. Un uuid
   Capella fourni par le LLM est toujours ignoré (seul le modèle importé en donne, `noeuds.assembler`).
 - `spikes/spike_capellambse.py` : premier essai d'écriture. Corrigé : sans type explicite, `create()`

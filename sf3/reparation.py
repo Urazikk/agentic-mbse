@@ -103,7 +103,33 @@ def reparer(d: dict) -> list[str]:
     notes += _identifiants(d)
     notes += _references_par_nom(d)
     notes += _echanges_de_chaine(d)
+    notes += _fonctions_des_echanges_de_chaine(d)
     return notes
+
+
+def _fonctions_des_echanges_de_chaine(d: dict) -> list[str]:
+    """Une chaîne cite un échange dont une extrémité manque dans ses fonctions : l'échange étant parcouru par la
+    chaîne, ses deux fonctions en font partie. La fonction manquante est insérée juste avant ou après l'autre
+    extrémité (fin de liste si aucune n'y est)."""
+    echanges = {x.get("id"): x for x in d.get("echanges") or [] if isinstance(x, dict)}
+    fonctions = {f.get("id") for f in d.get("fonctions") or [] if isinstance(f, dict)}
+    n = 0
+    for ch in d.get("chaines") or []:
+        if not isinstance(ch, dict) or not isinstance(ch.get("echanges"), list) \
+                or not isinstance(ch.get("fonctions"), list):
+            continue
+        fct = ch["fonctions"]
+        for xid in ch["echanges"]:
+            x = echanges.get(xid)
+            if not x:
+                continue   # échange inconnu : REF_INCONNUE, l'agent corrige
+            src, cib = x.get("source_fct"), x.get("cible_fct")
+            for manquante, autre, apres in ((cib, src, True), (src, cib, False)):
+                if manquante in fonctions and manquante not in fct:
+                    pos = fct.index(autre) + (1 if apres else 0) if autre in fct else len(fct)
+                    fct.insert(pos, manquante)
+                    n += 1
+    return [f"{n} fonction(s) reliée(s) par un échange de leur chaîne ajoutée(s) à cette chaîne"] if n else []
 
 
 def _echanges_de_chaine(d: dict) -> list[str]:

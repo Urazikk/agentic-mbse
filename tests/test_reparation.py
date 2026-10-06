@@ -105,3 +105,17 @@ def test_echanges_de_chaine_deduits_sans_ambiguite():
     assert "echanges" not in ch["CHN-002"] and "echanges" not in ch["CHN-003"]
     assert ch["CHN-004"]["echanges"] == ["EXC-001"]   # fournis par l'agent : seulement remis au format
     assert any("1 chaîne(s) complétée(s)" in n for n in notes)
+
+
+def test_fonctions_des_echanges_de_chaine_ajoutees():
+    """Benchmark codestral du 06/10 : tous les échecs venaient d'une chaîne citant un échange dont une fonction
+    manquait à la chaîne (CHAINE_ECHANGE_HORS)."""
+    d = {"fonctions": [{"id": f"FCT-00{i}"} for i in range(1, 5)],
+         "echanges": [{"id": "EXC-001", "source_fct": "FCT-001", "cible_fct": "FCT-002"},
+                      {"id": "EXC-002", "source_fct": "FCT-002", "cible_fct": "FCT-003"},
+                      {"id": "EXC-003", "source_fct": "FCT-004", "cible_fct": "FCT-001"}],
+         "chaines": [{"id": "CHN-001", "fonctions": ["FCT-001", "FCT-003"],
+                      "echanges": ["EXC-001", "EXC-002", "EXC-003", "EXC-404"]}]}
+    notes = reparer(d)
+    assert d["chaines"][0]["fonctions"] == ["FCT-004", "FCT-001", "FCT-002", "FCT-003"]
+    assert any("2 fonction(s) reliée(s)" in n for n in notes)
