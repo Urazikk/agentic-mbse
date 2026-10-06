@@ -101,7 +101,11 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             if f not in fct_ids:
                 anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
-            anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
+            anos.append(Anomalie("tracabilite", "BOUCLE", x.id,
+                                 "source et cible identiques : un échange va d'une fonction à une autre ; si "
+                                 "l'information sort du système (diffusion, envoi, affichage), crée la fonction "
+                                 "de l'acteur qui la reçoit (« Recevoir ... », allouée à cet acteur) et fais-en "
+                                 "la cible de l'échange"))
         # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée
         for f in (x.source_fct, x.cible_fct):
             if f in meres:
