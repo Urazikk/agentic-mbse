@@ -56,10 +56,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf3/etat.py` : schéma pydantic de l'état partagé `EtatSRD`. IDs `CAP|FCT|EXC|CHN|REQ|CTR-nnn`.
   `contraintes` (CTR) : exigences non fonctionnelles (`origine` = REQ fournie, `elements` = "Systeme" ou
   CAP/CHN/FCT contraints), produites par l'agent Exigences ; une anomalie sur une CTR relance cet agent seul.
+  `Chaine.echanges` (06/10, cadrage du tuteur « chaînes qui appellent des fonctions et des échanges ») : IDs EXC
+  parcourus par la chaîne, chacun reliant deux de ses fonctions.
   C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
   ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
-  demandée ; dont `CAPACITE_SANS_CHAINE`, `CONTRAINTE_NON_ALLOUEE`). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
+  demandée ; dont `CAPACITE_SANS_CHAINE`, `CONTRAINTE_NON_ALLOUEE`, `CHAINE_SANS_ECHANGE`). Chaîne : un échange
+  inconnu (`REF_INCONNUE`) ou reliant une fonction hors de la chaîne (`CHAINE_ECHANGE_HORS`) est bloquant ; pas de
+  contrôle de continuité (le modèle IFE officiel a des fonctions de chaîne reliées par aucun de ses échanges). `Rapport.pour_agent()` produit le message de correction renvoyé à l'agent.
   Structure aussi : `DECOMPOSITION_CYCLIQUE` (parent en boucle), `SA_VIDE` (aucune fonction du Système). S2 :
   `EXIGENCE_FOURNIE_MODIFIEE` (texte d'une exigence fournie réécrit). S3 : `ELEMENT_IMPORTE_MODIFIE` (nom, texte,
   parent ou allocation d'un élément importé changés : l'export ne les applique pas), `LIEN_IMPORTE_SUPPRIME`.
@@ -67,7 +71,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
   unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences, sortie emballée
-  `{"modele_sa": {...}}`, texte d'exigence fournie à peine reformulé rétabli mot pour mot). Chaque réparation est
+  `{"modele_sa": {...}}`, échanges d'une chaîne déduits quand chaque paire de fonctions consécutives est reliée par
+  un seul échange, fonction reliée par un échange de sa chaîne ajoutée à la chaîne (06/10 : tous les échecs du
+  benchmark codestral venaient de `CHAINE_ECHANGE_HORS`), texte d'exigence fournie à peine reformulé rétabli mot pour mot). Chaque réparation est
   journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent. Un uuid
   Capella fourni par le LLM est toujours ignoré (seul le modèle importé en donne, `noeuds.assembler`).
 - `spikes/spike_capellambse.py` : premier essai d'écriture. Corrigé : sans type explicite, `create()`
@@ -78,7 +84,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `uuid_capella` repris sans doublon (S3). Contournements capellambse 0.8 documentés dans le fichier :
   toujours passer le type à `create()`, créer les implications de capacité explicitement, viewpoint
   Exigences déclaré dans le `.afm`, vue « Diagram Styler » (plugin Thales absent du Capella public) retirée du `.aird`
-  de la copie. Contraintes écrites en `Constraint` SA (`constrained_elements`).
+  de la copie. Contraintes écrites en `Constraint` SA (`constrained_elements`). Chaîne construite à partir de ses échanges
+  (liens d'implication, DWF_DF_03 ; à défaut, échange entre fonctions consécutives) ; le Système et les acteurs
+  qui réalisent une capacité (allocation de ses fonctions et de celles de ses chaînes) y sont impliqués
+  (`CapabilityInvolvement`, DCOV_07 et DWF_CA_08) ; `relire()` contrôle les deux.
   Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
   l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet.
   `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
@@ -116,7 +125,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Windows seulement.
 - `cas/modeles/vide/` : modèle Capella 7.0 vide (Apache-2.0, py-capellambse) pour les tests SF5.
 - `cas/` : extracteur Capella vers `EtatSRD`, générateur d'entrée S3 (`trouer.py`), comparateur
-  rappel / précision / F1 face à une référence (échanges appariés un pour un). L'extracteur décode le texte riche
+  rappel / précision / F1 face à une référence (échanges appariés un pour un). L'extracteur lit les échanges des chaînes, décode le texte riche
   (HTML) de Capella, extrait les contraintes de la SA, reprend les ID d'exigence (`identifier`) et de contrainte
   (résumé), et donne à une fonction mère l'allocation commune de ses sous-fonctions (4 fonctions d'acteurs d'IFE
   étaient rangées au Système, référence corrigée le 29/09). Référence disponible : modèle IFE officiel

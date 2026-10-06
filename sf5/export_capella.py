@@ -199,6 +199,34 @@ def _allouer(m, fonction, allouee_a: str) -> None:
     acteur.allocated_functions.append(fonction)
 
 
+def _allocations(srd: EtatSRD, c) -> list[str]:
+    """Système ou acteurs réalisant la capacité : allocation de ses fonctions et de celles de ses chaînes ; une
+    fonction mère compte pour l'allocation de ses sous-fonctions (elle-même n'est pas allouée)."""
+    enfants: dict[str, list[str]] = {}
+    for f in srd.fonctions:
+        if f.parent:
+            enfants.setdefault(f.parent, []).append(f.id)
+    alloc = {f.id: f.allouee_a for f in srd.fonctions}
+    a_voir = list(c.fonctions) + [f for ch in srd.chaines if ch.capacite == c.id for f in ch.fonctions]
+    vus, res = set(), []
+    while a_voir:
+        f = a_voir.pop(0)
+        if f in vus or f not in alloc:
+            continue
+        vus.add(f)
+        if f in enfants:
+            a_voir += enfants[f]
+        elif alloc[f] not in res:
+            res.append(alloc[f])
+    return res
+
+
+def _composants_impliques(m, srd: EtatSRD, c) -> list:
+    acteurs = {a.name: a for a in m.sa.all_components if a.is_actor}
+    return [m.sa.root_component if a == "Systeme" else acteurs[a] for a in _allocations(srd, c)
+            if a == "Systeme" or a in acteurs]
+
+
 def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> RapportExport:
     if srd.exigences:
         activer_viewpoints_exigences(aird_copie)
@@ -268,31 +296,53 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
                 obj[c.id].function_involvements.create("AbstractFunctionAbstractCapabilityInvolvement",
                                                        involved=obj[f])
 
-    echange_entre = {(x.source_fct, x.cible_fct): obj[x.id] for x in srd.echanges}
+    echange_entre = {(x.source_fct, x.cible_fct): x.id for x in srd.echanges}
+    echanges = {x.id: x for x in srd.echanges}
+
+    def relier(chaine, ch) -> None:
+        """Liens d'implication de la chaîne : ses échanges (cadrage du tuteur, règle DWF_DF_03), sinon, pour une
+        chaîne sans échanges, l'échange entre deux fonctions consécutives quand il existe."""
+        par_fct = {i.involved.uuid: i for i in chaine.involvements
+                   if i.xtype.endswith("FunctionalChainInvolvementFunction")}
+        deja = {i.involved.uuid for i in chaine.involvements if i.xtype.endswith("FunctionalChainInvolvementLink")}
+        ids = ch.echanges or [echange_entre[p] for p in pairwise(ch.fonctions) if p in echange_entre]
+        for xid in ids:
+            x = echanges[xid]
+            if obj[xid].uuid not in deja:
+                chaine.involvements.create("FunctionalChainInvolvementLink", involved=obj[xid],
+                                           source=par_fct[obj[x.source_fct].uuid],
+                                           target=par_fct[obj[x.cible_fct].uuid])
+
     for ch in srd.chaines:
         if reprendre(ch):
-            # chaîne reprise (S3) : ajouter les fonctions manquantes, sans toucher aux liens existants
+            # chaîne reprise (S3) : ajouter les fonctions et échanges manquants, sans toucher aux liens existants
             deja = {f.uuid for f in obj[ch.id].involved_functions}
             for f in ch.fonctions:
                 if obj[f].uuid not in deja:
                     obj[ch.id].involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
+            relier(obj[ch.id], ch)
             # chaîne importée rattachée à une capacité (correction de CAPACITE_SANS_CHAINE)
             if ch.capacite and obj[ch.id].uuid not in {c.uuid for c in obj[ch.capacite].involved_chains}:
                 obj[ch.capacite].chain_involvements.create("FunctionalChainAbstractCapabilityInvolvement",
                                                            involved=obj[ch.id])
             continue
         chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
-        involv = [chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
-                  for f in ch.fonctions]
-        for (a, b), (ia, ib) in zip(pairwise(ch.fonctions), pairwise(involv)):
-            if (a, b) in echange_entre:
-                chaine.involvements.create("FunctionalChainInvolvementLink",
-                                           involved=echange_entre[(a, b)], source=ia, target=ib)
+        for f in ch.fonctions:
+            chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
+        relier(chaine, ch)
         if ch.capacite:
             # idem pour involved_chains.append (mal typé dans capellambse 0.8)
             obj[ch.capacite].chain_involvements.create("FunctionalChainAbstractCapabilityInvolvement",
                                                        involved=chaine)
         obj[ch.id] = chaine
+
+    # Le Système et les acteurs dont une fonction réalise la capacité y sont impliqués (DCOV_07, DWF_CA_08)
+    for c in srd.capacites:
+        deja = {x.uuid for x in obj[c.id].involved_components}
+        for comp in _composants_impliques(m, srd, c):
+            if comp.uuid not in deja:
+                obj[c.id].involvements.create("CapabilityInvolvement", involved=comp)
+                deja.add(comp.uuid)
 
     if srd.exigences:
         # module et type créés seulement s'il y a quelque chose de nouveau à y mettre (S3 : exigences importées)
@@ -372,6 +422,12 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
             erreurs += [f"{ch.id} n'implique pas {f}" for f in ch.fonctions if uuids.get(f) not in dans_chaine]
             if ch.capacite and uuids[ch.id] not in {x.uuid for x in m.by_uuid(uuids[ch.capacite]).involved_chains}:
                 erreurs.append(f"{ch.capacite} n'implique pas la chaîne {ch.id}")
+            dans_liens = {x.uuid for x in m.by_uuid(uuids[ch.id]).involved_links}
+            erreurs += [f"{ch.id} n'implique pas l'échange {x}" for x in ch.echanges if uuids.get(x) not in dans_liens]
+    for c in srd.capacites:
+        if c.id in uuids:
+            impliques = {x.name if x.is_actor else "Systeme" for x in m.by_uuid(uuids[c.id]).involved_components}
+            erreurs += [f"{c.id} n'implique pas {a}" for a in _allocations(srd, c) if a not in impliques]
     return erreurs
 
 

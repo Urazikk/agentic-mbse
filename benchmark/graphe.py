@@ -56,8 +56,10 @@ def _compter_codes(texte: str | None) -> collections.Counter:
     return n
 
 
-def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 2, llm=None) -> dict:
-    """Un passage de la chaîne jusqu'à la pause humaine. llm : pour les tests (sinon créé par nom)."""
+def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 2, llm=None,
+             details: pathlib.Path | None = None) -> dict:
+    """Un passage de la chaîne jusqu'à la pause humaine. llm : pour les tests (sinon créé par nom).
+    details : fichier JSON où garder l'état final et les anomalies (pour comprendre un échec)."""
     cas = json.loads(chemin_cas.read_text(encoding="utf-8"))
     ligne: dict = {"cas": chemin_cas.stem, "fournisseur": fournisseur}
     t0 = time.perf_counter()
@@ -87,6 +89,11 @@ def executer(chemin_cas: pathlib.Path, fournisseur: str, max_corrections: int = 
         "anomalies_preexistantes": sum(bool(a.get("preexistante")) for a in anomalies),
         "codes_anomalies": codes_anomalies(anomalies),
     }
+    if details:
+        details.parent.mkdir(parents=True, exist_ok=True)
+        details.write_text(json.dumps({"statut": ligne["statut"], "anomalies": anomalies, "etat": etat,
+                                       "journal": res.get("journal", [])}, ensure_ascii=False, indent=1,
+                                      default=str), encoding="utf-8")
     if etat:
         srd = EtatSRD.model_validate(etat)
         liees = {l.exigence for l in srd.liens}
@@ -188,7 +195,8 @@ def main() -> None:
         for chemin in a.cas:
             for nom in noms:
                 for i in range(1, a.runs + 1):
-                    ligne = executer(pathlib.Path(chemin), nom, a.max_corrections) | {"run": i}
+                    details = sortie / f"{stamp}_details" / f"{pathlib.Path(chemin).stem}_{nom}_{i}.json"
+                    ligne = executer(pathlib.Path(chemin), nom, a.max_corrections, details=details) | {"run": i}
                     lignes.append(ligne)
                     w.writerow({k: ligne.get(k, "") for k in CHAMPS})
                     fh.flush()

@@ -530,7 +530,18 @@
       "FCT-025",
       "FCT-016"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-015",
+      "EXC-017",
+      "EXC-018",
+      "EXC-019",
+      "EXC-023",
+      "EXC-024",
+      "EXC-025",
+      "EXC-026",
+      "EXC-027"
+     ]
     },
     {
      "id": "CHN-002",
@@ -543,7 +554,18 @@
       "FCT-041",
       "FCT-025"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-003",
+      "EXC-004",
+      "EXC-013",
+      "EXC-015",
+      "EXC-017",
+      "EXC-023",
+      "EXC-024",
+      "EXC-026",
+      "EXC-027"
+     ]
     },
     {
      "id": "CHN-005",
@@ -556,7 +578,13 @@
       "FCT-042",
       "FCT-009"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-003",
+      "EXC-004",
+      "EXC-039",
+      "EXC-041"
+     ]
     },
     {
      "id": "CHN-006",
@@ -569,7 +597,17 @@
       "FCT-041",
       "FCT-025"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-003",
+      "EXC-004",
+      "EXC-013",
+      "EXC-016",
+      "EXC-017",
+      "EXC-021",
+      "EXC-022",
+      "EXC-028"
+     ]
     },
     {
      "id": "CHN-007",
@@ -582,7 +620,17 @@
       "FCT-032",
       "FCT-025"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-003",
+      "EXC-004",
+      "EXC-013",
+      "EXC-016",
+      "EXC-017",
+      "EXC-021",
+      "EXC-022",
+      "EXC-028"
+     ]
     },
     {
      "id": "CHN-008",
@@ -592,7 +640,11 @@
       "FCT-029",
       "FCT-028"
      ],
-     "capacite": "CAP-012"
+     "capacite": "CAP-012",
+     "echanges": [
+      "EXC-002",
+      "EXC-038"
+     ]
     },
     {
      "id": "CHN-009",
@@ -602,7 +654,11 @@
       "FCT-043",
       "FCT-028"
      ],
-     "capacite": "CAP-013"
+     "capacite": "CAP-013",
+     "echanges": [
+      "EXC-036",
+      "EXC-038"
+     ]
     }
    ]
   }

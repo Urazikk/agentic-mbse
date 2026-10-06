@@ -114,7 +114,11 @@
       "FCT-005",
       "FCT-006"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-001",
+      "EXC-004"
+     ]
     },
     {
      "id": "CHN-002",
@@ -123,7 +127,10 @@
       "FCT-007",
       "FCT-008"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-005"
+     ]
     }
    ]
   },
@@ -252,7 +259,11 @@
       "FCT-005",
       "FCT-006"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-001",
+      "EXC-004"
+     ]
     },
     {
      "id": "CHN-002",
@@ -261,7 +272,10 @@
       "FCT-007",
       "FCT-008"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-005"
+     ]
     }
    ]
   }

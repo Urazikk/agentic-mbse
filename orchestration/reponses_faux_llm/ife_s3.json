@@ -617,7 +617,18 @@
       "FCT-025",
       "FCT-016"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-015",
+      "EXC-018",
+      "EXC-023",
+      "EXC-024",
+      "EXC-109",
+      "EXC-110",
+      "EXC-113",
+      "EXC-114",
+      "EXC-115"
+     ]
     },
     {
      "id": "CHN-002",
@@ -630,19 +641,32 @@
       "FCT-107",
       "FCT-025"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-015",
+      "EXC-023",
+      "EXC-024",
+      "EXC-103",
+      "EXC-104",
+      "EXC-107",
+      "EXC-109",
+      "EXC-114",
+      "EXC-115"
+     ]
     },
     {
      "id": "CHN-003",
      "nom": "Stop Playing Imposed Video [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": []
     },
     {
      "id": "CHN-004",
      "nom": "Pause Running Imposed Video [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": []
     },
     {
      "id": "CHN-005",
@@ -655,7 +679,13 @@
       "FCT-042",
       "FCT-009"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-103",
+      "EXC-104",
+      "EXC-121",
+      "EXC-122"
+     ]
     },
     {
      "id": "CHN-006",
@@ -668,7 +698,17 @@
       "FCT-107",
       "FCT-025"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-103",
+      "EXC-104",
+      "EXC-107",
+      "EXC-108",
+      "EXC-109",
+      "EXC-111",
+      "EXC-112",
+      "EXC-116"
+     ]
     },
     {
      "id": "CHN-007",
@@ -681,25 +721,38 @@
       "FCT-103",
       "FCT-025"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-103",
+      "EXC-104",
+      "EXC-107",
+      "EXC-108",
+      "EXC-109",
+      "EXC-111",
+      "EXC-112",
+      "EXC-116"
+     ]
     },
     {
      "id": "CHN-008",
      "nom": "VOD Service Activation [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": []
     },
     {
      "id": "CHN-009",
      "nom": "VOD Movie Interruption [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": []
     },
     {
      "id": "CHN-010",
      "nom": "Stop VOD Movie[NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": []
     }
    ]
   },
@@ -1326,7 +1379,18 @@
       "FCT-025",
       "FCT-016"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-015",
+      "EXC-018",
+      "EXC-023",
+      "EXC-024",
+      "EXC-109",
+      "EXC-110",
+      "EXC-113",
+      "EXC-114",
+      "EXC-115"
+     ]
     },
     {
      "id": "CHN-002",
@@ -1339,19 +1403,32 @@
       "FCT-107",
       "FCT-025"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-015",
+      "EXC-023",
+      "EXC-024",
+      "EXC-103",
+      "EXC-104",
+      "EXC-107",
+      "EXC-109",
+      "EXC-114",
+      "EXC-115"
+     ]
     },
     {
      "id": "CHN-003",
      "nom": "Stop Playing Imposed Video [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": []
     },
     {
      "id": "CHN-004",
      "nom": "Pause Running Imposed Video [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": []
     },
     {
      "id": "CHN-005",
@@ -1364,7 +1441,13 @@
       "FCT-042",
       "FCT-009"
      ],
-     "capacite": "CAP-001"
+     "capacite": "CAP-001",
+     "echanges": [
+      "EXC-103",
+      "EXC-104",
+      "EXC-121",
+      "EXC-122"
+     ]
     },
     {
      "id": "CHN-006",
@@ -1377,7 +1460,17 @@
       "FCT-107",
       "FCT-025"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-103",
+      "EXC-104",
+      "EXC-107",
+      "EXC-108",
+      "EXC-109",
+      "EXC-111",
+      "EXC-112",
+      "EXC-116"
+     ]
     },
     {
      "id": "CHN-007",
@@ -1390,25 +1483,38 @@
       "FCT-103",
       "FCT-025"
      ],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": [
+      "EXC-103",
+      "EXC-104",
+      "EXC-107",
+      "EXC-108",
+      "EXC-109",
+      "EXC-111",
+      "EXC-112",
+      "EXC-116"
+     ]
     },
     {
      "id": "CHN-008",
      "nom": "VOD Service Activation [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": []
     },
     {
      "id": "CHN-009",
      "nom": "VOD Movie Interruption [NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": []
     },
     {
      "id": "CHN-010",
      "nom": "Stop VOD Movie[NOT DONE]",
      "fonctions": [],
-     "capacite": "CAP-002"
+     "capacite": "CAP-002",
+     "echanges": []
     }
    ]
   }

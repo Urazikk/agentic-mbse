@@ -26,8 +26,8 @@
         {"id": "EXC-006", "nom": "Position courante", "source_fct": "FCT-001", "cible_fct": "FCT-008"}
       ],
       "chaines": [
-        {"id": "CHN-001", "nom": "Inspection", "fonctions": ["FCT-009", "FCT-002", "FCT-005", "FCT-006"], "capacite": "CAP-001"},
-        {"id": "CHN-002", "nom": "Retour de sécurité", "fonctions": ["FCT-007", "FCT-008"], "capacite": "CAP-002"}
+        {"id": "CHN-001", "nom": "Inspection", "fonctions": ["FCT-009", "FCT-002", "FCT-005", "FCT-006"], "echanges": ["EXC-001", "EXC-004"], "capacite": "CAP-001"},
+        {"id": "CHN-002", "nom": "Retour de sécurité", "fonctions": ["FCT-007", "FCT-008"], "echanges": ["EXC-005"], "capacite": "CAP-002"}
       ]
     }
   ],

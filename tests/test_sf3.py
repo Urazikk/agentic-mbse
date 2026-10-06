@@ -6,7 +6,8 @@ VALIDE = {
     "capacites": [{"id": "CAP-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"]}],
     "fonctions": [{"id": "FCT-001", "nom": "Acquérir position"}, {"id": "FCT-002", "nom": "Calculer trajectoire"}],
     "echanges": [{"id": "EXC-001", "nom": "Position", "source_fct": "FCT-001", "cible_fct": "FCT-002"}],
-    "chaines": [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"], "capacite": "CAP-001"}],
+    "chaines": [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"], "echanges": ["EXC-001"],
+                 "capacite": "CAP-001"}],
     "exigences": [{"id": "REQ-001", "nom": "Calcul rapide", "texte": "Le système doit calculer en < 2 s."}],
     "liens": [{"exigence": "REQ-001", "fonction": "FCT-002"}],
 }
@@ -55,10 +56,28 @@ def test_message_agent_lisible():
 
 
 def test_chaine_valide_et_ref_inconnue():
-    ch = [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"], "capacite": "CAP-001"}]
+    ch = [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"], "echanges": ["EXC-001"],
+           "capacite": "CAP-001"}]
     assert controler(etat(chaines=ch)).ok
     ch[0]["fonctions"].append("FCT-404")
     assert "REF_INCONNUE" in codes(controler(etat(chaines=ch)))
+
+
+def test_chaine_sans_echange_signalee():
+    ch = [{"id": "CHN-001", "nom": "Naviguer", "fonctions": ["FCT-001", "FCT-002"], "capacite": "CAP-001"}]
+    r = controler(etat(chaines=ch))
+    assert not r.bloquant and r.correction_demandee and "CHAINE_SANS_ECHANGE" in codes(r)
+
+
+def test_chaine_echange_inconnu_ou_hors_chaine_bloque():
+    r = controler(etat(chaines=[dict(VALIDE["chaines"][0], echanges=["EXC-404"])]))
+    assert r.bloquant and "REF_INCONNUE" in codes(r)
+    fct = VALIDE["fonctions"] + [{"id": "FCT-003", "nom": "Afficher trajectoire"}]
+    exc = VALIDE["echanges"] + [{"id": "EXC-002", "nom": "Trajectoire", "source_fct": "FCT-002",
+                                 "cible_fct": "FCT-003"}]
+    r = controler(etat(fonctions=fct, echanges=exc,
+                       chaines=[dict(VALIDE["chaines"][0], echanges=["EXC-001", "EXC-002"])]))
+    assert r.bloquant and "CHAINE_ECHANGE_HORS" in codes(r)   # FCT-003 hors de la chaîne
 
 
 def test_parent_inconnu():
