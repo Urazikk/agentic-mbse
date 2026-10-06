@@ -20,9 +20,7 @@ une chaîne fonctionnelle ("capacite" = son identifiant) qui enchaîne des fonct
 allouées au Système ou aux acteurs ; les fonctions sont
 nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le nom d'un acteur, un même acteur
 portant toujours exactement le même nom ; chaque fonction, y compris celles des acteurs, figure dans au moins une
-capacité ou une chaîne ; un échange relie deux fonctions différentes (une information envoyée hors du système,
-par exemple diffusée ou transmise, va vers une fonction de l'acteur qui la reçoit, à créer si besoin) ;
-une chaîne compte au moins deux fonctions,
+capacité ou une chaîne ; un échange relie deux fonctions différentes ; une chaîne compte au moins deux fonctions,
 dans l'ordre des échanges (source puis cible), et liste dans "echanges" les échanges qu'elle parcourt, chacun
 reliant deux fonctions de la chaîne ;
 "titre" nomme l'idée principale du système en 2 à 5 mots (par exemple « Station météo autonome » pour une demande
