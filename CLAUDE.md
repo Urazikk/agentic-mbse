@@ -57,7 +57,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `contraintes` (CTR) : exigences non fonctionnelles (`origine` = REQ fournie, `elements` = "Systeme" ou
   CAP/CHN/FCT contraints), produites par l'agent Exigences ; une anomalie sur une CTR relance cet agent seul.
   `Chaine.echanges` (06/10, cadrage du tuteur « chaînes qui appellent des fonctions et des échanges ») : IDs EXC
-  parcourus par la chaîne, chacun reliant deux de ses fonctions.
+  parcourus par la chaîne, chacun reliant deux de ses fonctions. Déduits par le code, pas demandés à l'agent SA
+  (`reparation.deduire_echanges_de_chaine` : échanges reliant deux fonctions de la chaîne ; les demander faisait
+  tomber le F1 fonctions d'AIDA S2 de 0,64 à 0,33 sur 5 runs codestral, avec des SA de 100 fonctions).
   C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
   ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
@@ -71,8 +73,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
   unique, `name`/`text`, allocation « System », liens imbriqués dans les exigences, sortie emballée
-  `{"modele_sa": {...}}`, échanges d'une chaîne déduits quand chaque paire de fonctions consécutives est reliée par
-  un seul échange, fonction reliée par un échange de sa chaîne ajoutée à la chaîne (06/10 : tous les échecs du
+  `{"modele_sa": {...}}`, fonction reliée par un échange de sa chaîne ajoutée à la chaîne (06/10 : tous les échecs du
   benchmark codestral venaient de `CHAINE_ECHANGE_HORS`), texte d'exigence fournie à peine reformulé rétabli mot pour mot). Chaque réparation est
   journalisée ; le reste (JSON tronqué, collision, référence inconnue) part en anomalie vers l'agent. Un uuid
   Capella fourni par le LLM est toujours ignoré (seul le modèle importé en donne, `noeuds.assembler`).

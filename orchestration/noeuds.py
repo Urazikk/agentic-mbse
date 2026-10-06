@@ -11,7 +11,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
-from sf3.reparation import charger_json, compter, reparer, retablir_textes_fournis
+from sf3.reparation import charger_json, compter, deduire_echanges_de_chaine, reparer, retablir_textes_fournis
 from sf3.etat import Decision, EtatSRD, Scenario
 from . import prompts
 from .llm import extraire_json, reponse_tronquee
@@ -183,6 +183,7 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
             base["titre"] = d["titre"].strip()[:80]   # nom du projet Capella (sujet_projet)
     notes += reparer(base)
     notes += retablir_textes_fournis(base, etat["cas"].get("exigences_fournies", []))
+    deduire_echanges_de_chaine(base)   # l'agent SA ne les liste pas
     # l'uuid Capella d'un élément vient du modèle importé, jamais du LLM : un uuid recopié ferait « reprendre » à
     # l'export un autre élément du modèle (S3), au lieu de créer le nouveau
     for champ in (*CHAMPS_SA, "exigences", "contraintes"):

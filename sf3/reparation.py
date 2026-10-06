@@ -102,7 +102,6 @@ def reparer(d: dict) -> list[str]:
     notes += _liens_imbriques(d)
     notes += _identifiants(d)
     notes += _references_par_nom(d)
-    notes += _echanges_de_chaine(d)
     notes += _fonctions_des_echanges_de_chaine(d)
     return notes
 
@@ -132,23 +131,21 @@ def _fonctions_des_echanges_de_chaine(d: dict) -> list[str]:
     return [f"{n} fonction(s) reliée(s) par un échange de leur chaîne ajoutée(s) à cette chaîne"] if n else []
 
 
-def _echanges_de_chaine(d: dict) -> list[str]:
-    """Chaîne sans « echanges » : chaque paire de fonctions consécutives reliée par un seul échange source -> cible
-    reçoit cet échange. Si une paire n'a aucun échange ou en a plusieurs, la chaîne reste sans échanges
-    (CHAINE_SANS_ECHANGE, l'agent choisit)."""
-    entre: dict[tuple, list[str]] = {}
-    for x in d.get("echanges") or []:
-        if isinstance(x, dict):
-            entre.setdefault((x.get("source_fct"), x.get("cible_fct")), []).append(x.get("id"))
-    n = 0
+def deduire_echanges_de_chaine(d: dict) -> None:
+    """Chaîne sans « echanges » : elle reçoit les échanges qui relient deux de ses fonctions, dans l'ordre de leur
+    source dans la chaîne. L'agent SA ne liste plus ces échanges (06/10 : les lui demander faisait tomber le F1
+    fonctions d'AIDA S2 de 0,64 à 0,33 sur 5 runs, avec des SA de 100 fonctions) ; c'est une déduction attendue,
+    pas une réparation, d'où l'absence de note. Aucun échange entre ses fonctions : CHAINE_SANS_ECHANGE."""
+    echanges = [x for x in d.get("echanges") or [] if isinstance(x, dict)]
     for ch in d.get("chaines") or []:
         if not isinstance(ch, dict) or ch.get("echanges") or not isinstance(ch.get("fonctions"), list):
             continue
-        paires = list(zip(ch["fonctions"], ch["fonctions"][1:]))
-        if paires and all(len(entre.get(p, [])) == 1 for p in paires):
-            ch["echanges"] = [entre[p][0] for p in paires]
-            n += 1
-    return [f"{n} chaîne(s) complétée(s) par les échanges qui relient leurs fonctions consécutives"] if n else []
+        rang: dict = {}
+        for i, f in enumerate(ch["fonctions"]):
+            rang.setdefault(f, i)
+        dedans = [x for x in echanges if x.get("source_fct") in rang and x.get("cible_fct") in rang]
+        if dedans:
+            ch["echanges"] = [x.get("id") for x in sorted(dedans, key=lambda x: rang[x["source_fct"]])]
 
 
 SEUIL_TEXTE_FOURNI = 0.8   # au-dessus : même exigence, légèrement reformulée ; en dessous : anomalie SF3

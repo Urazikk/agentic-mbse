@@ -141,7 +141,8 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                                      "fonctions à la chaîne ou retire l'échange"))
         if len(ch.fonctions) >= 2 and not ch.echanges:
             anos.append(Anomalie("tracabilite", "CHAINE_SANS_ECHANGE", ch.id,
-                                 "liste dans \"echanges\" les échanges parcourus par la chaîne, dans l'ordre"))
+                                 "aucun échange ne relie deux de ses fonctions : ajoute l'échange qui relie "
+                                 "ses fonctions consécutives (source puis cible)"))
     for l in etat.liens:
         if l.exigence not in req_ids:
             anos.append(Anomalie("structure", "REF_INCONNUE", l.exigence, "exigence inexistante"))
