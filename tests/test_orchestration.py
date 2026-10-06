@@ -60,6 +60,18 @@ def test_anomalie_sa_relance_les_deux_agents(tmp_path):
     assert res["__interrupt__"][0].value["anomalies"] == []
 
 
+def test_correction_sa_sans_echanges_de_chaine(tmp_path):
+    """Les échanges d'une chaîne sont déduits par le code : la proposition renvoyée à l'agent SA ne les montre pas
+    (06/10 : ils alourdissaient ses corrections, SA de 150 à 200 fonctions sur AIDA S2)."""
+    sa_vide = json.loads(SA_OK)
+    sa_vide["capacites"][1]["fonctions"] = []
+    llm = FauxLLM(reponses={"SA": [json.dumps(sa_vide), SA_OK], "EXIGENCES": [EXIG_OK]})
+    _, res = lancer(llm, tmp_path)
+    precedent = json.loads(prompts_sa(llm)[1].split("Proposition précédente :\n")[1].split("\n")[0])
+    assert precedent["chaines"] and all("echanges" not in ch for ch in precedent["chaines"])
+    assert all(ch["echanges"] for ch in res["__interrupt__"][0].value["etat"]["chaines"])   # l'état les garde
+
+
 @pytest.mark.parametrize("element, agent", [
     ("REQ-001", "agent_exigences"), ("CTR-001", "agent_exigences"), ("sortie_exigences", "agent_exigences"),
     ("liens.0.fonction", "agent_exigences"), ("FCT-003", "agent_sa"),
