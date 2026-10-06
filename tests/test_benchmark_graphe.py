@@ -83,3 +83,10 @@ def test_fusion_ancien_csv_sans_colonne(tmp_path, monkeypatch, capsys):
     graphe.main()
     sortie = capsys.readouterr().out
     assert "| aida_s2 | ministral-14b | 0/1 |" in sortie and "run 1 : -" in sortie
+
+
+def test_details_du_passage_enregistres(tmp_path):
+    f = tmp_path / "d" / "drone_faux_1.json"
+    l = graphe.executer(DRONE, "faux", details=f)
+    d = json.loads(f.read_text(encoding="utf-8"))
+    assert d["statut"] == l["statut"] and d["etat"]["fonctions"] and isinstance(d["anomalies"], list)
