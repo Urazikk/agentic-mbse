@@ -2,7 +2,7 @@ import json
 import pytest
 from orchestration.faux_llm import FauxLLM
 from orchestration.graphe import construire_graphe
-from sf3.reparation import charger_json, normaliser_id, reparer
+from sf3.reparation import charger_json, deduire_echanges_de_chaine, normaliser_id, reparer
 
 CAS = {"scenario": "S2", "besoin": "drone", "exigences_fournies": ["Le système doit voler."]}
 CONFIG = {"configurable": {"thread_id": "t"}}
@@ -91,20 +91,22 @@ def test_contraintes_reparees():
     assert c2 == {**c2, "id": "CTR-002", "origine": None, "elements": ["FCT-001", "CAP-001"]}
 
 
-def test_echanges_de_chaine_deduits_sans_ambiguite():
+def test_echanges_de_chaine_deduits():
+    """L'agent SA ne liste pas les échanges d'une chaîne : ce sont ceux qui relient deux de ses fonctions."""
     d = {"echanges": [{"id": "EXC-001", "source_fct": "FCT-001", "cible_fct": "FCT-002"},
                       {"id": "EXC-002", "source_fct": "FCT-002", "cible_fct": "FCT-003"},
-                      {"id": "EXC-003", "source_fct": "FCT-002", "cible_fct": "FCT-003"}],
-         "chaines": [{"id": "CHN-001", "fonctions": ["FCT-001", "FCT-002"]},
-                     {"id": "CHN-002", "fonctions": ["FCT-002", "FCT-003"]},    # deux échanges : ambigu
-                     {"id": "CHN-003", "fonctions": ["FCT-003", "FCT-001"]},    # aucun échange
-                     {"id": "CHN-004", "fonctions": ["FCT-001", "FCT-002"], "echanges": ["EXC-1"]}]}
+                      {"id": "EXC-003", "source_fct": "FCT-002", "cible_fct": "FCT-003"},
+                      {"id": "EXC-004", "source_fct": "FCT-003", "cible_fct": "FCT-004"}],
+         "chaines": [{"id": "CHN-001", "fonctions": ["FCT-002", "FCT-003", "FCT-001"]},
+                     {"id": "CHN-002", "fonctions": ["FCT-001", "FCT-003"]},    # aucun échange entre elles
+                     {"id": "CHN-003", "fonctions": ["FCT-001", "FCT-002"], "echanges": ["EXC-1"]}]}
     notes = reparer(d)
+    deduire_echanges_de_chaine(d)
     ch = {c["id"]: c for c in d["chaines"]}
-    assert ch["CHN-001"]["echanges"] == ["EXC-001"]
-    assert "echanges" not in ch["CHN-002"] and "echanges" not in ch["CHN-003"]
-    assert ch["CHN-004"]["echanges"] == ["EXC-001"]   # fournis par l'agent : seulement remis au format
-    assert any("1 chaîne(s) complétée(s)" in n for n in notes)
+    assert ch["CHN-001"]["echanges"] == ["EXC-002", "EXC-003", "EXC-001"]   # ordre de leur source dans la chaîne
+    assert "echanges" not in ch["CHN-002"]                                   # CHAINE_SANS_ECHANGE
+    assert ch["CHN-003"]["echanges"] == ["EXC-001"]   # fournis par l'agent : seulement remis au format
+    assert not any("chaîne" in n for n in notes)       # déduction attendue, pas une réparation
 
 
 def test_fonctions_des_echanges_de_chaine_ajoutees():
