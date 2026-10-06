@@ -131,6 +131,11 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
         precedent = pour_llm(etat["etat"], CHAMPS_SA)
+        # échanges d'une chaîne déduits par le code (deduire_echanges_de_chaine) : les montrer à l'agent alourdissait
+        # ses corrections (06/10 : SA de 150 à 200 fonctions sur AIDA S2, jamais sans eux)
+        for ch in precedent["chaines"]:
+            if isinstance(ch, dict):
+                ch.pop("echanges", None)
     existant = pour_llm(etat["importe"], CHAMPS_SA) if etat.get("importe") else None
     msg = [SystemMessage(prompts.SYSTEME_SA),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
