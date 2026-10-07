@@ -211,11 +211,21 @@ MOTS_ACCORD = MOTS_CLES_ACCORD | {"je", "j'ai", "c'est", "ça", "ca", "me", "va"
 POLITESSE = {"merci", "beaucoup", "bravo", "génial", "cool", "salut", "bonjour", "au", "revoir"}
 
 
+def est_document(lignes: list[str]) -> bool:
+    """Texte collé d'un document (cahier des charges) : au moins 8 lignes dont 2 titres numérotés courts, sans
+    « doit » (« 1. Contexte », « 3.2 Système de guidage »). Une liste numérotée d'exigences n'en est pas un."""
+    titres = [l for l in lignes if TITRE.match(l) and not MODAL.search(l) and len(l.split()) <= 8]
+    return len(lignes) >= 8 and len(titres) >= 2
+
+
 def cas_depuis_message(texte: str) -> dict:
     """Premier message du chat -> cas. Des exigences (puces, numéros ou « ... doit ... ») donnent S2 ;
-    sinon le texte est une consigne seule (S1)."""
+    sinon le texte est une consigne seule (S1). Un document collé (07/10 : cahier des charges SHORAD, dont les
+    titres numérotés devenaient des exigences) est lu comme un document déposé."""
     exigences, besoin, puces = [], [], 0
     lignes = [l.strip() for l in texte.splitlines() if l.strip()]
+    if est_document(lignes):
+        return cas_depuis_document(texte)
     for ligne in lignes:
         # puce suivie d'un espace : « -40 °C » ou « **Contexte** » ne sont pas des puces
         puce = re.match(r"^(?:[-*•]\s+|\d+[.)]\s+|REQ-\d+\s*:?\s*)(.+)$", ligne)
@@ -238,7 +248,29 @@ NUMERO_LISTE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+|[a-z][.)]\s+)")
 # Dernière cellule d'une rangée de tableau d'exigences (« Portée : 1,5 km à 12 km : Impératif ») : niveau ou priorité
 NIVEAU = re.compile(r"^(?:impératif|imperatif|critique|obligatoire|essentiel|important|souhaité|souhaitable|"
                     r"recommandé|optionnel|facultatif|haute|moyenne|basse|must|should|may)$", re.I)
+# « 1. Contexte », « 3.2 Système de guidage » ; pas « 20 m à 6 000 m » (cellule de tableau) : un point est requis
+TITRE = re.compile(r"^\d+(?:\.\d+)*\.\s+\S|^\d+(?:\.\d+)+\s+\S")
 FIN_PHRASE = re.compile(r"(?<=[^\s.]{2}[.!?])\s+(?=[A-ZÀ-ÖØ-Ý«(])")   # pas après une initiale (« M. Dupont »)
+
+
+def rangees_collees(lignes: list[str]) -> list[str]:
+    """Tableau copié depuis un traitement de texte : une cellule par ligne. Une ligne faite d'un seul niveau
+    d'exigence (« Impératif ») termine une rangée : elle est recollée à ses deux cellules précédentes
+    (« Portée d'engagement efficace : 1,5 km à 12 km : Impératif »), forme déjà reconnue pour les documents."""
+    sortie: list[str] = []
+    for ligne in lignes:
+        if NIVEAU.match(ligne) and len(sortie) >= 2 and not any(TITRE.match(x) or x.endswith(":") for x in sortie[-2:]):
+            sortie[-2:] = [f"{sortie[-2]} : {sortie[-1]} : {ligne}"]
+        else:
+            sortie.append(ligne)
+    return sortie
+
+
+def est_element(ligne: str) -> bool:
+    """Élément d'une liste collée sans ses puces : ni titre numéroté, ni « clé : valeur », ni nouvelle phrase
+    d'exigence, ni introduction d'une autre liste."""
+    return not (TITRE.match(ligne) or MODAL.search(ligne) or ligne.endswith(":") or " : " in ligne
+                or len(ligne) > 250)
 
 
 def cas_depuis_document(texte: str) -> dict:
@@ -253,7 +285,7 @@ def cas_depuis_document(texte: str) -> dict:
     Puce ou numéro de liste retiré. Le reste forme le besoin. Aucune exigence (ou une seule phrase en tout) :
     consigne seule, S1."""
     exigences, besoin = [], []
-    lignes = [l.strip() for l in texte.splitlines() if l.strip()]
+    lignes = rangees_collees([l.strip() for l in texte.splitlines() if l.strip()])
     i = 0
     while i < len(lignes):
         ligne = lignes[i]
@@ -268,6 +300,12 @@ def cas_depuis_document(texte: str) -> dict:
             introduction = corps.rstrip(" :")
             while i < len(lignes) and lignes[i].startswith("- "):
                 exigences.append(f"{introduction} : {lignes[i][2:]}")
+                i += 1
+        elif MODAL.search(corps) and corps.endswith(":") and i < len(lignes) and est_element(lignes[i]):
+            # liste collée sans ses puces (« ... doit détecter, poursuivre et détruire : » puis une cible par ligne)
+            introduction = corps.rstrip(" :")
+            while i < len(lignes) and est_element(lignes[i]):
+                exigences.append(f"{introduction} : {lignes[i]}")
                 i += 1
         elif MODAL.search(corps):
             for phrase in FIN_PHRASE.split(corps):

@@ -223,3 +223,24 @@ def test_lire_la_saisie_refuse_un_document_trop_long_ou_illisible(monkeypatch):
     assert doc is None and "trop long" in erreur
     doc, erreur = document.lire(SimpleNamespace(text="", files=[Fichier("x.doc", b"")]))
     assert doc is None and ".docx" in erreur
+
+
+def test_cahier_des_charges_colle_dans_le_chat():
+    """07/10 : un cahier des charges collé dans le chat donnait ses titres numérotés comme exigences (REQ-001
+    « Contexte et Objectifs Opérationnels ») et perdait son tableau, collé à raison d'une cellule par ligne."""
+    import pathlib
+    texte = pathlib.Path("tests/donnees/cdc_shorad_colle.txt").read_text(encoding="utf-8")
+    cas = session.cas_depuis_message(texte)
+    exigences = cas["exigences_fournies"]
+    assert cas["scenario"] == "S2" and len(exigences) == 11
+    assert "Altitude d'interception : 20 m à 6 000 m : Impératif" in exigences   # « 20 m » n'est pas un titre
+    assert sum(e.startswith("Le système intercepteur doit être capable de détecter") for e in exigences) == 4
+    assert not any("Contexte et Objectifs" in e or "Intégration et Déploiement" in e for e in exigences)
+    assert "Rechargement : Procédure de rechargement rapide" in cas["besoin"]   # l'agent Exigences le reprend
+
+
+def test_liste_numerotee_d_exigences_reste_un_message():
+    """Une liste numérotée courte, sans titres, garde les règles du chat (chaque numéro est une exigence)."""
+    cas = session.cas_depuis_message("Drone.\n1. voler\n2. filmer\n3. revenir à la base")
+    assert cas["exigences_fournies"] == ["voler", "filmer", "revenir à la base"]
+    assert session.rangees_collees(["Masse", "< 2 kg", "Impératif"]) == ["Masse : < 2 kg : Impératif"]
