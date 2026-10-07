@@ -57,6 +57,26 @@ def test_specification_redigee_apres_l_export(tmp_path):
     assert "uuid_capella" not in llm.appels[-1]["messages"][1].content
     assert res["journal"][-1] == "SF5 : agent documentaire : spécification rédigée (4 paragraphe(s) sur 4)"
     assert res["consommation"][-1]["agent"] == "DOCUMENTAIRE"
+    assert res["fichiers"][-1] == str(tmp_path / "specification.docx")
+
+
+def test_specification_word_meme_contenu(tmp_path):
+    """Word : titres, tableaux à en-tête répété, gras des identifiants, prose et exigences identiques au Markdown."""
+    from docx import Document
+    srd = etat_drone()
+    redaction = {"introduction": "Introduction rédigée.", "contexte": "", "capacites": {"CAP-001": "Inspection."}}
+    contenu = documentaire.blocs(srd, [], redaction, "faux")
+    documentaire.word(contenu, tmp_path / "spec.docx", titre=contenu[0][2])
+    doc = Document(str(tmp_path / "spec.docx"))
+    titres = [p.text for p in doc.paragraphs if p.style.name.startswith(("Title", "Heading"))]
+    assert titres[0] == contenu[0][2] and "5. Exigences système" in titres and "7. Matrice de traçabilité" in titres
+    assert "Introduction rédigée." in [p.text for p in doc.paragraphs]
+    exigences = next(t for t in doc.tables if t.rows[0].cells[0].text == "Exigence")
+    assert [r.cells[1].text for r in exigences.rows[1:]] == [e.texte for e in srd.exigences]
+    premiere = exigences.rows[1].cells[0].paragraphs[0].runs[0]
+    assert premiere.text == "REQ-001" and premiere.bold
+    assert exigences.rows[0]._tr.trPr.xml.count("tblHeader") == 1
+    assert doc.core_properties.author == "Agentic MBSE"
 
 
 def test_llm_indisponible_specification_quand_meme(tmp_path):
@@ -71,3 +91,12 @@ def test_llm_indisponible_specification_quand_meme(tmp_path):
     assert "indisponible (ConnectionError)" in res["journal"][-1]
     spec = (tmp_path / "specification.md").read_text(encoding="utf-8")
     assert "## 5. Exigences système" in spec and "Rédigé par l'agent documentaire" not in spec
+
+
+def test_largeurs_colonnes_word():
+    """Identifiants sur une ligne (« REQ-001 » coupé en deux le 07/10), le reste de la page pour le texte."""
+    lignes = [["Exigence", "Texte", "Fonctions sources"],
+              ["**REQ-001**", "Le système doit déterminer sa position avec une précision inférieure à 2 m.",
+               "FCT-001 Déterminer la position"]]
+    l = documentaire.largeurs_colonnes(lignes, 16000, 210, 500)
+    assert l[0] == 8 * 210 + 500 and sum(l) <= 16000 and l[1] > l[2] > l[0]

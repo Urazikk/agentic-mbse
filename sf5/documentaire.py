@@ -69,101 +69,189 @@ def _cellule(texte: str) -> str:
     return " ".join(str(texte).split()).replace("|", "/")
 
 
-def specification(srd: EtatSRD, anomalies: list[dict] | None = None, redaction: dict | None = None,
-                  redacteur: str = "") -> str:
-    """Spécification Système en Markdown. redaction : paragraphes validés de l'agent documentaire (None : textes
-    génériques). anomalies : rapport SF3 au moment de l'accord, gardé en annexe."""
+def blocs(srd: EtatSRD, anomalies: list[dict] | None = None, redaction: dict | None = None,
+          redacteur: str = "") -> list[tuple]:
+    """Contenu de la Spécification Système, indépendant du format : ("titre", niveau, texte), ("para", texte),
+    ("note", texte), ("citation", texte), ("puce", texte), ("tableau", entetes, lignes). « **x** » met x en gras.
+    redaction : paragraphes validés de l'agent documentaire (None : textes génériques). anomalies : rapport SF3 au
+    moment de l'accord, gardé en annexe."""
     r = redaction or {"introduction": "", "contexte": "", "capacites": {}}
     nom = {e.id: e.nom for groupe in (srd.capacites, srd.fonctions, srd.echanges, srd.chaines) for e in groupe}
     titre = srd.titre or (srd.capacites[0].nom if srd.capacites else "Système")
     acteurs = sorted({f.allouee_a for f in srd.fonctions} - {"Systeme"})
-    redige = "Rédigé par l'agent documentaire" + (f" ({redacteur})" if redacteur else "") + " : à relire."
-    L = [f"# Spécification Système : {titre}", "",
-         f"Document produit par Agentic MBSE le {datetime.date.today():%d/%m/%Y}, à partir du modèle SA approuvé "
-         f"par l'ingénieur (scénario {srd.scenario.value}). Les sections 3 à 7 sont tirées du modèle mot pour mot ; "
-         "les textes marqués comme rédigés sont à relire.", ""]
+    def chaine(ch) -> tuple:
+        return "puce", f"Chaîne fonctionnelle **{ch.id} {ch.nom}** : " + " → ".join(nom.get(f, f) for f in ch.fonctions)
 
-    L += ["## 1. Introduction", ""]
+    redige = ("note", "Rédigé par l'agent documentaire" + (f" ({redacteur})" if redacteur else "") + " : à relire.")
+    B: list[tuple] = [
+        ("titre", 1, f"Spécification Système : {titre}"),
+        ("para", f"Document produit par Agentic MBSE le {datetime.date.today():%d/%m/%Y}, à partir du modèle SA "
+                 f"approuvé par l'ingénieur (scénario {srd.scenario.value}). Les sections 3 à 7 sont tirées du modèle "
+                 "mot pour mot ; les textes marqués comme rédigés sont à relire.")]
+
+    B.append(("titre", 2, "1. Introduction"))
     if r["introduction"]:
-        L += [r["introduction"], "", f"*{redige}*", ""]
+        B += [("para", r["introduction"]), redige]
     else:
-        L += [f"Ce document spécifie le système « {titre} » au niveau System Analysis (méthode ARCADIA) : ses "
-              "capacités, ses fonctions et les exigences qui s'y rattachent.", ""]
+        B.append(("para", f"Ce document spécifie le système « {titre} » au niveau System Analysis (méthode ARCADIA) : "
+                          "ses capacités, ses fonctions et les exigences qui s'y rattachent."))
     if srd.besoin:
-        L += ["**Besoin exprimé :**", "", f"> {_cellule(srd.besoin)}", ""]
+        B += [("para", "**Besoin exprimé :**"), ("citation", _cellule(srd.besoin))]
 
-    L += ["## 2. Contexte et acteurs", ""]
+    B.append(("titre", 2, "2. Contexte et acteurs"))
     if r["contexte"]:
-        L += [r["contexte"], "", f"*{redige}*", ""]
-    L += ["| Acteur | Fonctions allouées |", "|---|---|"]
-    for a in acteurs or ["(aucun acteur)"]:
-        L.append(f"| {_cellule(a)} | {_cellule(', '.join(f.nom for f in srd.fonctions if f.allouee_a == a))} |")
-    L.append("")
+        B += [("para", r["contexte"]), redige]
+    B.append(("tableau", ["Acteur", "Fonctions allouées"],
+              [[a, ", ".join(f.nom for f in srd.fonctions if f.allouee_a == a)] for a in acteurs]
+              or [["(aucun acteur)", ""]]))
 
-    L += ["## 3. Capacités du système", ""]
+    B.append(("titre", 2, "3. Capacités du système"))
     for c in srd.capacites:
-        L += [f"### {c.id} {c.nom}", ""]
+        B.append(("titre", 3, f"{c.id} {c.nom}"))
         if c.id in r["capacites"]:
-            L += [r["capacites"][c.id], "", f"*{redige}*", ""]
-        L.append("Fonctions impliquées : " + (", ".join(f"{f} {nom.get(f, '?')}" for f in c.fonctions) or "aucune"))
-        for ch in (x for x in srd.chaines if x.capacite == c.id):
-            parcours = " → ".join(nom.get(f, f) for f in ch.fonctions)
-            L.append(f"- Chaîne fonctionnelle **{ch.id} {ch.nom}** : {parcours}")
-        L.append("")
-    orphelines = [ch for ch in srd.chaines if ch.capacite not in {c.id for c in srd.capacites}]
-    for ch in orphelines:
-        L.append(f"- Chaîne fonctionnelle **{ch.id} {ch.nom}** : " + " → ".join(nom.get(f, f) for f in ch.fonctions))
-    if orphelines:
-        L.append("")
+            B += [("para", r["capacites"][c.id]), redige]
+        B.append(("para", "Fonctions impliquées : "
+                          + (", ".join(f"{f} {nom.get(f, '?')}" for f in c.fonctions) or "aucune")))
+        B += [chaine(ch) for ch in srd.chaines if ch.capacite == c.id]
+    B += [chaine(ch) for ch in srd.chaines if ch.capacite not in {c.id for c in srd.capacites}]
 
-    L += ["## 4. Architecture fonctionnelle", "", "### 4.1 Fonctions", "",
-          "| Fonction | Nom | Fonction mère | Allouée à |", "|---|---|---|---|"]
-    for f in srd.fonctions:
-        mere = f"{f.parent} {nom.get(f.parent, '?')}" if f.parent else "-"
-        L.append(f"| {f.id} | {_cellule(f.nom)} | {_cellule(mere)} | {_cellule(f.allouee_a)} |")
-    L += ["", "### 4.2 Échanges fonctionnels", ""]
+    B += [("titre", 2, "4. Architecture fonctionnelle"), ("titre", 3, "4.1 Fonctions"),
+          ("tableau", ["Fonction", "Nom", "Fonction mère", "Allouée à"],
+           [[f.id, f.nom, f"{f.parent} {nom.get(f.parent, '?')}" if f.parent else "-",
+             "Système" if f.allouee_a == "Systeme" else f.allouee_a] for f in srd.fonctions]),
+          ("titre", 3, "4.2 Échanges fonctionnels")]
     if srd.echanges:
-        L += ["| Échange | Nom | De | Vers |", "|---|---|---|---|"]
-        L += [f"| {x.id} | {_cellule(x.nom)} | {_cellule(nom.get(x.source_fct, x.source_fct))} | "
-              f"{_cellule(nom.get(x.cible_fct, x.cible_fct))} |" for x in srd.echanges]
+        B.append(("tableau", ["Échange", "Nom", "De", "Vers"],
+                  [[x.id, x.nom, nom.get(x.source_fct, x.source_fct), nom.get(x.cible_fct, x.cible_fct)]
+                   for x in srd.echanges]))
     else:
-        L.append("Aucun échange fonctionnel.")
-    L.append("")
+        B.append(("para", "Aucun échange fonctionnel."))
 
-    L += ["## 5. Exigences système", "", "| Exigence | Texte | Fonctions sources |", "|---|---|---|"]
-    for e in srd.exigences:
-        sources = [f"{l.fonction} {nom.get(l.fonction, '?')}" for l in srd.liens if l.exigence == e.id]
-        L.append(f"| **{e.id}** | {_cellule(e.texte)} | {_cellule(', '.join(sources)) or 'aucune'} |")
-    L.append("")
+    B += [("titre", 2, "5. Exigences système"),
+          ("tableau", ["Exigence", "Texte", "Fonctions sources"],
+           [[f"**{e.id}**", e.texte, ", ".join(f"{l.fonction} {nom.get(l.fonction, '?')}" for l in srd.liens
+                                               if l.exigence == e.id) or "aucune"] for e in srd.exigences])]
 
-    L += ["## 6. Exigences non fonctionnelles (contraintes)", ""]
+    B.append(("titre", 2, "6. Exigences non fonctionnelles (contraintes)"))
     if srd.contraintes:
-        L += ["| Contrainte | Texte | Origine | Éléments contraints |", "|---|---|---|---|"]
-        for ct in srd.contraintes:
-            cibles = ", ".join("Système" if el == "Systeme" else f"{el} {nom.get(el, '?')}" for el in ct.elements)
-            L.append(f"| **{ct.id}** | {_cellule(ct.texte)} | {ct.origine or '-'} | {_cellule(cibles)} |")
+        B.append(("tableau", ["Contrainte", "Texte", "Origine", "Éléments contraints"],
+                  [[f"**{ct.id}**", ct.texte, ct.origine or "-",
+                    ", ".join("Système" if el == "Systeme" else f"{el} {nom.get(el, '?')}" for el in ct.elements)]
+                   for ct in srd.contraintes]))
     else:
-        L.append("Aucune.")
-    L.append("")
+        B.append(("para", "Aucune."))
 
-    L += ["## 7. Matrice de traçabilité", "", "Fonctions du Système et exigences qui s'y rattachent.", "",
-          "| Fonction | Exigences |", "|---|---|"]
-    for f in (f for f in srd.fonctions if f.allouee_a == "Systeme"):
-        reqs = sorted({l.exigence for l in srd.liens if l.fonction == f.id})
-        L.append(f"| {f.id} {_cellule(f.nom)} | {', '.join(reqs) or '-'} |")
     sans = [e.id for e in srd.exigences if not any(l.exigence == e.id for l in srd.liens)]
-    L += ["", f"Exigences sans fonction source : {', '.join(sans) or 'aucune'}.", ""]
+    B += [("titre", 2, "7. Matrice de traçabilité"), ("para", "Fonctions du Système et exigences qui s'y rattachent."),
+          ("tableau", ["Fonction", "Exigences"],
+           [[f"{f.id} {f.nom}", ", ".join(sorted({l.exigence for l in srd.liens if l.fonction == f.id})) or "-"]
+            for f in srd.fonctions if f.allouee_a == "Systeme"]),
+          ("para", f"Exigences sans fonction source : {', '.join(sans) or 'aucune'}.")]
 
     if anomalies is not None:
-        L += ["## Annexe : anomalies acceptées à la validation", ""]
-        if anomalies:
-            noms = nom | {e.id: e.nom for e in srd.exigences} | {c.id: c.nom for c in srd.contraintes}
-            L += [f"- [{a['code']}] {a['element']} {noms.get(a['element'], '')}".rstrip() + f" : {a['message']}"
-                  + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else "") for a in anomalies]
-        else:
-            L.append("Aucune : la proposition validée ne portait aucune anomalie SF3.")
-        L.append("")
+        B.append(("titre", 2, "Annexe : anomalies acceptées à la validation"))
+        noms = nom | {e.id: e.nom for e in srd.exigences} | {c.id: c.nom for c in srd.contraintes}
+        B += [("puce", f"[{a['code']}] {a['element']} {noms.get(a['element'], '')}".rstrip() + f" : {a['message']}"
+               + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else "")) for a in anomalies] \
+            or [("para", "Aucune : la proposition validée ne portait aucune anomalie SF3.")]
+    return B
+
+
+def markdown(contenu: list[tuple]) -> str:
+    L: list[str] = []
+    for i, b in enumerate(contenu):
+        if b[0] == "titre":
+            L += ["#" * b[1] + " " + b[2], ""]
+        elif b[0] == "para":
+            L += [b[1], ""]
+        elif b[0] == "note":
+            L += [f"*{b[1]}*", ""]
+        elif b[0] == "citation":
+            L += [f"> {b[1]}", ""]
+        elif b[0] == "puce":
+            L.append(f"- {b[1]}")
+            if i + 1 == len(contenu) or contenu[i + 1][0] != "puce":
+                L.append("")
+        elif b[0] == "tableau":
+            L += ["| " + " | ".join(b[1]) + " |", "|" + "---|" * len(b[1])]
+            L += ["| " + " | ".join(_cellule(c) for c in ligne) + " |" for ligne in b[2]] + [""]
     return "\n".join(L)
+
+
+def specification(srd: EtatSRD, anomalies: list[dict] | None = None, redaction: dict | None = None,
+                  redacteur: str = "") -> str:
+    """Spécification Système en Markdown (specification.md)."""
+    return markdown(blocs(srd, anomalies, redaction, redacteur))
+
+
+def _texte_riche(paragraphe, texte: str, gras: bool = False, italique: bool = False, couleur=None) -> None:
+    """Ajoute texte au paragraphe Word, « **x** » en gras."""
+    for i, morceau in enumerate(re.split(r"\*\*(.+?)\*\*", texte)):
+        if morceau:
+            run = paragraphe.add_run(morceau)
+            run.bold = gras or i % 2 == 1 or None
+            run.italic = italique or None
+            if couleur is not None:
+                run.font.color.rgb = couleur
+
+
+def largeurs_colonnes(lignes: list[list], total: int, par_caractere: int, marge: int) -> list[int]:
+    """Largeur de chaque colonne d'un tableau Word : une colonne courte (identifiants, « Système ») tient sur une
+    ligne ; le reste de la largeur va aux colonnes de texte, selon la longueur de leur contenu."""
+    longueurs = [max(len(re.sub(r"[*][*]", "", str(c))) for c in colonne) for colonne in zip(*lignes)]
+    courtes = {i for i, n in enumerate(longueurs) if n <= 16}
+    if len(courtes) == len(longueurs):   # que des colonnes courtes : partage selon la longueur
+        return [total * n // sum(longueurs) for n in longueurs]
+    fixes = {i: longueurs[i] * par_caractere + marge for i in courtes}
+    reste = total - sum(fixes.values())
+    texte = sum(min(n, 60) for i, n in enumerate(longueurs) if i not in courtes)
+    return [fixes[i] if i in courtes else reste * min(n, 60) // texte for i, n in enumerate(longueurs)]
+
+
+def word(contenu: list[tuple], chemin, titre: str = "") -> None:
+    """Spécification Système en Word (specification.docx), même contenu que le Markdown : le format qu'un
+    ingénieur relit, annote et diffuse. Tableaux à en-tête répété d'une page à l'autre."""
+    from docx import Document
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt, RGBColor
+    LARGEUR_TEXTE = Cm(16)   # A4, marges de 2,5 cm
+    doc = Document()
+    for section in doc.sections:
+        section.page_width, section.page_height = Cm(21), Cm(29.7)
+        section.left_margin = section.right_margin = Cm(2.5)
+    doc.core_properties.title = titre
+    doc.core_properties.author = "Agentic MBSE"
+    doc.styles["Normal"].font.name = "Calibri"
+    doc.styles["Normal"].font.size = Pt(10)
+    for b in contenu:
+        if b[0] == "titre":
+            doc.add_heading(b[2], level=b[1] - 1)
+        elif b[0] == "para":
+            _texte_riche(doc.add_paragraph(), b[1])
+        elif b[0] == "note":
+            _texte_riche(doc.add_paragraph(), b[1], italique=True, couleur=RGBColor(0x59, 0x59, 0x59))
+        elif b[0] == "citation":
+            _texte_riche(doc.add_paragraph(style="Quote"), b[1])
+        elif b[0] == "puce":
+            _texte_riche(doc.add_paragraph(style="List Bullet"), b[1])
+        elif b[0] == "tableau":
+            table = doc.add_table(rows=1, cols=len(b[1]), style="Table Grid")
+            table.autofit = False
+            for cellule, entete in zip(table.rows[0].cells, b[1]):
+                _texte_riche(cellule.paragraphs[0], entete, gras=True)
+                cellule.paragraphs[0].paragraph_format.keep_with_next = True   # en-tête jamais seul en bas de page
+            repeter = OxmlElement("w:tblHeader")
+            repeter.set(qn("w:val"), "true")
+            table.rows[0]._tr.get_or_add_trPr().append(repeter)
+            for ligne in b[2]:
+                for cellule, valeur in zip(table.add_row().cells, ligne):
+                    _texte_riche(cellule.paragraphs[0], " ".join(str(valeur).split()))
+            for i, largeur in enumerate(largeurs_colonnes([b[1], *b[2]], LARGEUR_TEXTE, Cm(0.21), Cm(0.5))):
+                for cellule in table.columns[i].cells:
+                    cellule.width = largeur
+            doc.add_paragraph()
+    doc.save(str(chemin))
 
 
 def message_utilisateur(srd: EtatSRD) -> str:
