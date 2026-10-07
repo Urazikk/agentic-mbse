@@ -15,7 +15,10 @@ Configuration (.env) : CAPELLA_HOME (dossier de capellac.exe) et CAPELLA_WORKSPA
 Usage : python -m sf5.import_capella dossier_copie nom_projet
 """
 from __future__ import annotations
+import collections
+import hashlib
 import html
+import json
 import os
 import pathlib
 import re
@@ -45,10 +48,14 @@ PROJET = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+PREFIXE_VALIDATION = "validation Capella : "
+
+
 @dataclass
 class RapportImport:
     projet: str                                          # dossier du projet dans le workspace
     erreurs: list[str] = field(default_factory=list)     # import impossible ou erreurs de validation Capella
+                                                         # (sans celles déjà présentes dans le modèle d'origine)
     avertissements: int = 0                              # avertissements de la validation Capella
     notes: list[str] = field(default_factory=list)       # migration
     rapport_validation: str | None = None
@@ -182,7 +189,11 @@ def lire_validation(rapport: pathlib.Path) -> tuple[list[str], int]:
     return erreurs, avert
 
 
-def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, workspace: pathlib.Path) -> RapportImport:
+def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, workspace: pathlib.Path,
+             origine: pathlib.Path | None = None, journaux: pathlib.Path | None = None) -> RapportImport:
+    """origine : .aird dont la copie est issue ; ses propres erreurs de validation (128 sur le modèle IFE officiel,
+    07/10) ne sont pas comptées : seules celles que l'export ajoute font échouer l'import. journaux : dossier des
+    sorties de Capella (défaut : dossier du run, parent du dossier de la copie)."""
     copie_aird = pathlib.Path(copie_aird)
     installes = plugins(home)
     if not installes:
@@ -200,7 +211,7 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     projet = preparer_projet(copie_aird.parent, workspace, nom)
     rap = RapportImport(projet=str(projet))
     aird = projet / copie_aird.name
-    journaux = copie_aird.parent.parent   # dossier du run (sorties/<run>)
+    journaux = journaux or copie_aird.parent.parent   # dossier du run (sorties/<run>)
 
     def retirer() -> str:
         """Import pas fait : la copie placée dans le workspace est retirée, pour qu'une relance ne bute pas sur
@@ -236,8 +247,50 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
         return rap
     rap.rapport_validation = str(rapports[0])
     erreurs, rap.avertissements = lire_validation(rapports[0])
-    rap.erreurs += [f"validation Capella : {e}" for e in erreurs]
+    if origine is not None and erreurs:
+        deja = erreurs_origine(origine, home, journaux)
+        if deja is None:
+            rap.notes.append("erreurs du modèle d'origine inconnues (sa validation a échoué) : toutes comptées")
+        else:
+            restantes = collections.Counter(erreurs) - deja
+            if n := len(erreurs) - sum(restantes.values()):
+                rap.notes.append(f"{n} erreur(s) de validation Capella déjà présente(s) dans le modèle d'origine, "
+                                 "non comptée(s)")
+            gardees = []
+            for e in erreurs:   # ordre du rapport, chaque erreur gardée autant de fois qu'elle est nouvelle
+                if restantes[e] > 0:
+                    gardees.append(e)
+                    restantes[e] -= 1
+            erreurs = gardees
+    rap.erreurs += [PREFIXE_VALIDATION + e for e in erreurs]
     return rap
+
+
+def erreurs_origine(origine: pathlib.Path, home: pathlib.Path,
+                    journaux: pathlib.Path) -> collections.Counter | None:
+    """Erreurs de validation Capella du modèle d'origine, tel quel : une copie intacte est validée dans un workspace
+    temporaire, supprimé ensuite (l'origine n'est jamais modifiée ; le workspace de l'ingénieur n'en garde aucune
+    trace). Résultat gardé dans journaux/../validation_origine/<empreinte du .capella>.json : environ 40 s la
+    première fois seulement.
+    None si cette validation échoue. Comparaison par message : une erreur qui cite un élément renommé par l'export
+    (racine du modèle en S1 ou S2) compte comme nouvelle."""
+    capella = origine.with_suffix(".capella")
+    empreinte = hashlib.sha256(capella.read_bytes()).hexdigest()[:16]
+    cache = journaux.parent / "validation_origine" / f"{empreinte}.json"
+    if cache.exists():
+        return collections.Counter(json.loads(cache.read_text(encoding="utf-8")))
+    temporaire = cache.parent / "ws"   # chemin court : capellac échoue dans un workspace au chemin très long
+    shutil.rmtree(temporaire, ignore_errors=True)   # reste d'une tentative interrompue
+    sorties = journaux / "capella_origine"   # sans écraser les sorties de Capella pour la copie
+    sorties.mkdir(parents=True, exist_ok=True)
+    rap = importer(origine, "origine", home, temporaire, journaux=sorties)
+    shutil.rmtree(temporaire, ignore_errors=True)
+    if rap.rapport_validation is None:
+        return None
+    erreurs = [e.removeprefix(PREFIXE_VALIDATION) for e in rap.erreurs]
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(erreurs, ensure_ascii=False, indent=1), encoding="utf-8")
+    return collections.Counter(erreurs)
 
 
 def ouvrir_capella(home: pathlib.Path, workspace: pathlib.Path) -> None:
