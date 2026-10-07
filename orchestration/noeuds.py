@@ -309,9 +309,10 @@ def specification_markdown(srd: EtatSRD, anomalies: list[dict] | None = None) ->
 
 # SF5 : agent documentaire (Spécification Système rédigée)
 def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path) -> dict:
-    """Après l'export : réécrit specification.md avec la prose de l'agent documentaire autour des sections exactes
-    écrites par le code (sf5.documentaire). Sur l'état approuvé seulement ; un seul appel, sans boucle. Si le LLM
-    échoue, la spécification garde les sections exactes, avec des textes génériques à la place de la prose."""
+    """Après l'export : réécrit specification.md, et l'écrit aussi en Word (specification.docx), avec la prose de
+    l'agent documentaire autour des sections exactes écrites par le code (sf5.documentaire). Sur l'état
+    approuvé seulement ; un seul appel, sans boucle. Si le LLM échoue, la spécification garde les sections
+    exactes, avec des textes génériques à la place de la prose."""
     from sf5 import documentaire
     spec = dossier / "specification.md"
     if not etat.get("etat") or not spec.exists():
@@ -330,8 +331,11 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path) -> dict:
     else:
         journal = []
     redaction, notes = documentaire.valider_redaction(d, srd)
-    spec.write_text(documentaire.specification(srd, etat.get("anomalies", []), redaction, str(redacteur)),
-                    encoding="utf-8")
+    contenu = documentaire.blocs(srd, etat.get("anomalies", []), redaction, str(redacteur))
+    spec.write_text(documentaire.markdown(contenu), encoding="utf-8")
+    word = spec.with_suffix(".docx")   # même contenu, au format que l'ingénieur relit et diffuse
+    documentaire.word(contenu, word, titre=contenu[0][2])
+    maj["fichiers"] = [*etat.get("fichiers", []), str(word)]
     n = bool(redaction["introduction"]) + bool(redaction["contexte"]) + len(redaction["capacites"])
     if not journal:
         journal = [f"SF5 : agent documentaire : spécification rédigée ({n} paragraphe(s) sur "

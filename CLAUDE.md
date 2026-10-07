@@ -115,7 +115,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   capacité, `prompts.SYSTEME_DOCUMENTAIRE`) ; le code écrit les sections exactes (capacités et chaînes, fonctions,
   échanges, exigences mot pour mot avec fonctions sources, contraintes, matrice de traçabilité, anomalies
   acceptées). Paragraphe citant un ID inexistant ou trop long écarté ; LLM en échec : même document sans prose
-  (`specification.md` toujours produite). Faux LLM : clé `DOCUMENTAIRE` (absente : document sans prose).
+  (`specification.md` toujours produite). Même contenu en Word, `specification.docx` (A4, tableaux à en-tête
+  répété, colonnes d'identifiants sur une ligne) : `documentaire.blocs` rendu par `markdown` et `word`.
+  Faux LLM : clé `DOCUMENTAIRE` (absente : document sans prose).
   L'orchestration LangGraph (SF6) est l'« agent SRD » du sujet : graphe déterministe, pas un LLM, pour qu'aucun
   agent ne puisse contourner la validation humaine.
 - `sf5/import_capella.py` (SF5, import automatique de la **copie**) : Capella n'a pas d'API REST ; si `CAPELLA_HOME`
