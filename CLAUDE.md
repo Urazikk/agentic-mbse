@@ -214,7 +214,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces (suivies
   d'un espace) ou lignes avec « doit » -> S2, sauf une phrase unique, sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
-  message = refus commenté ; bulle de l'ingénieur affichée dès l'envoi, mention « dicté au micro ») ; même stockage de reprise que
+  message = refus commenté ; document collé dans le chat (8 lignes et plus, au moins 2 titres numérotés courts
+  sans « doit », `session.est_document`) lu comme un document déposé, tableau collé une cellule par ligne
+  recollé en rangées (`rangees_collees`) et liste sans puces après « ... doit ... : » reconnue (07/10, cahier
+  des charges SHORAD : ses titres devenaient des exigences) ; bulle de l'ingénieur affichée dès l'envoi, mention « dicté au micro ») ; même stockage de reprise que
   `run.py --reprendre`. `app.py` = affichage (st.chat_message) ; sous la dernière proposition en pause seulement,
   anomalies SF3 regroupées par code et message, message complet et éléments concernés avec leur nom
   (`session.anomalies_groupees`, 30/09) ;

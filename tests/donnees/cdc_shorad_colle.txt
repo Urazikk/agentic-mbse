@@ -1,0 +1,55 @@
+Cahier des Charges Fonctionnel – Système Intercepteur Sol-Air à Courte Portée (SHORAD / C-RAM)
+Référence du projet : EBC-SHORAD-2026
+Date d'émission : Date
+Responsable du programme : Person
+Entité utilisatrice : Division Défense Sol-Air & Protection des Infrastructures Critiques
+1. Contexte et Objectifs Opérationnels
+Le présent document définit l'expression des besoins pour l'acquisition d'un système de défense sol-air à courte portée (SHORAD / C-RAM). Face à la multiplication des menaces aériennes à haute vélocité (roquettes d'artillerie, obus de mortier, missiles de croisière rasants et drones d'attaque), le système doit offrir une capacité d'interception rapide, hautement autonome et réactive afin d'assurer la protection ponctuelle des zones sensibles et des unités déployées.
+
+L'objectif est d'intercepter et de neutraliser la menace menaçante avant son impact sur la zone de couverture, en garantissant un coût d'engagement optimisé et un taux de réussite élevé.
+2. Synthèse des Exigences Opérationnelles
+Caractéristique
+Besoin Spécifié
+Niveau d'Exigence
+Portée d'engagement efficace
+1,5 km à 12 km
+ Impératif
+Altitude d'interception
+20 m à 6 000 m
+ Impératif
+Temps de réaction système
+< 3,5 secondes (de la détection au tir)
+ Critique
+Vitesse de l'intercepteur
+Supérieure à Mach 2,5
+ Souhaité
+Probabilité de neutralisation ($P_k$)
+> 85 % par missile engagé
+ Impératif
+Capacité de traitement simultané
+Jusqu'à 8 cibles simultanées par batterie
+ Critique
+
+3. Spécifications Fonctionnelles Détaillées
+3.1 Typologie des Cibles à Intercepter
+Le système intercepteur doit être capable de détecter, poursuivre et détruire :
+
+Missiles de croisière à basse altitude et à faible signature radar.
+Roquettes d'artillerie et projectiles en phase terminale (capacité C-RAM).
+Drones d'attaque, munitions rôdeuses et drones de reconnaissance de classe 2 et 3.
+Aéronefs à voilure fixe et giravions évoluant en vol tactique à basse altitude.
+3.2 Système de Guidage et Autodirecteur
+Phase initiale et intermédiaire : Ralliement par liaison de données depuis le radar de conduite de tir terrestre.
+Phase terminale : Autodirecteur bi-mode (Infrarouge imager - IIR et Radar millimétrique) garantissant une haute résistance au brouillage électronique et aux leurres pyrotechniques.
+Neutralisation : Fusée de proximité optronique/radar combinée à une charge militaire à fragmentation dirigée ou capacité d'impact direct (Hit-to-Kill).
+3.3 Propulsion et Vecteur
+Propulseur à poudre à double poussée offrant une accélération initiale maximale et un maintien de vitesse optimale.
+Pilotage par gouvernes aérodynamiques et contrôle vectoriel de la poussée (TVC) pour une manœuvrabilité immédiate dès la sortie du conteneur de tir.
+4. Intégration et Déploiement
+4.1 Plateforme et Vecteur de Lancement
+Unité de lancement : Modules de tir conteneurisés orientables ou verticaux, intégrables sur châssis tactique 8x8 ou sur site fixe.
+Capacité d'emport : Minimum 8 à 16 missiles prêts au tir par vecteur.
+Rechargement : Procédure de rechargement rapide de la grappe de missiles en moins de 15 minutes sur le terrain.
+4.2 Interfaçage C2 (Commandement et Contrôle)
+Interconnexion native aux réseaux de commandement tactique via liaison de données tactiques normée.
+Mode de tir automatisé avec supervision humaine (Human-on-the-loop) permettant de faire face aux attaques par saturation dans un temps restreint.
