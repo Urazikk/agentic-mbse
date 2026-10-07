@@ -315,9 +315,10 @@ def sujet_projet(srd: EtatSRD) -> str:
             or " ".join(r.texte for r in srd.exigences[:1]))
 
 
-def importer_dans_capella(copie_aird: pathlib.Path) -> tuple[list[str], bool]:
+def importer_dans_capella(copie_aird: pathlib.Path, origine: pathlib.Path | None = None) -> tuple[list[str], bool]:
     """Import automatique de la copie dans le workspace Capella (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env),
-    validation par Capella puis ouverture de Capella. Sans configuration : rien, la copie s'importe à la main."""
+    validation par Capella puis ouverture de Capella. Sans configuration : rien, la copie s'importe à la main.
+    origine : modèle dont la copie est issue ; ses propres erreurs de validation ne sont pas comptées."""
     import os
     import subprocess
     from sf5.import_capella import configuration, importer, ouvrir_capella
@@ -325,7 +326,7 @@ def importer_dans_capella(copie_aird: pathlib.Path) -> tuple[list[str], bool]:
     if conf is None:
         return [], True
     try:
-        ri = importer(copie_aird, copie_aird.parent.name, *conf)   # nom déjà unique par run (nom_projet)
+        ri = importer(copie_aird, copie_aird.parent.name, *conf, origine=origine)   # nom unique par run (nom_projet)
     except (OSError, subprocess.TimeoutExpired) as e:
         return [f"SF5 : import Capella impossible : {e}"], False
     journal = [f"SF5 : {n}" for n in ri.notes]
@@ -379,7 +380,7 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
             if not rap.ok:
                 statut = "export_incomplet"
             elif not en_place:   # import direct : le projet est déjà dans le workspace de l'ingénieur
-                journal_import, ok = importer_dans_capella(pathlib.Path(rap.modele))
+                journal_import, ok = importer_dans_capella(pathlib.Path(rap.modele), pathlib.Path(modele))
                 journal += journal_import
                 if not ok:
                     statut = "export_incomplet"

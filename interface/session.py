@@ -386,7 +386,8 @@ def reimporter(run_id: str, sortie: pathlib.Path | None = None) -> tuple[list[st
     aird = next((f for f in lire(run_id, sortie)["fichiers"] if f.endswith(".aird")), None)
     if aird is None:
         raise ValueError("ce run n'a pas de copie Capella à importer")
-    lignes, ok = importer_dans_capella(pathlib.Path(aird))
+    modele = _meta(sortie or SORTIE, run_id).get("modele")   # modèle d'origine : ses erreurs ne sont pas comptées
+    lignes, ok = importer_dans_capella(pathlib.Path(aird), pathlib.Path(modele) if modele else None)
     return lignes or ["SF5 : import automatique non configuré (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env)"], ok
 
 

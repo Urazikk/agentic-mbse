@@ -114,7 +114,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   et `CAPELLA_WORKSPACE` sont dans `.env` (chemins propres à chaque poste), après l'export la copie devient un projet
   du workspace, puis `capellac.exe` (ligne de commande Capella, sans fenêtre) l'importe, la migre si la version
   diffère et la **valide avec les règles de Capella** (rapport HTML, cp1252 en 7.0.1 ; une erreur donne
-  `export_incomplet`), puis Capella s'ouvre sur le workspace (`CAPELLA_OUVRIR=0` pour ne pas l'ouvrir). Workspace
+  `export_incomplet`, sauf si elle figure déjà dans le modèle d'origine : celui-ci est validé une fois dans un workspace
+  temporaire, résultat en cache dans `sorties/validation_origine/`, 07/10 : IFE officiel = 128 erreurs avant tout export), puis Capella s'ouvre sur le workspace (`CAPELLA_OUVRIR=0` pour ne pas l'ouvrir). Workspace
   verrouillé par un Capella ouvert détecté avant toute copie ; add-on Requirements absent signalé avant tout
   lancement. Verrou lu dans la sortie de Capella seulement si la commande échoue, sur une tournure précise
   (faux « workspace utilisé » corrigé le 29/09 : il suffisait de « workspace » et de « locked » n'importe où, même

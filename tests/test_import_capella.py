@@ -182,3 +182,47 @@ def test_echec_sans_verrou_reste_lisible():
     res = subprocess.CompletedProcess([], 1, "12:00 ERROR Resource not found: /p/p.aird\n", "")
     assert ic._echec(res) == "Resource not found: /p/p.aird"
     assert ic._echec(subprocess.CompletedProcess([], 0, "Workspace locked? no: unlocked\n", "")) is None
+
+
+def _rapport(tmp_path, nom, erreurs):
+    """Rapport de validation Capella minimal : une ligne par erreur (message, niveau, règle)."""
+    lignes = "".join(f"<tr><td>{m}</td><td>Error</td><td>{r}</td></tr>" for r, m in erreurs)
+    chemin = tmp_path / f"{nom}.html"
+    chemin.write_text(f"<table>{lignes}<tr><td>x</td><td>Warning</td><td>W_01</td></tr></table>", encoding="utf-8")
+    return chemin
+
+
+def test_erreurs_du_modele_d_origine_non_comptees(capella, copie, tmp_path, monkeypatch):
+    """IFE officiel : 128 erreurs de validation avant tout export (07/10) ; seules celles ajoutées par l'export
+    comptent, la validation de l'origine se fait dans un workspace temporaire et n'est faite qu'une fois."""
+    origine = _rapport(tmp_path, "origine", [("I_23", "lien mort"), ("I_19", "noms en double")])
+    exporte = _rapport(tmp_path, "copie", [("I_23", "lien mort"), ("I_19", "noms en double"),
+                                           ("I_19", "noms en double"), ("DWF_DF_03", "chaîne mal formée")])
+    appels = []
+
+    def run(cmd, **kw):
+        ws = pathlib.Path(cmd[cmd.index("-data") + 1])
+        rapport = origine if "validation_origine" in str(ws) else exporte
+        return faux_capella(appels, rapport)(cmd, **kw)
+    monkeypatch.setattr(ic.subprocess, "run", run)
+    ws = tmp_path / "ws"
+    modele = VIDE / "empty.aird"
+    r = ic.importer(copie, "p", capella, ws, origine=modele)
+    assert r.erreurs == ["validation Capella : I_19 : noms en double",
+                         "validation Capella : DWF_DF_03 : chaîne mal formée"]
+    assert any("2 erreur(s) de validation Capella déjà présente(s)" in n for n in r.notes)
+    assert sorted(p.name for p in ws.iterdir()) == ["p"]   # le workspace de l'ingénieur ne garde que la copie
+    assert not (tmp_path / "validation_origine" / "ws").exists()   # copie fixture : sorties/vide, run = sorties
+    assert (tmp_path / "sorties" / "capella_origine" / "capella_validation.log").exists()
+    assert (tmp_path / "sorties" / "capella_validation.log").exists()   # sorties de la copie, non écrasées
+    n = len(appels)
+    shutil.rmtree(ws / "p")
+    assert ic.importer(copie, "p", capella, ws, origine=modele).erreurs == r.erreurs
+    assert len(appels) - n == 2   # origine en cache : migration et validation de la copie seulement
+
+
+def test_sans_erreur_l_origine_n_est_pas_validee(capella, copie, tmp_path, monkeypatch):
+    appels = []
+    monkeypatch.setattr(ic.subprocess, "run", faux_capella(appels))
+    assert ic.importer(copie, "p", capella, tmp_path / "ws", origine=VIDE / "empty.aird").ok
+    assert len(appels) == 2 and not (tmp_path / "validation_origine").exists()

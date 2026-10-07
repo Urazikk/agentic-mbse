@@ -284,7 +284,7 @@ def test_import_capella_rate_puis_reessaye_sans_rappeler_les_agents(tmp_path, mo
     from orchestration import noeuds
     tentatives = []
 
-    def importer(copie):
+    def importer(copie, origine=None):
         tentatives.append(copie)
         if len(tentatives) == 1:
             return ["SF5 : import Capella : workspace utilisé par un autre Capella"], False
