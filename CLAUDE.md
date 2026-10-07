@@ -110,6 +110,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Capella (29/09) : liens exigence-fonction typés « Fonction source » (REQ_Relation_01), seules les fonctions
   feuilles allouées (DWF_DC_09/15), ports suffixés de l'ID d'échange si deux échanges homonymes (I_19), échange
   relié à une fonction décomposée signalé par SF3 (`ECHANGE_FONCTION_MERE`, DCOM_20).
+- `sf5/documentaire.py` (SF5, agent documentaire du sujet, 07/10) : nœud `agent_documentaire` après `export`, un
+  appel sur l'état approuvé. Le LLM rédige la prose (introduction, contexte et acteurs, description de chaque
+  capacité, `prompts.SYSTEME_DOCUMENTAIRE`) ; le code écrit les sections exactes (capacités et chaînes, fonctions,
+  échanges, exigences mot pour mot avec fonctions sources, contraintes, matrice de traçabilité, anomalies
+  acceptées). Paragraphe citant un ID inexistant ou trop long écarté ; LLM en échec : même document sans prose
+  (`specification.md` toujours produite). Faux LLM : clé `DOCUMENTAIRE` (absente : document sans prose).
+  L'orchestration LangGraph (SF6) est l'« agent SRD » du sujet : graphe déterministe, pas un LLM, pour qu'aucun
+  agent ne puisse contourner la validation humaine.
 - `sf5/import_capella.py` (SF5, import automatique de la **copie**) : Capella n'a pas d'API REST ; si `CAPELLA_HOME`
   et `CAPELLA_WORKSPACE` sont dans `.env` (chemins propres à chaque poste), après l'export la copie devient un projet
   du workspace, puis `capellac.exe` (ligne de commande Capella, sans fenêtre) l'importe, la migre si la version

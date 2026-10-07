@@ -1,6 +1,6 @@
 """SF6 : construction du graphe LangGraph.
 
-qualifier -> [S2] agent_sa -> agent_exigences -> controle -> validation_humaine -> export
+qualifier -> [S2] agent_sa -> agent_exigences -> controle -> validation_humaine -> export -> agent_documentaire
                    ^                ^                 |              |
                    |                +-- correction ---+              |   (boucle bornée par max_corrections)
                    +------ correction SA ou refus ----+--------------+
@@ -78,6 +78,8 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
         "validation_humaine": noeuds.validation_humaine,
         "export": functools.partial(noeuds.export, dossier=pathlib.Path(dossier_sortie),
                                     modele=pathlib.Path(modele) if modele else None, en_place=en_place),
+        "agent_documentaire": functools.partial(noeuds.agent_documentaire, llm=llm,
+                                                dossier=pathlib.Path(dossier_sortie)),
         "echec": echec,
     }
     inconnus = set(remplacements or {}) - set(n)
@@ -95,6 +97,7 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
     g.add_conditional_edges("controle", apres_controle,
                             ["agent_sa", "agent_exigences", "validation_humaine", "echec"])
     g.add_conditional_edges("validation_humaine", apres_validation, ["export", "agent_sa", END])
-    for fin in ("echec", "export"):
+    g.add_edge("export", "agent_documentaire")
+    for fin in ("echec", "agent_documentaire"):
         g.add_edge(fin, END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())

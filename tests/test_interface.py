@@ -122,7 +122,8 @@ def test_suivi_des_etapes(tmp_path):
     assert lignes[-1].startswith("Contrôles SF3")
     fin: list[str] = []
     session.decider(run_id, "accord", sortie=tmp_path, suivi=fin.append)
-    assert fin[0] == "Accord de l'ingénieur" and fin[-1].startswith("Export : ") and "specification.md" in fin[-1]
+    assert fin[0] == "Accord de l'ingénieur" and fin[-2].startswith("Export : ") and "specification.md" in fin[-2]
+    assert fin[-1].startswith("Agent documentaire : Spécification Système rédigée")
 
 
 def test_schema_de_la_sa():
@@ -294,10 +295,10 @@ def test_import_capella_rate_puis_reessaye_sans_rappeler_les_agents(tmp_path, mo
     at.selectbox(key="modele").set_value("modèle Capella vide").run()
     at.chat_input[0].set_value("Drone.\n- Le système doit voler.\n- Le système doit filmer.").run()
     run_id = at.session_state["run_id"]
-    appels_llm = len(session._LLMS[run_id].appels)
     at.chat_input[0].set_value("ok").run()
     assert not at.exception
     assert any("une étape de l'export n'a pas abouti" in w.value for w in at.warning)
+    appels_llm = len(session._LLMS[run_id].appels)   # agents et agent documentaire, jusqu'à l'export
     reessayer = [b.key for b in at.button if b.key and b.key.startswith("reimport-")]
     assert len(reessayer) == 1 and at.get("download_button")   # état approuvé, spécification, copie en zip
     at.button(key=reessayer[0]).click().run()
