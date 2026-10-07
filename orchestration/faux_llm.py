@@ -1,7 +1,7 @@
 """Faux LLM pour tester le graphe sans réseau ni clé API.
 
 Implémente l'interface chat de LangChain : les nœuds ne changent pas quand on branche le vrai LLM.
-Chaque agent (SA, EXIGENCES) a sa liste de réponses ; la dernière est répétée une fois la liste épuisée.
+Chaque agent (SA, EXIGENCES, DOCUMENTAIRE) a sa liste de réponses ; la dernière est répétée une fois la liste épuisée.
 """
 from __future__ import annotations
 import json
@@ -17,6 +17,8 @@ REPONSES = pathlib.Path(__file__).parent / "reponses_faux_llm"
 
 def agent_de(messages: list[BaseMessage]) -> str:
     systeme = next((m.content for m in messages if isinstance(m, SystemMessage)), "")
+    if "agent documentaire" in systeme:
+        return "DOCUMENTAIRE"
     return "EXIGENCES" if "agent Exigences" in systeme else "SA"
 
 
@@ -33,7 +35,7 @@ class FauxLLM(BaseChatModel):
         agent = agent_de(messages)
         n = sum(a["agent"] == agent for a in self.appels)
         self.appels.append({"agent": agent, "messages": messages})
-        liste = self.reponses[agent]
+        liste = self.reponses.get(agent) or ["{}"]   # pas de rédaction prévue : spécification sans prose
         texte = liste[min(n, len(liste) - 1)]
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content=texte))])
 

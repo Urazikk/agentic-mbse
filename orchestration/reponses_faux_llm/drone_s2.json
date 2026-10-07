@@ -66,5 +66,21 @@
         {"exigence": "REQ-005", "fonction": "FCT-008"}
       ]
     }
+  ],
+  "DOCUMENTAIRE": [
+    {
+        "introduction": "Ce document spécifie, au niveau de l'analyse système, un drone de surveillance autonome destiné à l'inspection de lignes électriques. Il décrit les capacités attendues du système, les fonctions qui les réalisent et les exigences système qui s'y rattachent. Le périmètre couvre le vol autonome, la détection et l'évitement d'obstacles, la transmission vidéo vers l'opérateur et le retour de sécurité.",
+        "contexte": "Le drone opère sous la supervision d'un opérateur au sol. L'opérateur planifie la mission et transmet le plan de mission au drone, qui suit ensuite la trajectoire planifiée de façon autonome. Pendant le vol, le drone transmet le flux vidéo de l'inspection à l'opérateur, qui l'affiche à la station sol.",
+        "capacites": [
+          {
+            "id": "CAP-001",
+            "description": "Cette capacité permet d'inspecter une ligne électrique en vol autonome. La chaîne Inspection part de la planification de la mission par l'opérateur, passe par le suivi de la trajectoire planifiée et la transmission de la vidéo, et se termine par l'affichage de la vidéo à l'opérateur."
+          },
+          {
+            "id": "CAP-002",
+            "description": "Cette capacité garantit la sécurité du vol lorsque l'énergie devient insuffisante. La chaîne Retour de sécurité enchaîne la surveillance de la batterie et le retour au point de départ."
+          }
+        ]
+      }
   ]
 }

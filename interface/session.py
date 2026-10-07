@@ -42,7 +42,8 @@ def etape_lisible(noeud: str, maj: dict) -> str:
         return "Export : " + ", ".join(pathlib.Path(f).name for f in maj.get("fichiers", []))
     libelles = {"qualifier": "Entrées qualifiées",
                 "agent_sa": "Agent SA : analyse système proposée",
-                "agent_exigences": "Agent Exigences : exigences, liens et contraintes proposés"}
+                "agent_exigences": "Agent Exigences : exigences, liens et contraintes proposés",
+                "agent_documentaire": "Agent documentaire : Spécification Système rédigée"}
     return libelles.get(noeud, noeud) + (f" ({tokens} tokens)" if tokens else "")
 
 

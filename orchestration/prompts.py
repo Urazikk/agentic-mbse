@@ -1,4 +1,5 @@
-"""Prompts des agents SA et Exigences (SF2). Les agents répondent en JSON, jamais en XML Capella."""
+"""Prompts des agents SA et Exigences (SF2) et de l'agent documentaire (SF5). Les agents répondent en JSON,
+jamais en XML Capella."""
 from __future__ import annotations
 import json
 from sf3.reparation import SYSTEME, charger_json
@@ -160,3 +161,23 @@ def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
     return txt + _retour(retour) + ("\n\nProduis les exigences fonctionnelles, leurs liens exigence-fonction "
                                     "et les contraintes.")
+
+
+SYSTEME_DOCUMENTAIRE = """Tu es l'agent documentaire, rédacteur technique en ingénierie système (méthode ARCADIA).
+Tu rédiges en français les parties en prose de la Spécification Système d'un système dont le modèle SA vient
+d'être approuvé par l'ingénieur. Les listes exactes (fonctions, échanges, exigences, contraintes, traçabilité)
+sont écrites par le code : tu ne les recopies pas. Tu réponds UNIQUEMENT par un objet JSON valide :
+{
+  "introduction": str,
+  "contexte": str,
+  "capacites": [{"id": "CAP-xxx", "description": str}]
+}
+- "introduction" : objet du document et périmètre du système, en un paragraphe de 3 à 5 phrases ;
+- "contexte" : le système dans son environnement, les acteurs avec lesquels il interagit et ce qu'ils
+  échangent, en un paragraphe ;
+- "capacites" : pour CHAQUE capacité, un paragraphe de 2 à 4 phrases qui explique ce qu'elle apporte et
+  comment ses chaînes fonctionnelles l'enchaînent (de quelle fonction à quelle fonction).
+Règles : style de spécification, factuel et précis ; n'invente aucune fonction, exigence, valeur chiffrée,
+acteur ou performance absents du modèle ; désigne les éléments par leur nom ; n'utilise un identifiant
+(CAP-001, FCT-001...) que s'il figure dans le modèle ; pas de titre ni de liste à puces dans les paragraphes ;
+rien en dehors du JSON."""

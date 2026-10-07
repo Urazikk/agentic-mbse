@@ -307,6 +307,39 @@ def specification_markdown(srd: EtatSRD, anomalies: list[dict] | None = None) ->
     return "\n".join(lignes) + "\n"
 
 
+# SF5 : agent documentaire (Spécification Système rédigée)
+def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path) -> dict:
+    """Après l'export : réécrit specification.md avec la prose de l'agent documentaire autour des sections exactes
+    écrites par le code (sf5.documentaire). Sur l'état approuvé seulement ; un seul appel, sans boucle. Si le LLM
+    échoue, la spécification garde les sections exactes, avec des textes génériques à la place de la prose."""
+    from sf5 import documentaire
+    spec = dossier / "specification.md"
+    if not etat.get("etat") or not spec.exists():
+        return {}
+    srd = EtatSRD.model_validate(etat["etat"])
+    msg = [SystemMessage(prompts.SYSTEME_DOCUMENTAIRE), HumanMessage(documentaire.message_utilisateur(srd))]
+    redacteur = getattr(llm, "model_name", None) or getattr(llm, "model", None) or llm._llm_type
+    maj: dict[str, Any] = {}
+    try:
+        texte, conso = appeler(llm, msg, "DOCUMENTAIRE")
+        maj["consommation"] = [conso]
+        d, _ = charger_json(texte)
+    except Exception as e:   # étape de mise en forme : son échec ne doit pas faire perdre l'export
+        d, journal = None, [f"SF5 : agent documentaire indisponible ({type(e).__name__}) : spécification sans "
+                            "textes rédigés"]
+    else:
+        journal = []
+    redaction, notes = documentaire.valider_redaction(d, srd)
+    spec.write_text(documentaire.specification(srd, etat.get("anomalies", []), redaction, str(redacteur)),
+                    encoding="utf-8")
+    n = bool(redaction["introduction"]) + bool(redaction["contexte"]) + len(redaction["capacites"])
+    if not journal:
+        journal = [f"SF5 : agent documentaire : spécification rédigée ({n} paragraphe(s) sur "
+                   f"{2 + len(srd.capacites)})"]
+    journal += [f"SF5 : agent documentaire : {x}" for x in notes]
+    return maj | {"journal": journal}
+
+
 def sujet_projet(srd: EtatSRD) -> str:
     """Idée principale du système, pour nommer le projet Capella : titre de l'agent SA, sinon le besoin (les
     tournures orales d'une dictée, « je souhaite que... », sont filtrées par nom_projet), sinon la première
