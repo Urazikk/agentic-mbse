@@ -9,7 +9,9 @@ cas de blocage : notez alors où et pourquoi, c'est précisément ce que nous vo
 - Un PC Windows 10 ou 11, sans droits administrateur nécessaires, et une connexion Internet.
 - **Python 3.12** : https://www.python.org/downloads/windows/ ; à l'installation, cocher
   **« Add python.exe to PATH »**. Python 3.11 ou 3.13 conviennent aussi.
-- **git** (https://git-scm.com/download/win), ou à défaut le téléchargement du projet en ZIP depuis GitHub.
+- **L'accès au projet** : le dépôt GitHub est privé. Soit l'équipe vous a invité sur GitHub (acceptez l'invitation
+  reçue par e-mail) et il vous faut **git** (https://git-scm.com/download/win), soit l'équipe vous a envoyé le
+  projet en ZIP.
 
 ## 1. Récupérer le projet
 
@@ -21,8 +23,10 @@ git clone https://github.com/Urazikk/agentic-mbse.git
 cd agentic-mbse
 ```
 
-Sans git : sur https://github.com/Urazikk/agentic-mbse, bouton **Code > Download ZIP**, extraire le ZIP dans
-`Documents`, puis dans PowerShell `cd $HOME\Documents\agentic-mbse-main`.
+Git demande de vous connecter à GitHub la première fois : une fenêtre s'ouvre, suivez-la.
+
+Avec le ZIP envoyé par l'équipe : l'extraire dans `Documents`, puis dans PowerShell
+`cd $HOME\Documents\agentic-mbse-main` (adapter au nom du dossier extrait).
 
 ## 2. Installer
 
@@ -58,7 +62,7 @@ le fichier `.env` du dossier (`MISTRAL_API_KEY=...`), puis :
 .venv\Scripts\python -m sf8.diagnostic --appel codestral
 ```
 
-**Réussi si** la dernière ligne indique un appel réussi. Relancer alors l'interface (étape 3) avec LLM `codestral`.
+**Réussi si** la dernière ligne est `[OK] codestral répond en ... s`. Relancer alors l'interface (étape 3) avec LLM `codestral`.
 
 ## 5. Facultatif : avec Capella
 
@@ -74,7 +78,7 @@ Merci de nous renvoyer ce tableau rempli, avec la sortie de
 |---|---|
 | Nom, et lien avec le projet (aucun, autre équipe, enseignant...) | |
 | Windows (10 ou 11) et version de Python (`python --version`) | |
-| git ou ZIP | |
+| Projet récupéré par git (invitation GitHub) ou par ZIP | |
 | Étape 2 réussie du premier coup ? Sinon, quel message ? | |
 | Étape 3 réussie ? | |
 | Étape 4 faite et réussie ? (facultatif) | |
