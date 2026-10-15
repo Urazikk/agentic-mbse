@@ -103,46 +103,7 @@ def reparer(d: dict) -> list[str]:
     notes += _identifiants(d)
     notes += _references_par_nom(d)
     notes += _fonctions_des_echanges_de_chaine(d)
-    notes += _echanges_sur_feuille(d)
     return notes
-
-
-def feuilles_de(fonctions: list[dict], mere: str) -> list[str]:
-    """Fonctions feuilles descendant de « mere », dans l'ordre de la liste (boucle de parents ignorée)."""
-    enfants: dict = {}
-    for f in fonctions:
-        enfants.setdefault(f.get("parent"), []).append(f.get("id"))
-    feuilles, vues, pile = [], {mere}, list(enfants.get(mere, []))
-    while pile:
-        f = pile.pop(0)
-        if f in vues:
-            continue
-        vues.add(f)
-        if enfants.get(f):
-            pile = enfants[f] + pile
-        else:
-            feuilles.append(f)
-    return feuilles
-
-
-def _echanges_sur_feuille(d: dict) -> list[str]:
-    """Règle Capella DCOM_20 : un échange relie des fonctions feuilles. Une extrémité sur une fonction décomposée
-    qui n'a qu'une seule feuille descendante est rebranchée sur cette feuille (sans ambiguïté) ; avec plusieurs
-    feuilles, SF3 signale ECHANGE_FONCTION_MERE et l'agent choisit (15/10 : Drone S2 avec codestral rejeté par
-    Capella sur cette règle)."""
-    fonctions = [f for f in d.get("fonctions") or [] if isinstance(f, dict)]
-    meres = {f.get("parent") for f in fonctions if f.get("parent")}
-    n = 0
-    for x in d.get("echanges") or []:
-        if not isinstance(x, dict):
-            continue
-        for cle in ("source_fct", "cible_fct"):
-            if x.get(cle) in meres:
-                feuilles = feuilles_de(fonctions, x[cle])
-                if len(feuilles) == 1:
-                    x[cle] = feuilles[0]
-                    n += 1
-    return [f"{n} extrémité(s) d'échange rebranchée(s) de la fonction mère sur son unique sous-fonction"] if n else []
 
 
 def _fonctions_des_echanges_de_chaine(d: dict) -> list[str]:
