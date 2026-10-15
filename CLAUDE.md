@@ -169,7 +169,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   puis `--fusionner` assemble un tableau unique.
   Colonne `codes_anomalies` (codes restants comptés, ex. `REF_INCONNUE x1`) : le tableau montre les anomalies
   fréquentes par cas et fournisseur et, pour chaque passage en `echec`, ce qui a bloqué.
-  Jamais lancé sur une vraie API à ce jour.
+  Lancé avec codestral le 06/10 : séries de 5 runs et méthode dans `docs/benchmark_2026-10-06/` (chiffres à citer).
 - `orchestration/` (SF6) : squelette LangGraph S2 qui tourne avec un faux LLM. Nœuds dans `noeuds.py`
   (qualifier, agent_sa, agent_exigences, controle, validation_humaine via `interrupt`, export), graphe dans
   `graphe.py` (`construire_graphe(llm, dossier, remplacements={...})` pour remplacer un nœud). Boucle de
@@ -203,7 +203,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `sorties/reprise.sqlite` et paramètres du run dans `sorties/reprise/<id>.json` ; `--reprendre <id>`
   reprend sans rappeler les agents.
 - `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `codestral`, soit
-  `codestral-latest`, retenu le 25/09 : F1 liens 0,92 sur `aida_liens`, 12/12 validations ; secours `ministral-14b`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+  `codestral-latest`, retenu le 25/09 sur 12/12 validations et F1 liens 0,92 sur `aida_liens` ; chiffre à citer : 0,94,
+  5 runs du 06/10 ; secours `ministral-14b`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé.
   Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
   `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
