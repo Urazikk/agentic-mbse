@@ -1,0 +1,6 @@
+cas,fournisseur,run,statut,duree_s,appels,tokens_entree,tokens_sortie,tokens_estimes,corrections,reparations,anomalies_nouvelles,anomalies_preexistantes,codes_anomalies,nb_fonctions,nb_exigences,exigences_liees,f1_capacites,f1_fonctions,f1_echanges,f1_liens,erreur
+aida_s2,codestral,1,echec,922.4,5,67150,40420,False,3,16,96,0,CAPACITE_SANS_CHAINE x1 ; REF_INCONNUE x95,37,27,1.0,0.35,0.23,0.03,0.21,
+aida_s2,codestral,2,a_valider,316.0,6,72901,38480,False,3,14,2,0,CHAINE_SANS_ECHANGE x2,100,19,1.0,0.0,0.18,0.0,0.34,
+aida_s2,codestral,3,a_valider,132.4,6,37500,16616,False,2,2,0,0,,14,17,1.0,0.0,0.4,0.04,0.29,
+aida_s2,codestral,4,a_valider,224.2,6,60007,30664,False,3,4,16,0,CHAINE_COURTE x10 ; CHAINE_SANS_ECHANGE x2 ; ECHANGE_FONCTION_MERE x4,40,19,1.0,0.5,0.32,0.03,0.16,
+aida_s2,codestral,5,a_valider,158.1,6,48961,22408,False,3,3,2,0,FONCTION_ECHANGE x2,34,21,1.0,0.0,0.4,0.0,0.38,

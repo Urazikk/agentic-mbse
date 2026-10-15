@@ -1,0 +1,7 @@
+cas,fournisseur,run,statut,duree_s,appels,tokens_entree,tokens_sortie,tokens_estimes,corrections,reparations,anomalies_nouvelles,anomalies_preexistantes,codes_anomalies,nb_fonctions,nb_exigences,exigences_liees,f1_capacites,f1_fonctions,f1_echanges,f1_liens,erreur
+aida_s2,codestral,1,a_valider,477.4,6,71131,33266,False,3,12,1,0,FONCTION_ORPHELINE x1,32,20,1.0,0.0,0.53,0.03,0.0,
+aida_s2,codestral,2,a_valider,355.4,6,74855,38954,False,3,0,4,0,CHAINE_SANS_ECHANGE x4,100,20,1.0,0.35,0.24,0.0,0.09,
+aida_s2,codestral,3,a_valider,315.9,6,64623,28821,False,3,7,17,0,BOUCLE x16 ; EXIGENCE_FOURNIE_ABSENTE x1,45,21,1.0,0.0,0.67,0.0,0.53,
+drone_s2_provisoire,codestral,1,a_valider,90.1,4,12532,5805,False,1,3,0,0,,18,5,1.0,,,,,
+drone_s2_provisoire,codestral,2,a_valider,91.7,6,18740,7982,False,3,0,1,0,ECHANGE_FONCTION_MERE x1,17,5,1.0,,,,,
+drone_s2_provisoire,codestral,3,a_valider,29.8,2,4808,3075,False,0,0,0,0,,18,5,1.0,,,,,

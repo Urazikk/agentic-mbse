@@ -133,8 +133,8 @@ def _fonctions_des_echanges_de_chaine(d: dict) -> list[str]:
 
 def deduire_echanges_de_chaine(d: dict) -> None:
     """Chaîne sans « echanges » : elle reçoit les échanges qui relient deux de ses fonctions, dans l'ordre de leur
-    source dans la chaîne. L'agent SA ne liste plus ces échanges (06/10 : les lui demander faisait tomber le F1
-    fonctions d'AIDA S2 de 0,64 à 0,33 sur 5 runs, avec des SA de 100 fonctions) ; c'est une déduction attendue,
+    source dans la chaîne. L'agent SA ne liste plus ces échanges (06/10 : les lui demander donnait des SA de 100 à
+    200 fonctions sur AIDA S2, docs/benchmark_2026-10-06/) ; c'est une déduction attendue,
     pas une réparation, d'où l'absence de note. Aucun échange entre ses fonctions : CHAINE_SANS_ECHANGE."""
     echanges = [x for x in d.get("echanges") or [] if isinstance(x, dict)]
     for ch in d.get("chaines") or []:

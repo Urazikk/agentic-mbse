@@ -23,10 +23,11 @@
         {"id": "EXC-003", "nom": "Obstacle détecté", "source_fct": "FCT-003", "cible_fct": "FCT-004"},
         {"id": "EXC-004", "nom": "Flux vidéo", "source_fct": "FCT-005", "cible_fct": "FCT-006"},
         {"id": "EXC-005", "nom": "Niveau batterie", "source_fct": "FCT-007", "cible_fct": "FCT-008"},
-        {"id": "EXC-006", "nom": "Position courante", "source_fct": "FCT-001", "cible_fct": "FCT-008"}
+        {"id": "EXC-006", "nom": "Position courante", "source_fct": "FCT-001", "cible_fct": "FCT-008"},
+        {"id": "EXC-007", "nom": "Point d'inspection atteint", "source_fct": "FCT-002", "cible_fct": "FCT-005"}
       ],
       "chaines": [
-        {"id": "CHN-001", "nom": "Inspection", "fonctions": ["FCT-009", "FCT-002", "FCT-005", "FCT-006"], "echanges": ["EXC-001", "EXC-004"], "capacite": "CAP-001"},
+        {"id": "CHN-001", "nom": "Inspection", "fonctions": ["FCT-009", "FCT-002", "FCT-005", "FCT-006"], "echanges": ["EXC-001", "EXC-007", "EXC-004"], "capacite": "CAP-001"},
         {"id": "CHN-002", "nom": "Retour de sécurité", "fonctions": ["FCT-007", "FCT-008"], "echanges": ["EXC-005"], "capacite": "CAP-002"}
       ]
     }
