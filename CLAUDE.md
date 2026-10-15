@@ -110,7 +110,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `.project`, les fichiers et la racine du modèle, sauf racine en S3). Règles relevées par la validation du vrai
   Capella (29/09) : liens exigence-fonction typés « Fonction source » (REQ_Relation_01), seules les fonctions
   feuilles allouées (DWF_DC_09/15), ports suffixés de l'ID d'échange si deux échanges homonymes (I_19), échange
-  relié à une fonction décomposée signalé par SF3 (`ECHANGE_FONCTION_MERE`, DCOM_20).
+  relié à une fonction décomposée signalé par SF3 (`ECHANGE_FONCTION_MERE`, DCOM_20 ; le message nomme le champ à
+  changer et les sous-fonctions feuilles candidates : 15/10, Drone S2 codestral jusqu'à capellac, 0/3 runs sans
+  erreur Capella avant, 5/5 après, 0 ou 1 correction, 1 min 20 à 2 min par run).
 - `sf5/documentaire.py` (SF5, agent documentaire du sujet, 07/10) : nœud `agent_documentaire` après `export`, un
   appel sur l'état approuvé. Le LLM rédige la prose (introduction, contexte et acteurs, description de chaque
   capacité, `prompts.SYSTEME_DOCUMENTAIRE`) ; le code écrit les sections exactes (capacités et chaînes, fonctions,
