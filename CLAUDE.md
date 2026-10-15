@@ -266,12 +266,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (273 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (292 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
-Prototype V0 bout en bout sur S2 pour le **21/10** : squelette LangGraph qui tourne avec un faux LLM,
-puis branchement du vrai LLM. Chaque nœud doit rester remplaçable par le responsable de son SF.
+Prototype V0 bout en bout sur S2 pour le **21/10**, fonctionnalités gelées le 15/10. S2 avec codestral jusqu'à la
+validation Capella mesuré le 15/10 : 5 runs sur 5, 0 erreur. Reste : répéter la démo à l'écran
+(`docs/demo_soutenance.md`), faire installer le projet par un tiers hors de l'équipe (critère 4). Chiffres à citer :
+`docs/benchmark_2026-10-06/` (5 runs minimum). Chaque nœud doit rester remplaçable par le responsable de son SF.
 
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.
