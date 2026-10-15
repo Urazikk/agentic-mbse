@@ -16,7 +16,27 @@ ETAT = EtatSRD(scenario="S1", fonctions=[
 
 def test_echange_vers_fonction_mere_signale():
     anos = [a for a in controler(ETAT).anomalies if a.code == "ECHANGE_FONCTION_MERE"]
-    assert [(a.element, a.niveau) for a in anos] == [("EXC-002", "tracabilite")] and "FCT-001" in anos[0].message
+    # bloquant (15/10) : en traçabilité, l'ingénieur pouvait valider et Capella rejetait la copie (DCOM_20)
+    assert [(a.element, a.niveau) for a in anos] == [("EXC-002", "structure")] and "FCT-001" in anos[0].message
+    assert "FCT-002 Mesurer" in anos[0].message   # sous-fonction candidate proposée à l'agent
+
+
+def test_echange_rebranche_sur_unique_sous_fonction():
+    from sf3.reparation import reparer
+    d = ETAT.model_dump(mode="json")
+    notes = reparer(d)
+    assert d["echanges"][1]["source_fct"] == "FCT-002" and any("rebranchée" in n for n in notes)
+    assert not [a for a in controler(EtatSRD.model_validate(d)).anomalies if a.code == "ECHANGE_FONCTION_MERE"]
+
+
+def test_echange_sur_mere_a_plusieurs_feuilles_laisse_a_l_agent():
+    from sf3.reparation import reparer
+    d = ETAT.model_dump(mode="json")
+    d["fonctions"].append({"id": "FCT-005", "nom": "Horodater", "parent": "FCT-001"})
+    reparer(d)
+    assert d["echanges"][1]["source_fct"] == "FCT-001"   # ambigu : pas de choix à la place de l'agent
+    anos = [a for a in controler(EtatSRD.model_validate(d)).anomalies if a.code == "ECHANGE_FONCTION_MERE"]
+    assert "FCT-002 Mesurer, FCT-005 Horodater" in anos[0].message
 
 
 def test_seules_les_feuilles_sont_allouees(tmp_path):

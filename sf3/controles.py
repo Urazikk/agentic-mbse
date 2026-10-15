@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Literal
 from pydantic import ValidationError
 from .etat import SYSTEME, EtatSRD
+from .reparation import feuilles_de
 
 Niveau = Literal["structure", "tracabilite"]
 
@@ -89,6 +90,7 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
     fct_ids = {f.id for f in etat.fonctions}
     echanges = {x.id: x for x in etat.echanges}
     meres = {f.parent for f in etat.fonctions if f.parent}
+    noms = {f.id: f.nom for f in etat.fonctions}
     req_ids = {r.id for r in etat.exigences}
     for c in etat.capacites:
         if not c.fonctions:
@@ -102,12 +104,16 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                 anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
             anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
-        # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée
+        # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée. Bloquant
+        # depuis le 15/10 : en traçabilité, l'ingénieur pouvait valider et Capella rejetait la copie (Drone S2)
         for f in (x.source_fct, x.cible_fct):
             if f in meres:
-                anos.append(Anomalie("tracabilite", "ECHANGE_FONCTION_MERE", x.id,
+                candidates = ", ".join(f"{c} {noms.get(c, '')}".strip()
+                                       for c in feuilles_de([{"id": g.id, "parent": g.parent}
+                                                             for g in etat.fonctions], f)[:8])
+                anos.append(Anomalie("structure", "ECHANGE_FONCTION_MERE", x.id,
                                      f"{f} est décomposée : relie l'échange à celle de ses sous-fonctions qui "
-                                     "produit ou utilise l'information"))
+                                     f"produit ou utilise l'information ({candidates})"))
     cap_ids = {c.id for c in etat.capacites}
     parents = {f.id: f.parent for f in etat.fonctions}
     for f in etat.fonctions:
