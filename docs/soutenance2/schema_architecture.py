@@ -1,3 +1,6 @@
+# ruff: noqa
+"""Schéma d'architecture de la soutenance 2 (hors chaîne, matplotlib requis) :
+python docs/soutenance2/schema_architecture.py docs/soutenance2/architecture.png"""
 import sys
 import matplotlib
 matplotlib.use("Agg")
