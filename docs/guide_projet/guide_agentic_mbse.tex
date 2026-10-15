@@ -1,0 +1,681 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{marine}{HTML}{14213D}
+\definecolor{bleu}{HTML}{2B5FA8}
+\definecolor{orange}{HTML}{D9822B}
+\definecolor{gris}{HTML}{5A6478}
+\definecolor{fond}{HTML}{EEF3FB}
+\definecolor{vert}{HTML}{2E7D32}
+\definecolor{rouge}{HTML}{C62828}
+
+\titleformat{\section}{\Large\bfseries\color{marine}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{bleu}}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{marine}}{\thesubsubsection}{0.8em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.25}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{gris}Agentic MBSE : guide de maîtrise du projet}
+\rhead{\small\color{gris}PFE ECE 2026, sujet Thales}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\newtcolorbox{cle}[1][]{colback=fond,colframe=bleu,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={#1}}
+\newtcolorbox{attention}[1][]{colback=orange!8,colframe=orange,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={#1}}
+\newtcolorbox{dire}{colback=vert!6,colframe=vert,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=À dire à l'oral}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\color{bleu}\large\bfseries PFE ECE Paris 2026 \textperiodcentered{} sujet proposé par Thales\par}
+\vspace{1cm}
+{\color{marine}\fontsize{34}{40}\selectfont\bfseries Agentic MBSE\par}
+\vspace{0.5cm}
+{\Large Guide de maîtrise du projet\par}
+\vspace{0.4cm}
+{\large\color{gris} Ce que fait la chaîne d'agents, comment elle fonctionne,\\ ce qu'elle produit et comment on la mesure\par}
+\vspace{2cm}
+\begin{tcolorbox}[colback=fond,colframe=bleu,width=0.85\textwidth,boxrule=0.6pt,arc=2pt]
+\centering\large L'IA propose, l'ingénieur décide, Capella vérifie.
+\end{tcolorbox}
+\vfill
+{\color{gris}Mathis Leitao \textperiodcentered{} Hugo Bassaget \textperiodcentered{} Simon Gallais \textperiodcentered{} Gautier Deplanque \textperiodcentered{} Oscar Schwartz \textperiodcentered{} Nicolas Cottez\par}
+\vspace{0.3cm}
+{\color{gris}État au 16 octobre 2026 \textperiodcentered{} dépôt \code{github.com/Urazikk/agentic-mbse}\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Le projet en bref}
+%=====================================================================
+
+\subsection{Le problème}
+Chez Thales, avant de concevoir un système (un drone, un radar, le divertissement à bord d'un avion), un ingénieur
+système le \emph{modélise} : ce que le système doit faire, avec qui il interagit, quelles exigences il doit
+respecter. Cette démarche s'appelle le \textbf{MBSE} (\emph{Model-Based Systems Engineering}, ingénierie système
+fondée sur les modèles). Thales utilise sa propre méthode, \textbf{ARCADIA}, et l'outil open source qui
+l'implémente, \textbf{Capella}.
+
+Poser ce premier modèle et rédiger les exigences qui vont avec est un travail long, répétitif et manuel.
+
+\subsection{Notre réponse}
+Une \textbf{chaîne d'agents IA} qui, à partir d'un besoin minimal, propose à l'ingénieur :
+\begin{enumerate}
+  \item l'\textbf{analyse système} ARCADIA (la couche SA) : missions, fonctions, échanges, enchaînements ;
+  \item les \textbf{exigences système}, chacune reliée à la fonction qui la réalise ;
+  \item la \textbf{spécification système}, un document Word prêt à relire.
+\end{enumerate}
+L'ingénieur relit, demande des corrections ou valide. Seul ce qu'il a validé est écrit dans Capella, et Capella
+vérifie lui-même le résultat.
+
+\subsection{Ce que le tuteur Thales a fixé (cadrage du 28/09)}
+\begin{itemize}
+  \item \textbf{Couche SA uniquement} : on ne génère jamais les couches suivantes (LA, PA).
+  \item Fonctions SA sur \textbf{deux niveaux} de décomposition.
+  \item Une capacité est décrite par des \textbf{chaînes fonctionnelles} qui enchaînent des fonctions et des échanges,
+        allouées au système ou aux acteurs : suffisant pour la preuve de concept.
+  \item Exigences non fonctionnelles écrites comme des \textbf{Constraints} Capella.
+  \item \textbf{Capella 7.0} ; \textbf{import automatique} voulu, l'ingénieur adapte ensuite le modèle.
+  \item \textbf{Mistral} en priorité ; budget école nul (offres gratuites), budget total 200 € TTC.
+  \item Exemple de consigne donné au cadrage : \emph{« Fais l'analyse système d'une munition téléopérée. »}
+\end{itemize}
+
+\subsection{Les quatre critères de réussite}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}c L L@{}}
+\toprule
+& \textbf{Critère} & \textbf{État au 16/10} \\
+\midrule
+1 & Le modèle SA se rouvre sans erreur dans Capella & Prouvé : 5 essais sur 5, 0 erreur (vrai LLM, Windows) \\
+2 & Chaque exigence est reliée à sa fonction source & Prouvé : 100 \% liées, 94 \% de liens justes quand la SA est donnée \\
+3 & Aucune écriture dans le modèle sans accord humain & Garanti par l'architecture et testé \\
+4 & Installation reproduite hors ECE par un tiers & \textcolor{rouge}{Pas encore fait} (validé seulement en CI) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{dire}
+« Thales modélise ses systèmes dans Capella avec la méthode ARCADIA. Le premier modèle, l'analyse système, est long
+à poser. Notre chaîne d'agents en propose un brouillon complet en moins de deux minutes ; l'ingénieur le corrige et
+le valide ; Capella le vérifie. »
+\end{dire}
+
+%=====================================================================
+\section{Les notions métier à maîtriser}
+%=====================================================================
+
+\subsection{ARCADIA et ses quatre couches}
+ARCADIA découpe la conception en quatre couches, de la plus abstraite à la plus concrète. Chacune répond à une
+question.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l l L l@{}}
+\toprule
+\textbf{Couche} & \textbf{Nom} & \textbf{Question} & \textbf{Projet} \\
+\midrule
+OA & Operational Analysis & Que doivent accomplir les utilisateurs, indépendamment de tout système ? & non \\
+\rowcolor{fond} SA & System Analysis & \textbf{Que doit faire le système} pour eux, vu de l'extérieur (boîte noire) ? & \textbf{oui} \\
+LA & Logical Architecture & Comment le système s'organise-t-il en composants logiques ? & non \\
+PA & Physical Architecture & Avec quels composants physiques (matériel, logiciel) ? & non \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+La SA décrit le système comme une \textbf{boîte noire} : on dit \emph{ce qu'il fait}, pas \emph{comment il est
+construit}. C'est le premier modèle technique, celui dont découlent les exigences système.
+
+\subsection{Les éléments d'une couche SA}
+Exemple fil rouge : un drone d'inspection de lignes électriques.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+\textbf{Élément} & \textbf{Définition simple} & \textbf{Exemple drone} \\
+\midrule
+Système & La boîte noire qu'on conçoit & Le drone \\
+Acteur & Ce qui est à l'extérieur et interagit avec le système & L'opérateur au sol \\
+Capacité & Une grande mission que le système permet & Inspecter une ligne électrique \\
+Fonction & Une action, nommée par un verbe à l'infinitif & Déterminer la position \\
+Décomposition & Une fonction principale découpée en sous-fonctions (2 niveaux) & Naviguer $\rightarrow$ Déterminer la position, Suivre la trajectoire \\
+Allocation & Qui réalise la fonction : le Système ou un acteur & Planifier la mission $\rightarrow$ Opérateur \\
+Échange fonctionnel & Une information qui passe d'une fonction à une autre & « Position » : Déterminer la position $\rightarrow$ Suivre la trajectoire \\
+Chaîne fonctionnelle & Un enchaînement fonctions + échanges qui réalise une capacité & Planifier $\rightarrow$ Suivre $\rightarrow$ Transmettre la vidéo $\rightarrow$ Afficher \\
+Exigence & Ce que le système doit faire, avec un critère & « Le système doit déterminer sa position à moins de 2 m près » \\
+Lien exigence-fonction & La fonction qui réalise l'exigence (« fonction source ») & REQ-001 $\rightarrow$ Déterminer la position \\
+Contrainte & Exigence non fonctionnelle : une qualité ou une limite & « Masse inférieure à 2 kg », allouée au Système \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\resizebox{\textwidth}{!}{\begin{tikzpicture}[
+  fct/.style={draw=bleu,very thick,rounded corners=3pt,fill=white,text width=2.6cm,minimum height=1cm,align=center,font=\small},
+  act/.style={draw=orange,very thick,rounded corners=3pt,fill=white,text width=2.6cm,minimum height=1cm,align=center,font=\small},
+  ech/.style={-{Stealth[length=2.5mm]},thick,marine},
+  lab/.style={font=\scriptsize,align=center}]
+\node[act] (plan) at (0,0) {Planifier\\la mission};
+\node[fct] (suivre) at (4.4,0) {Suivre la\\trajectoire};
+\node[fct] (trans) at (8.8,0) {Transmettre\\la vidéo};
+\node[act] (aff) at (13.2,0) {Afficher\\la vidéo};
+\node[fct] (pos) at (4.4,-2.3) {Déterminer\\la position};
+\draw[ech] (plan) -- node[lab,above]{Plan de\\mission} (suivre);
+\draw[ech] (suivre) -- node[lab,above]{Point\\atteint} (trans);
+\draw[ech] (trans) -- node[lab,above]{Flux\\vidéo} (aff);
+\draw[ech] (pos) -- node[lab,right]{Position} (suivre);
+\begin{scope}[on background layer]
+\node[draw=bleu!50,dashed,fill=fond,rounded corners,fit=(suivre)(trans)(pos),inner sep=10pt] (sys) {};
+\end{scope}
+\node[font=\small\bfseries,text=bleu,anchor=north] at (sys.south) {Système : le drone};
+\draw[rouge,very thick,-{Stealth}] (-1.5,1.6) -- node[above,font=\small,text=rouge]{Chaîne « Inspection » qui décrit la capacité « Inspecter une ligne électrique »} (14.7,1.6);
+\end{tikzpicture}}
+
+{\small\color{gris} En bleu, fonctions du Système ; en orange, fonctions de l'acteur Opérateur ; flèches : échanges fonctionnels.}
+\end{center}
+
+\subsection{Capella en deux minutes}
+\begin{itemize}
+  \item Outil open source (Eclipse) qui implémente ARCADIA ; Thales l'utilise en interne.
+  \item Un projet Capella contient principalement trois fichiers : \code{.capella} (le \textbf{modèle} : tous les éléments),
+        \code{.aird} (les \textbf{diagrammes} et la vue), \code{.afm} (les métadonnées et extensions déclarées).
+  \item Les exigences et leurs liens utilisent l'\textbf{add-on Requirements} (Requirements Viewpoint).
+  \item Capella possède des \textbf{règles de validation} (par exemple \emph{DCOM\_20} : un échange ne doit relier que des
+        fonctions feuilles). Notre outil fait appliquer ces règles par Capella lui-même, en ligne de commande
+        (\code{capellac}).
+  \item Capella n'a pas d'API web : on écrit le modèle avec la bibliothèque Python \textbf{capellambse}, puis on
+        l'importe dans l'espace de travail de l'ingénieur.
+\end{itemize}
+
+\subsection{Les trois scénarios d'entrée}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L L L@{}}
+\toprule
+& \textbf{L'ingénieur donne} & \textbf{L'outil produit} & \textbf{Exemple} \\
+\midrule
+S1 & Une consigne seule & Toute la SA, puis les exigences déduites & « Fais l'analyse système d'une munition téléopérée » \\
+\rowcolor{fond} S2 & Une liste d'exigences & La SA qui les réalise, les exigences reliées & 5 exigences de drone (\textbf{priorité, livrée en premier}) \\
+S3 & Un modèle SA existant & Le modèle complété, sans rien supprimer & Le modèle IFE privé de la moitié de ses fonctions \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%=====================================================================
+\section{L'architecture de la chaîne}
+%=====================================================================
+
+\subsection{Vue d'ensemble}
+\begin{center}
+\resizebox{\textwidth}{!}{\begin{tikzpicture}[
+  ia/.style={draw=bleu,very thick,fill=fond,rounded corners=3pt,text width=2.8cm,minimum height=1.1cm,align=center,font=\small},
+  code/.style={draw=marine,thick,fill=white,rounded corners=3pt,text width=2.8cm,minimum height=1.1cm,align=center,font=\small},
+  hum/.style={draw=vert,very thick,fill=vert!8,rounded corners=3pt,text width=2.8cm,minimum height=1.1cm,align=center,font=\small},
+  fl/.style={-{Stealth[length=2.4mm]},thick},
+  rt/.style={-{Stealth[length=2.4mm]},thick,rouge,dashed},
+  lab/.style={font=\scriptsize,fill=white,inner sep=1.5pt}]
+\node[code] (q) at (0,0) {Qualifier\\{\scriptsize code, SF1}};
+\node[ia] (sa) at (3.8,0) {Agent SA\\{\scriptsize IA, SF2}};
+\node[ia] (ex) at (7.6,0) {Agent Exigences\\{\scriptsize IA, SF2}};
+\node[code] (c) at (11.4,0) {Contrôle\\{\scriptsize code, SF3}};
+\node[hum] (v) at (11.4,-2.8) {Validation\\{\scriptsize ingénieur, SF4}};
+\node[code] (e) at (7.6,-2.8) {Export Capella\\{\scriptsize code, SF5}};
+\node[ia] (d) at (3.8,-2.8) {Agent documentaire\\{\scriptsize IA, SF5}};
+\node[code] (cap) at (7.6,-5.2) {Validation par Capella\\{\scriptsize capellac}};
+\draw[fl] (q) -- (sa); \draw[fl] (sa) -- (ex); \draw[fl] (ex) -- (c);
+\draw[fl] (c) -- node[lab,right]{rien de bloquant} (v);
+\draw[fl] (v) -- node[lab,above]{accord} (e);
+\draw[fl] (e) -- (d);
+\draw[fl] (e) -- (cap);
+\draw[rt] (c.north) -- (11.4,1.2) -- node[lab,above]{anomalie : correction ciblée (3 tours au plus)} (4.2,1.2) -- (4.2,0.6);
+\draw[rt] (v.east) -- (13.2,-2.8) -- (13.2,2.0) -- node[lab,above]{refus commenté de l'ingénieur} (3.4,2.0) -- (3.4,0.6);
+\begin{scope}[on background layer]
+\node[draw=gris,dashed,rounded corners,fit=(q)(sa)(ex)(c)(v)(e)(d)(cap),inner sep=12pt] (orch) {};
+\end{scope}
+\node[font=\small\bfseries,text=gris,anchor=north west] at ([yshift=-3pt]orch.south west) {Orchestrateur LangGraph (SF6, « agent SRD ») : graphe déterministe, piloté par le code};
+\end{tikzpicture}}
+\end{center}
+
+\begin{cle}[Le choix d'architecture à défendre]
+Seuls \textbf{trois maillons sont des IA} (agents SA, Exigences, documentaire). Tout ce qui \textbf{contrôle, décide ou
+écrit} est du code classique : qualification, contrôles, orchestration, export. Le flux est un \textbf{graphe fixe},
+pas une IA qui choisit la suite : aucun agent ne peut donc sauter la validation humaine.
+\end{cle}
+
+\subsection{Trois principes de sécurité}
+\begin{enumerate}
+  \item \textbf{Le LLM ne touche jamais au fichier Capella.} Il produit un JSON, vérifié par un schéma (pydantic) ;
+        c'est le code qui écrit le modèle avec capellambse.
+  \item \textbf{On écrit dans une copie.} Le modèle d'origine n'est jamais modifié, sauf « import direct » demandé
+        explicitement, après accord et sauvegarde complète du projet.
+  \item \textbf{Rien sans accord.} L'export n'est atteignable que depuis la validation humaine avec un accord ; le
+        nœud d'export le revérifie.
+\end{enumerate}
+
+\subsection{L'état partagé : le contrat entre agents}
+Tous les maillons lisent et écrivent un même objet, \code{EtatSRD} (fichier \code{sf3/etat.py}). Chaque élément a un
+identifiant à préfixe : \code{CAP-001}, \code{FCT-001}, \code{EXC-001}, \code{CHN-001}, \code{REQ-001}, \code{CTR-001}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L@{}}
+\toprule
+\textbf{Champ} & \textbf{Contenu} \\
+\midrule
+\code{scenario}, \code{besoin}, \code{titre} & S1, S2 ou S3 ; le texte de l'ingénieur ; le nom court du projet \\
+\code{capacites} & id, nom, fonctions impliquées \\
+\code{fonctions} & id, nom, \code{parent} (décomposition), \code{allouee\_a} (« Systeme » ou nom d'acteur) \\
+\code{echanges} & id, nom, fonction source, fonction cible \\
+\code{chaines} & id, nom, fonctions dans l'ordre, échanges parcourus, capacité illustrée \\
+\code{exigences} & id, nom, texte \\
+\code{liens} & paires (exigence, fonction source) \\
+\code{contraintes} & id, texte, exigence d'origine, éléments contraints (Système, capacité, chaîne, fonction) \\
+\code{decisions}, \code{journal} & accords et refus de l'ingénieur ; trace de chaque étape \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Chaque élément porte aussi \code{source} (« agent » ou « import ») et, s'il existe déjà dans Capella, son
+\code{uuid\_capella}.
+
+%=====================================================================
+\section{Les agents un par un}
+%=====================================================================
+
+\subsection{Qualifier (code, SF1)}
+\textbf{Entrée :} le message de l'ingénieur, ou un document déposé (PDF, Word, texte), ou un modèle Capella.\\
+\textbf{Rôle :} reconnaître le scénario. Des lignes avec « doit » ou des puces donnent S2 ; une phrase seule donne S1 ;
+un modèle donne S3. Les exigences fournies sont numérotées \code{REQ-001}, \code{REQ-002}... et l'agent Exigences
+devra garder ces numéros (traçabilité).\\
+\textbf{Sortie :} le cas qualifié (scénario, besoin, exigences fournies).
+
+\subsection{Agent SA (IA, SF2)}
+\textbf{Entrée :} le besoin, les exigences fournies, en S3 le modèle existant ; en correction, sa proposition
+précédente et la liste des anomalies.\\
+\textbf{Consignes principales du prompt} (\code{orchestration/prompts.py}) :
+\begin{itemize}
+  \item répondre uniquement en JSON, identifiants \code{FCT-001} (trois chiffres), références par identifiant ;
+  \item \textbf{4 à 10 fonctions principales}, des sous-fonctions quand une exigence vise un détail ;
+  \item fonctions nommées par un verbe à l'infinitif ; chaque exigence fonctionnelle réalisée par au moins une fonction ;
+  \item séparer fonctions du Système et fonctions des acteurs ; une interaction avec l'extérieur est un
+        \textbf{échange}, jamais une fonction « Échanger ... » ;
+  \item un échange relie deux \textbf{fonctions feuilles} (jamais une fonction décomposée) ;
+  \item chaque capacité est décrite par au moins une chaîne d'au moins deux fonctions ;
+  \item un titre de 2 à 5 mots (nom du projet Capella) ; ni LA ni PA.
+\end{itemize}
+\textbf{Sortie :}
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,rulecolor=\color{bleu}]
+{ "titre": "Drone d'inspection",
+  "capacites": [{"id": "CAP-001", "nom": "Inspecter une ligne électrique",
+                 "fonctions": ["FCT-001", "FCT-002", "FCT-005"]}],
+  "fonctions": [{"id": "FCT-001", "nom": "Déterminer la position",
+                 "parent": null, "allouee_a": "Systeme"},
+                {"id": "FCT-009", "nom": "Planifier la mission",
+                 "parent": null, "allouee_a": "Opérateur"}],
+  "echanges":  [{"id": "EXC-002", "nom": "Position",
+                 "source_fct": "FCT-001", "cible_fct": "FCT-002"}],
+  "chaines":   [{"id": "CHN-001", "nom": "Inspection", "capacite": "CAP-001",
+                 "fonctions": ["FCT-009", "FCT-002", "FCT-005", "FCT-006"]}] }
+\end{Verbatim}
+\textbf{Ce qu'on ne lui demande pas :} les échanges parcourus par chaque chaîne. Le code les déduit (les échanges qui
+relient deux fonctions de la chaîne). Les lui demander produisait des analyses démesurées de 100 à 200 fonctions
+dans 5 essais sur 13 ; depuis la déduction par le code, 0 sur 5.
+
+\subsection{Agent Exigences (IA, SF2)}
+\textbf{Entrée :} le besoin, les exigences fournies numérotées, la SA proposée, et un \textbf{catalogue} qui sépare les
+fonctions du Système (fonctions sources possibles) de celles des acteurs (à ne pas relier).\\
+\textbf{Consignes principales :}
+\begin{itemize}
+  \item reprendre \textbf{chaque exigence fournie mot pour mot}, avec son identifiant, sans en fusionner ni en omettre ;
+  \item séparer \textbf{exigences fonctionnelles} (ce que fait le système) et \textbf{non fonctionnelles} (qualité ou
+        limite : sûreté, taux de panne, masse, norme), qui deviennent des \textbf{contraintes} allouées à l'élément le
+        plus précis ;
+  \item relier chaque exigence à \textbf{une à trois fonctions du Système}, selon une méthode en 5 étapes : repérer ce
+        que l'exigence impose, choisir la fonction qui réalise l'action ou produit le résultat, jamais une fonction
+        d'acteur, préférer la sous-fonction la plus précise, ne pas relier « par précaution » ;
+  \item ajouter une exigence pour chaque point du besoin qu'aucune exigence fournie ne couvre.
+\end{itemize}
+\textbf{Sortie :}
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,rulecolor=\color{bleu}]
+{ "exigences":   [{"id": "REQ-001", "nom": "Précision de position",
+                   "texte": "Le système doit déterminer sa position avec une
+                             précision inférieure à 2 m."}],
+  "liens":       [{"exigence": "REQ-001", "fonction": "FCT-001"}],
+  "contraintes": [{"id": "CTR-001", "nom": "Masse", "texte": "...",
+                   "origine": "REQ-006", "elements": ["Systeme"]}] }
+\end{Verbatim}
+
+\subsection{Contrôle (code, SF3)}
+Le contrôle passe en deux temps.
+
+\textbf{1. Réparation automatique} (\code{sf3/reparation.py}) des écarts de forme sans ambiguïté, sans rappeler l'IA :
+texte autour du JSON, virgules en trop, \code{FCT-1} devenu \code{FCT-001}, fonction citée par son nom au lieu de son
+identifiant, \code{name} au lieu de \code{nom}, « System » au lieu de « Systeme », fonction d'une chaîne oubliée,
+exigence fournie légèrement reformulée rétablie mot pour mot. Chaque réparation est journalisée.
+
+\textbf{2. Contrôles} (\code{sf3/controles.py}), en trois niveaux :
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+\textbf{Niveau} & \textbf{Effet} & \textbf{Exemples d'anomalies} \\
+\midrule
+1. Structure & \textbf{Bloquant} : ne peut pas être écrit dans Capella & \code{REF\_INCONNUE} (référence à un élément inexistant), \code{DOUBLON\_ID}, \code{DECOMPOSITION\_CYCLIQUE}, \code{SA\_VIDE}, \code{CHAINE\_ECHANGE\_HORS} \\
+2. Traçabilité & Correction demandée ; l'ingénieur peut accepter s'il en reste & \code{EXIGENCE\_ORPHELINE} (sans fonction), \code{CAPACITE\_SANS\_CHAINE}, \code{ECHANGE\_FONCTION\_MERE} (règle Capella DCOM\_20), \code{EXIGENCE\_FOURNIE\_MODIFIEE}, \code{ELEMENT\_IMPORTE\_MODIFIE} (S3), \code{FONCTION\_ECHANGE} \\
+3. Sens métier & Revue humaine & La fonction choisie est-elle la bonne ? (fiche de relecture) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Chaque anomalie produit un \textbf{message de correction précis} renvoyé à l'agent responsable. Exemple (15/10) :
+au lieu de « l'échange touche une fonction décomposée », le message dit maintenant \emph{quel champ changer} et
+\emph{quelles sous-fonctions} conviennent. Résultat mesuré : de 0 démo sur 3 acceptée par Capella à 5 sur 5.
+
+\subsection{Orchestrateur (code, SF6, LangGraph)}
+\begin{itemize}
+  \item \textbf{Correction ciblée} : une anomalie sur une exigence ne relance que l'agent Exigences ; sinon les deux.
+  \item \textbf{Boucle bornée} : 3 tours de correction automatique au plus par cycle. S'il reste une anomalie bloquante :
+        échec ; s'il reste des anomalies de traçabilité : l'ingénieur tranche.
+  \item \textbf{Pause et reprise} : l'état est sauvegardé (SQLite) ; on peut décider plus tard sans relancer les IA.
+  \item \textbf{Journal et consommation} (SF7) : chaque appel enregistre ses tokens ; aucun coût caché.
+\end{itemize}
+
+\subsection{Validation humaine (SF4)}
+L'ingénieur voit la proposition complète, le schéma et les anomalies restantes regroupées. Il clique sur
+« Valider et exporter », ou « Demander une correction » avec un commentaire obligatoire : sa demande est
+transmise aux deux agents, et rappelée pendant les corrections automatiques suivantes. Une question (« oui ? ») n'est
+jamais prise pour un accord.
+
+\subsection{Export Capella et validation par Capella (code, SF5)}
+\begin{enumerate}
+  \item capellambse écrit l'état approuvé dans une \textbf{copie} du modèle : fonctions et décomposition, allocation,
+        échanges (avec leurs ports), capacités, chaînes, module d'exigences et liens « Fonction source », contraintes.
+  \item Le code \textbf{relit} la copie : tous les éléments présents, rien hors de la couche SA.
+  \item Sous Windows, \code{capellac} importe la copie dans l'espace de travail et lance la \textbf{validation de Capella}.
+        Seules les erreurs nouvelles comptent (le modèle IFE officiel en contient déjà 128).
+\end{enumerate}
+
+\subsection{Agent documentaire (IA, SF5)}
+\textbf{Entrée :} l'état approuvé. \textbf{Sortie :} trois blocs de prose en JSON (introduction, contexte et acteurs,
+description de chaque capacité). Le \textbf{code} écrit tout ce qui doit être exact : listes de fonctions, échanges,
+exigences mot pour mot avec leurs fonctions sources, contraintes, matrice de traçabilité, anomalies acceptées. Un
+paragraphe qui cite un identifiant inexistant est écarté. Si l'IA échoue, le document est produit sans prose.
+
+%=====================================================================
+\section{Un exemple complet : le drone d'inspection (S2)}
+%=====================================================================
+Entrée (\code{cas/definitions/drone\_s2\_provisoire.json}) : « Drone de surveillance autonome pour l'inspection de
+lignes électriques », et cinq exigences : position à moins de 2 m, suivi autonome de trajectoire, détection et
+évitement d'obstacle à plus de 20 m, vidéo en temps réel vers la station sol, retour au départ sous 20 \% de batterie.
+
+Résultat (réponses enregistrées du faux LLM, déroulé réel de la chaîne) : 2 capacités, 9 fonctions, 7 échanges,
+2 chaînes, 5 exigences, 7 liens ; 1 tour de correction ; 25 éléments créés dans Capella.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L l@{}}
+\toprule
+\textbf{ID} & \textbf{Fonction} & \textbf{Allouée à} \\
+\midrule
+FCT-001 & Déterminer la position & Système \\
+FCT-002 & Suivre la trajectoire planifiée & Système \\
+FCT-003 & Détecter les obstacles & Système \\
+FCT-004 & Éviter les obstacles & Système \\
+FCT-005 & Transmettre la vidéo & Système \\
+FCT-006 & Afficher la vidéo & Opérateur \\
+FCT-007 & Surveiller la batterie & Système \\
+FCT-008 & Revenir au point de départ & Système \\
+FCT-009 & Planifier la mission & Opérateur \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+\textbf{Exigence} & \textbf{Texte (mot pour mot)} & \textbf{Fonction(s) source} \\
+\midrule
+REQ-001 & Déterminer sa position avec une précision inférieure à 2 m & FCT-001 \\
+REQ-002 & Suivre une trajectoire planifiée de façon autonome & FCT-002 \\
+REQ-003 & Détecter un obstacle à plus de 20 m et l'éviter & FCT-003, FCT-004 \\
+REQ-004 & Transmettre la vidéo à la station sol en temps réel & FCT-005 \\
+REQ-005 & Revenir au point de départ si la batterie passe sous 20 \% & FCT-007, FCT-008 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Capacités et chaînes : \textbf{CAP-001 Inspecter une ligne électrique}, décrite par la chaîne \emph{Inspection}
+(Planifier la mission $\rightarrow$ Suivre la trajectoire $\rightarrow$ Transmettre la vidéo $\rightarrow$ Afficher la
+vidéo) ; \textbf{CAP-002 Assurer la sécurité du vol}, chaîne \emph{Retour de sécurité} (Surveiller la batterie
+$\rightarrow$ Revenir au point de départ).
+
+\subsection{Les fichiers produits}
+Tous dans \code{sorties/<run>/} :
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L@{}}
+\toprule
+\textbf{Fichier} & \textbf{Contenu} \\
+\midrule
+\code{proposition.md} & La proposition complète, réécrite à chaque pause (à relire avant de décider) \\
+\code{etat\_approuve.json} & L'état validé par l'ingénieur, avec les identifiants Capella \\
+\code{specification.md}, \code{.docx} & La spécification système (prose de l'agent documentaire + sections exactes) \\
+\code{<projet>/<projet>.capella}, \code{.aird}, \code{.afm} & La copie Capella, nommée d'après le titre (ex. \code{drone\_surveillance\_autonome\_<run>}) \\
+\code{consommation.json} & Nombre d'appels et tokens consommés \\
+\code{evaluation.json} & Rappel, précision, F1 face à la référence (si le cas en a une) \\
+\code{capella\_<étape>.log} & Sortie de Capella pendant l'import et la validation (Windows) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%=====================================================================
+\section{Les systèmes de référence}
+%=====================================================================
+Pour savoir si l'IA « fait bien », il faut comparer sa production à un modèle écrit par des experts. Aucun modèle
+Thales n'est utilisable (confidentialité) : on utilise des modèles \textbf{publics}, et seulement eux sont envoyés au LLM.
+
+\subsection{IFE : In-Flight Entertainment (divertissement à bord)}
+\begin{itemize}
+  \item \textbf{Ce que c'est :} le système de divertissement d'un avion de ligne (vidéo à la demande, audio, jeux, Wi-Fi,
+        carte du vol, téléphonie). C'est le \textbf{modèle d'exemple officiel de Capella}, construit par l'équipe
+        Capella elle-même.
+  \item \textbf{Contenu de sa SA :} 13 capacités, 43 fonctions (21 du Système), 41 échanges, 10 chaînes ; 4 acteurs
+        (Avion, Équipage de cabine, Opérateur au sol, Passager) ; aucune exigence.
+  \item \textbf{Particularités :} volontairement partiel (9 capacités vides, 5 chaînes marquées « [NOT DONE] »),
+        128 erreurs de validation Capella avant tout export.
+  \item \textbf{Usage :} \code{ife\_s1} (consigne seule, comparée au modèle complet) et \code{ife\_s3} (modèle privé de
+        50 \% de ses fonctions système, à compléter).
+\end{itemize}
+
+\subsection{AIDA : drone d'inspection d'avion}
+\begin{itemize}
+  \item \textbf{Ce que c'est :} un drone qui inspecte un avion de ligne au parking avant le vol (photos, détection
+        d'anomalies et de givre, rapport de mission), sous le contrôle d'un télépilote. Modèle de formation de
+        l'\textbf{IRT Saint Exupéry}, licence CC BY-SA 4.0, traduit en français par l'équipe.
+  \item \textbf{Contenu de sa SA :} 12 capacités, 22 fonctions (7 du Système, sans décomposition), 42 échanges,
+        3 chaînes ; 6 acteurs (Télépilote, Avion, Équipage, Contrôle aérien, Base de données de la compagnie,
+        Environnement) ; \textbf{27 vraies exigences système}.
+  \item \textbf{Limite :} dans AIDA, les exigences sont liées à la couche physique, jamais aux fonctions SA. L'équipe a
+        donc construit une \textbf{référence de liens} (17 exigences notées sur 27, validée par Simon le 25/09).
+  \item \textbf{Usage :} \code{aida\_s1}, \code{aida\_s2} (27 exigences, scénario prioritaire), \code{aida\_s3} (modèle
+        troué), et \code{aida\_liens} : SA complète donnée + 27 exigences, pour mesurer \textbf{l'agent Exigences seul}.
+\end{itemize}
+
+\subsection{Les cas de l'équipe}
+\begin{itemize}
+  \item \code{drone\_s2\_provisoire} : drone d'inspection de lignes électriques, 5 exigences inventées par l'équipe ;
+        c'est le cas de la démo. Pas de référence : relu à la main.
+  \item \code{drone\_s1\_tuteur} : la consigne donnée par le tuteur au cadrage (munition téléopérée). Revue humaine.
+\end{itemize}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l l L L@{}}
+\toprule
+\textbf{Cas} & \textbf{Scénario} & \textbf{Entrée} & \textbf{Comparé à} \\
+\midrule
+ife\_s1 & S1 & Une phrase de besoin & Modèle IFE officiel \\
+ife\_s3 & S3 & IFE privé de la moitié de ses fonctions système & Modèle IFE officiel \\
+aida\_s1 & S1 & Une phrase de besoin & SA d'AIDA \\
+aida\_s2 & S2 & 27 exigences d'AIDA & SA d'AIDA + liens de l'équipe \\
+aida\_s3 & S3 & AIDA privé de 3 fonctions système & SA d'AIDA \\
+aida\_liens & S3 & SA d'AIDA complète + 27 exigences & Liens de l'équipe \\
+drone\_s2\_provisoire & S2 & 5 exigences & Relecture humaine \\
+drone\_s1\_tuteur & S1 & Consigne du tuteur & Relecture humaine \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%=====================================================================
+\section{Mesurer la qualité}
+%=====================================================================
+
+\subsection{Rappel, précision, F1 en mots simples}
+On compare les éléments produits par l'IA à ceux de la référence.
+\begin{itemize}
+  \item \textbf{Rappel :} parmi ce que l'expert avait mis, quelle part l'IA a-t-elle retrouvée ?
+  \item \textbf{Précision :} parmi ce que l'IA a proposé, quelle part correspond à quelque chose chez l'expert ?
+  \item \textbf{F1 :} la moyenne des deux (moyenne harmonique), entre 0 et 1. Un F1 de 0,94 signifie que presque tout
+        est retrouvé et presque rien n'est inventé.
+\end{itemize}
+\textbf{Appariement :} deux fonctions « correspondent » si leurs noms se ressemblent assez (similarité de mots et de
+caractères, seuil 0,5, après suppression des accents et des mots vides), chacune appariée au plus une fois. On
+compare les fonctions du Système seulement. Pour les \textbf{liens}, un lien vers une sous-fonction compte pour la
+fonction de référence dont elle descend.
+
+\subsection{Le banc de mesure}
+\code{benchmark/graphe.py} fait passer un LLM par toute la chaîne, jusqu'à la pause humaine, sur chaque cas, et note :
+validation atteinte, appels, tokens, corrections, réparations, anomalies restantes, exigences liées, F1.
+
+\begin{attention}[{Méthode, leçon du 06/10}]
+Les résultats d'un LLM varient d'un essai à l'autre. Une série de 3 essais nous a fait conclure à tort qu'un
+changement ne dégradait rien, et deux séries lancées à 4 h d'écart ont fait croire à une chute du F1 (0,64 contre
+0,33) qui n'était que du bruit. Depuis : \textbf{5 essais par mesure} et un \textbf{témoin} (version précédente) relancé
+dans la même session. Le chiffre faux a été retiré.
+\end{attention}
+
+\subsection{Les résultats (codestral, offre gratuite Mistral)}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}L l l@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} & \textbf{Date} \\
+\midrule
+Essais qui atteignent la validation humaine (6 cas $\times$ 5) & 30 sur 30 & 06/10 \\
+F1 des liens, SA donnée (\code{aida\_liens}) & \textbf{0,94} & 06/10 \\
+Drone S2 jusqu'à la validation Capella & \textbf{5 sur 5, 0 erreur}, 79 à 122 s, 3 à 5 appels & 15/10 \\
+IFE S3 complété, validation Capella & 0 erreur nouvelle & 07/10 \\
+F1 fonctions, SA générée (AIDA S2) & \textcolor{rouge}{0,50} & 06/10 \\
+F1 liens, SA générée (AIDA S2) & \textcolor{rouge}{0,29} (de 0,15 à 0,56 selon l'essai) & 06/10 \\
+Choix du LLM : F1 liens codestral contre ministral-14b & 0,92 contre 0,48 & 25/09 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Comment lire ces chiffres :} l'agent Exigences est bon quand on lui donne une bonne SA (0,94). Quand l'IA
+construit elle-même la SA, elle ressemble à moitié à celle des experts (0,50), et les liens en souffrent (0,29).
+Nuance : plusieurs SA justes existent pour un même besoin ; une SA différente de la référence n'est pas forcément
+fausse. C'est le principal chantier.
+
+%=====================================================================
+\section{Les choix techniques en bref}
+%=====================================================================
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l l L@{}}
+\toprule
+\textbf{Besoin} & \textbf{Choix} & \textbf{Pourquoi} \\
+\midrule
+LLM & codestral (Mistral) & Consigne du tuteur ; gratuit ; meilleur F1 liens que ministral-14b (0,92 contre 0,48) ; mistral-small et large refusés par l'offre gratuite \\
+Orchestration & LangGraph & Graphe fixe, pause humaine native, reprise ; un framework d'agents autonomes pourrait contourner l'accord \\
+Écriture Capella & capellambse & Écrit un modèle valide sans passer par l'IA ; 5 copies sur 5 acceptées par Capella \\
+Validation & capellac & Capella n'a pas d'API web ; seule façon d'appliquer ses vraies règles \\
+Interface & Streamlit & Choix de confort assumé : équipe Python \\
+Schéma de données & pydantic & Un contrat unique et vérifié entre tous les maillons \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Version locale possible : \code{ollama-qwen} (LLM sur le poste, aucune donnée ne sort), moins performante.
+
+%=====================================================================
+\section{Ce qui reste à faire et perspectives}
+%=====================================================================
+\subsection{Reste à faire}
+\begin{enumerate}
+  \item \textbf{Qualité de la SA générée de zéro} (F1 0,50) : fixer un niveau cible avec le tuteur, améliorer les prompts
+        en mesurant chaque changement.
+  \item \textbf{Installation par une personne extérieure} (critère 4) : fiche prête (\code{docs/installation\_tiers.md}).
+  \item \textbf{Diagrammes} : la copie Capella n'en contient aucun ; l'ingénieur les crée.
+  \item \textbf{S3} : l'IA modifie parfois des éléments importés (signalé, non appliqué à l'export) ; noms « [NOT DONE] »
+        d'IFE à traiter.
+  \item \textbf{Import automatique} : testé sous Windows seulement ; ouverture manuelle sur Mac et Linux.
+\end{enumerate}
+
+\subsection{Perspectives raisonnables}
+\begin{itemize}
+  \item Un \textbf{3e modèle de référence} proche des projets Thales, fourni ou validé par le tuteur.
+  \item \textbf{Comparer d'autres LLM gratuits} sur les références (le banc existe).
+  \item Une \textbf{démonstration 100 \% locale} (Ollama) pour la confidentialité.
+  \item \textbf{Diagrammes simples} générés automatiquement, si la bibliothèque le permet.
+\end{itemize}
+
+%=====================================================================
+\section{Antisèche : questions probables et réponses}
+%=====================================================================
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\textwidth} >{\raggedright\arraybackslash}p{0.58\textwidth}@{}}
+\toprule
+\textbf{Question} & \textbf{Réponse} \\
+\midrule
+\endhead
+Qu'est-ce que la couche SA ? & Le système vu comme une boîte noire : ses missions (capacités), ses fonctions, ses échanges avec les acteurs ; ce qu'il fait, pas comment il est construit. \\
+Pourquoi seulement la SA ? & Cadrage du tuteur Thales : c'est la couche dont découlent les exigences système ; LA et PA viendraient ensuite. \\
+Combien d'agents IA ? & Trois : SA, Exigences, documentaire. L'orchestrateur est du code. \\
+Pourquoi l'orchestrateur n'est-il pas une IA ? & Pour garantir que personne ne contourne la validation humaine : le flux est fixe. \\
+Comment l'IA évite-t-elle de casser Capella ? & Elle n'écrit jamais dans Capella : elle produit un JSON vérifié, le code écrit une copie, Capella la valide. \\
+Que se passe-t-il si l'IA se trompe ? & Réparation automatique de la forme, puis jusqu'à 3 corrections ciblées ; l'ingénieur voit ce qui reste. \\
+Comment savez-vous que c'est juste ? & Comparaison à deux modèles publics d'experts (IFE, AIDA) : F1 liens 0,94 ; Capella accepte 5 modèles sur 5. \\
+Pourquoi le F1 de la SA est-il bas ? & Plusieurs SA justes existent ; la référence n'en est qu'une. C'est notre chantier principal. \\
+Pourquoi codestral ? & Mistral demandé, offre gratuite ; meilleur que ministral-14b ; les gros modèles sont hors offre gratuite. \\
+Et la confidentialité ? & Seuls des cas publics sont envoyés ; une version locale (Ollama) est branchée. \\
+Combien ça coûte ? & 0 € : 3 à 5 appels par essai, sur l'offre gratuite. \\
+Que reçoit l'ingénieur ? & Une copie Capella, la spécification en Word, l'état approuvé en JSON. \\
+Pourquoi pas de diagramme ? & capellambse n'écrit pas les diagrammes ; les éléments sont dans le modèle. \\
+\bottomrule
+\end{longtable}
+
+%=====================================================================
+\section{Glossaire}
+%=====================================================================
+\begin{description}[style=nextline,leftmargin=1.5cm,font=\bfseries\color{marine}]
+  \item[MBSE] Ingénierie système fondée sur les modèles plutôt que sur des documents.
+  \item[ARCADIA] Méthode MBSE de Thales, en quatre couches (OA, SA, LA, PA).
+  \item[Capella] Outil open source qui implémente ARCADIA.
+  \item[SA] System Analysis : le système vu de l'extérieur.
+  \item[Capacité] Grande mission que le système permet.
+  \item[Chaîne fonctionnelle] Enchaînement de fonctions et d'échanges qui réalise une capacité.
+  \item[Fonction feuille] Fonction sans sous-fonction ; seules elles portent des échanges et une allocation.
+  \item[Contrainte] Exigence non fonctionnelle (Constraint Capella).
+  \item[LLM] Grand modèle de langage (ici codestral, de Mistral).
+  \item[Agent] Un LLM avec un rôle, des consignes et un format de sortie précis.
+  \item[LangGraph] Bibliothèque qui enchaîne les étapes sous forme de graphe, avec pause et reprise.
+  \item[capellambse] Bibliothèque Python qui lit et écrit les modèles Capella.
+  \item[capellac] Capella en ligne de commande, sans fenêtre.
+  \item[F1] Score entre 0 et 1 qui combine rappel et précision.
+  \item[Faux LLM] Réponses enregistrées, pour tester ou faire la démo sans réseau.
+\end{description}
+
+\end{document}
