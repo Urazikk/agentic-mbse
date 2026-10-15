@@ -56,6 +56,21 @@ def charger(json_brut: str) -> tuple[EtatSRD | None, Rapport]:
         return None, Rapport(anos)
 
 
+def feuilles_sous(f: str, enfants: dict[str, list[str]]) -> list[str]:
+    """Fonctions feuilles descendant de f, dans l'ordre du modèle (une boucle de décomposition est ignorée)."""
+    feuilles, vus, pile = [], {f}, list(reversed(enfants.get(f, [])))
+    while pile:
+        g = pile.pop()
+        if g in vus:
+            continue
+        vus.add(g)
+        if enfants.get(g):
+            pile += reversed(enfants[g])
+        else:
+            feuilles.append(g)
+    return feuilles
+
+
 def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
               importe: EtatSRD | None = None, fournies: int | Sequence[str] = 0) -> Rapport:
     """importe : modèle d'entrée (S3), dont chaque élément doit être conservé par la proposition.
@@ -89,6 +104,11 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
     fct_ids = {f.id for f in etat.fonctions}
     echanges = {x.id: x for x in etat.echanges}
     meres = {f.parent for f in etat.fonctions if f.parent}
+    noms = {f.id: f.nom for f in etat.fonctions}
+    enfants: dict[str, list[str]] = {}
+    for f in etat.fonctions:
+        if f.parent:
+            enfants.setdefault(f.parent, []).append(f.id)
     req_ids = {r.id for r in etat.exigences}
     for c in etat.capacites:
         if not c.fonctions:
@@ -102,12 +122,17 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                 anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
             anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
-        # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée
-        for f in (x.source_fct, x.cible_fct):
+        # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée. Le message
+        # nomme l'extrémité à changer et les feuilles candidates : sans elles, codestral ne corrigeait jamais
+        # (15/10 : 5 anomalies inchangées sur 4 tours, 3 démos Drone S2 sur 3 refusées par Capella)
+        for champ, f in (("source_fct", x.source_fct), ("cible_fct", x.cible_fct)):
             if f in meres:
+                candidates = ", ".join(f"{c} « {noms[c]} »" for c in feuilles_sous(f, enfants))
                 anos.append(Anomalie("tracabilite", "ECHANGE_FONCTION_MERE", x.id,
-                                     f"{f} est décomposée : relie l'échange à celle de ses sous-fonctions qui "
-                                     "produit ou utilise l'information"))
+                                     f"{champ} = {f} « {noms.get(f, '?')} », fonction décomposée (Capella refuse "
+                                     f"l'échange, règle DCOM_20) : remplace {champ} par celle de ses sous-fonctions "
+                                     f"feuilles qui {'produit' if champ == 'source_fct' else 'utilise'} "
+                                     f"« {x.nom} » : {candidates}"))
     cap_ids = {c.id for c in etat.capacites}
     parents = {f.id: f.parent for f in etat.fonctions}
     for f in etat.fonctions:
