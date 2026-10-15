@@ -7,3 +7,9 @@ benchmark/resultats/
 sorties/
 .venv/
 .coverage
+
+# LaTeX : fichiers temporaires de compilation
+*.aux
+*.log
+*.out
+*.toc
