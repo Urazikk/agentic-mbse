@@ -104,3 +104,11 @@ def test_copie_renommee_se_recharge(tmp_path):
     assert "empty." not in aird and "drone_inspection_1.capella" in aird and "drone_inspection_1.afm" in aird
     m = capellambse.MelodyModel(str(copie))
     assert m.project.name == m.project.model_root.name == "Drone inspection" and len(m.sa.all_functions) == 1 + 4
+
+
+def test_echange_importe_sur_mere_reste_en_tracabilite():
+    """S3 : l'agent a décomposé l'extrémité d'un échange importé ; pas d'échec du run pour autant (IFE S3)."""
+    etat = ETAT.model_copy(deep=True)
+    etat.echanges[1].source = "import"
+    anos = [a for a in controler(etat).anomalies if a.code == "ECHANGE_FONCTION_MERE"]
+    assert [(a.element, a.niveau) for a in anos] == [("EXC-002", "tracabilite")]
