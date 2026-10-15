@@ -1,0 +1,6 @@
+cas,fournisseur,run,statut,duree_s,appels,tokens_entree,tokens_sortie,tokens_estimes,corrections,reparations,anomalies_nouvelles,anomalies_preexistantes,codes_anomalies,nb_fonctions,nb_exigences,exigences_liees,f1_capacites,f1_fonctions,f1_echanges,f1_liens,erreur
+aida_s2,codestral,1,a_valider,248.2,6,67476,29162,False,3,1,2,0,EXIGENCE_ORPHELINE x2,60,18,0.89,0.0,0.59,0.06,0.17,
+aida_s2,codestral,2,a_valider,261.3,6,63766,29733,False,3,0,12,0,EXIGENCE_FOURNIE_ABSENTE x2 ; EXIGENCE_FOURNIE_MODIFIEE x1 ; EXIGENCE_ORPHELINE x2 ; FONCTION_ORPHELINE x7,44,20,0.9,0.0,0.67,0.03,0.5,
+aida_s2,codestral,3,a_valider,184.7,5,47280,21474,False,2,1,0,0,,39,20,1.0,0.0,0.67,0.03,0.56,
+aida_s2,codestral,4,a_valider,263.5,6,57846,26878,False,3,0,13,0,BOUCLE x13,44,18,1.0,0.15,0.82,0.03,0.45,
+aida_s2,codestral,5,a_valider,222.0,6,46489,22380,False,2,0,0,0,,36,20,1.0,0.0,0.43,0.06,0.23,

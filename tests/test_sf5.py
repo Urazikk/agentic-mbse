@@ -34,7 +34,7 @@ def export_drone(tmp_path_factory):
 def test_export_relu_sans_erreur(export_drone):
     rap, _ = export_drone
     assert rap.ok, rap.erreurs
-    assert rap.crees == 9 + 6 + 2 + 2 + 5 and rap.repris == 0
+    assert rap.crees == 9 + 7 + 2 + 2 + 5 and rap.repris == 0
 
 
 def test_original_intact(export_drone):
@@ -418,7 +418,7 @@ def test_chaines_construites_par_leurs_echanges_et_capacites_impliquant_acteurs(
     rap, _ = export_drone
     m = capellambse.MelodyModel(rap.modele)
     inspection = m.by_uuid(rap.uuids["CHN-001"])
-    assert [x.uuid for x in inspection.involved_links] == [rap.uuids["EXC-001"], rap.uuids["EXC-004"]]
+    assert [x.uuid for x in inspection.involved_links] == [rap.uuids[x] for x in ("EXC-001", "EXC-007", "EXC-004")]
     impliques = {c.id: {x.name for x in m.by_uuid(rap.uuids[c.id]).involved_components}
                  for c in etat_drone().capacites}
     assert impliques == {"CAP-001": {"System", "Opérateur"}, "CAP-002": {"System"}}
@@ -439,4 +439,5 @@ def test_aller_retour_des_echanges_de_chaine(export_drone):
     x = extraire(rap.modele)
     nom = {e.id: e.nom for e in x.echanges}
     assert {ch.nom: [nom[i] for i in ch.echanges] for ch in x.chaines} == {
-        "Inspection": ["Plan de mission", "Flux vidéo"], "Retour de sécurité": ["Niveau batterie"]}
+        "Inspection": ["Plan de mission", "Point d'inspection atteint", "Flux vidéo"],
+        "Retour de sécurité": ["Niveau batterie"]}

@@ -1,0 +1,11 @@
+cas,fournisseur,run,statut,duree_s,appels,tokens_entree,tokens_sortie,tokens_estimes,corrections,reparations,anomalies_nouvelles,anomalies_preexistantes,codes_anomalies,nb_fonctions,nb_exigences,exigences_liees,f1_capacites,f1_fonctions,f1_echanges,f1_liens,erreur
+aida_s2,codestral,1,a_valider,151.9,5,41663,20034,False,2,0,0,0,,40,20,1.0,0.0,0.43,0.0,0.22,
+aida_s2,codestral,2,a_valider,162.3,6,50605,23342,False,3,0,3,0,CHAINE_SANS_ECHANGE x1 ; FONCTION_ECHANGE x2,37,23,1.0,0.0,0.59,0.0,0.55,
+aida_s2,codestral,3,a_valider,177.6,6,50609,24775,False,2,0,0,0,,43,22,1.0,0.0,0.43,0.03,0.21,
+aida_s2,codestral,4,a_valider,150.2,6,44147,21185,False,2,0,0,0,,29,22,1.0,0.0,0.46,0.0,0.32,
+aida_s2,codestral,5,a_valider,182.1,6,49838,24125,False,3,0,3,0,CHAINE_SANS_ECHANGE x3,36,20,1.0,0.0,0.59,0.03,0.15,
+drone_s2_provisoire,codestral,1,a_valider,21.6,2,4477,2796,False,0,0,0,0,,16,5,1.0,,,,,
+drone_s2_provisoire,codestral,2,a_valider,17.3,2,4142,2395,False,0,0,0,0,,14,5,1.0,,,,,
+drone_s2_provisoire,codestral,3,a_valider,58.1,6,18666,7761,False,3,0,1,0,ECHANGE_FONCTION_MERE x1,15,5,1.0,,,,,
+drone_s2_provisoire,codestral,4,a_valider,23.4,2,4808,2967,False,0,0,0,0,,18,5,1.0,,,,,
+drone_s2_provisoire,codestral,5,a_valider,16.9,2,4075,2374,False,0,0,0,0,,14,5,1.0,,,,,

@@ -58,8 +58,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   CAP/CHN/FCT contraints), produites par l'agent Exigences ; une anomalie sur une CTR relance cet agent seul.
   `Chaine.echanges` (06/10, cadrage du tuteur « chaînes qui appellent des fonctions et des échanges ») : IDs EXC
   parcourus par la chaîne, chacun reliant deux de ses fonctions. Déduits par le code, pas demandés à l'agent SA
-  (`reparation.deduire_echanges_de_chaine` : échanges reliant deux fonctions de la chaîne ; les demander faisait
-  tomber le F1 fonctions d'AIDA S2 de 0,64 à 0,33 sur 5 runs codestral, avec des SA de 100 fonctions).
+  (`reparation.deduire_echanges_de_chaine` : échanges reliant deux fonctions de la chaîne) et jamais montrés à l'agent
+  SA dans sa correction (`agent_sa`) : les lui demander ou les lui montrer donnait des SA de 100 à 200 fonctions
+  (AIDA S2, 5 runs sur 13, contre 0 sur 10 avant ; `docs/benchmark_2026-10-06/`).
   C'est le contrat entre tous les agents : le modifier avec prudence et mettre à jour les tests.
 - `sf3/controles.py` : contrôles niveau 1 structure (bloquant, dont `REF_INCONNUE` : une référence inexistante
   ne peut pas être écrite dans Capella) et niveau 2 traçabilité (correction
