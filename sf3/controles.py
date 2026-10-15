@@ -105,16 +105,13 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
         if x.source_fct == x.cible_fct:
             anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
         # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée. Bloquant
-        # depuis le 15/10 : en traçabilité, l'ingénieur pouvait valider et Capella rejetait la copie (Drone S2).
-        # Échange importé (S3) dont l'agent a décomposé une extrémité : reste en traçabilité, faute de mesure (IFE S3
-        # codestral du 06/10 : 33 cas sur 5 runs, jamais corrigés en 3 tours ; bloquant, ils donneraient un échec)
-        niveau = "tracabilite" if x.source == "import" else "structure"
+        # depuis le 15/10 : en traçabilité, l'ingénieur pouvait valider et Capella rejetait la copie (Drone S2)
         for f in (x.source_fct, x.cible_fct):
             if f in meres:
                 candidates = ", ".join(f"{c} {noms.get(c, '')}".strip()
                                        for c in feuilles_de([{"id": g.id, "parent": g.parent}
                                                              for g in etat.fonctions], f)[:8])
-                anos.append(Anomalie(niveau, "ECHANGE_FONCTION_MERE", x.id,
+                anos.append(Anomalie("structure", "ECHANGE_FONCTION_MERE", x.id,
                                      f"{f} est décomposée : relie l'échange à celle de ses sous-fonctions qui "
                                      f"produit ou utilise l'information ({candidates})"))
     cap_ids = {c.id for c in etat.capacites}

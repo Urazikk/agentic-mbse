@@ -112,8 +112,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   feuilles allouées (DWF_DC_09/15), ports suffixés de l'ID d'échange si deux échanges homonymes (I_19), échange
   relié à une fonction décomposée bloquant pour SF3 depuis le 15/10 (`ECHANGE_FONCTION_MERE`, DCOM_20 : en
   traçabilité, l'ingénieur validait et Capella rejetait la copie Drone S2 de codestral) ; rebranché par la réparation
-  quand la mère n'a qu'une sous-fonction feuille, sinon les feuilles candidates sont proposées à l'agent Exception S3 : échange importé
-  dont l'agent a décomposé une extrémité, resté en traçabilité (IFE S3 : 33 cas sur 5 runs, non mesuré en bloquant).
+  quand la mère n'a qu'une sous-fonction feuille, sinon les feuilles candidates sont proposées à l'agent.
 - `sf5/documentaire.py` (SF5, agent documentaire du sujet, 07/10) : nœud `agent_documentaire` après `export`, un
   appel sur l'état approuvé. Le LLM rédige la prose (introduction, contexte et acteurs, description de chaque
   capacité, `prompts.SYSTEME_DOCUMENTAIRE`) ; le code écrit les sections exactes (capacités et chaînes, fonctions,
@@ -267,7 +266,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (295 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (296 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
