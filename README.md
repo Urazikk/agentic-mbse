@@ -6,6 +6,21 @@ spécification système, sous le contrôle de l'ingénieur. PFE ECE Paris 2026, 
 Le LLM propose un JSON, le code le contrôle, l'ingénieur valide, et seul l'état approuvé est exporté.
 Le LLM ne touche jamais au modèle Capella.
 
+## Démarrage rapide (sans terminal)
+
+1. Télécharger le projet (**Code** > **Download ZIP** sur GitHub) et l'extraire. Il faut Python 3.12
+   (https://www.python.org/downloads/ ; Windows : cocher « Add python.exe to PATH »).
+2. Double-cliquer sur **`Lancer Agentic MBSE.bat`** (Windows) ou **`Lancer Agentic MBSE.command`** (macOS) :
+   le premier lancement installe tout (3 à 10 min, via `installer.ps1` / `installer.sh`), puis l'interface s'ouvre
+   dans le navigateur. Garder la fenêtre du lanceur ouverte : la fermer arrête l'application.
+3. Coller sa clé Mistral gratuite dans l'encart **Configurer l'accès au LLM** : elle est testée par un petit appel
+   puis enregistrée dans `.env` (« Continuer sans clé » garde le faux LLM ; « Changer de clé » dans le panneau de
+   gauche).
+4. Décrire le système ou coller ses exigences dans le chat, puis valider ou demander une correction.
+
+Guide pas à pas : [`docs/guide_demarrage.md`](docs/guide_demarrage.md). Installation en ligne de commande
+ci-dessous.
+
 ## Installation
 
 Prérequis : Python 3.11, 3.12 ou 3.13 (3.12 recommandé, https://www.python.org/downloads/) et git.
@@ -63,6 +78,9 @@ Le diagnostic affiche `[OK]`, `[!!]` (avertissement) ou `[KO]` (à corriger) pou
 dépendance et les clés API. Les tests ne demandent ni réseau ni clé.
 
 ## Clé API (LLM gratuit)
+
+Le plus simple : la coller dans l'interface (encart « Configurer l'accès au LLM » au premier lancement, puis
+« Changer de clé » dans le panneau de gauche), qui la teste et l'écrit dans `.env`. À la main :
 
 ```
 cp .env.exemple .env        # Windows : copy .env.exemple .env

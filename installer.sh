@@ -83,6 +83,11 @@ etape "Démo S2 hors ligne (faux LLM, accord automatique)"
 "$VENV_PY" -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord
 
 trap - ERR
+if [ -n "${AGENTIC_LANCEUR:-}" ]; then   # appelé par « Lancer Agentic MBSE.command » : l'interface s'ouvre ensuite
+    echo
+    echo "==> Installation terminée. La clé Mistral se colle dans l'interface (encart « Configurer l'accès au LLM »)."
+    exit 0
+fi
 cat <<'FIN'
 
 ==> Installation terminée.

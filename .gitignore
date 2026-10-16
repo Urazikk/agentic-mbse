@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .env
+.env.tmp
 benchmark/resultats/
 *_copie_spike/
 .pytest_cache/

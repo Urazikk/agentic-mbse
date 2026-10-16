@@ -258,6 +258,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`. Versions figées dans
   `constraints.txt` (`pip install -r requirements.txt -c constraints.txt`, vérifié le 29/09 sous 3.11, 3.12, 3.13
   et depuis un clone neuf) ; à régénérer volontairement (procédure en tête du fichier).
+  Clés en main (retours du mentor du 16/10, `docs/guide_demarrage.md`) : lanceurs double-clic `Lancer Agentic MBSE.bat`
+  (Windows, CRLF, `.gitattributes`) et `.command` (macOS, exécutable dans git) : installeur appelé au premier lancement
+  ou si `requirements.txt`/`constraints.txt` ont changé (copie témoin dans `.venv/installe/` ; `AGENTIC_LANCEUR=1`
+  abrège sa fin), puis `streamlit run` sans invite e-mail, navigateur ouvert. Clé API dans l'interface
+  (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans clé Mistral (ou « Changer de clé » dans la barre
+  latérale), appel de test `sf8.diagnostic.appel_test`, puis seule la ligne `MISTRAL_API_KEY` de `.env` réécrite (créé
+  depuis `.env.exemple`, commentaires et fins de ligne gardés, écriture atomique) ; clé jamais affichée (champ masqué,
+  messages d'erreur masqués) ; « Continuer sans clé » garde le faux LLM. Non testé sur un vrai Windows ni un vrai Mac.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
   annule le run précédent) : lint ruff (règles dans `pyproject.toml`, version figée), diagnostic, tests, démos S1, S2 et
   S3 avec le faux LLM. `.github/workflows/installation.yml` :
@@ -266,7 +274,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (292 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (308 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
