@@ -13,3 +13,6 @@ sorties/
 *.log
 *.out
 *.toc
+
+# Copies de travail des agents en parallèle
+.claude/worktrees/
