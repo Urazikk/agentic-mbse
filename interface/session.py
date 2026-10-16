@@ -14,6 +14,8 @@ import uuid
 import zipfile
 from collections.abc import Callable
 from langgraph.types import Command
+from benchmark.fournisseurs import resoudre
+from orchestration import prompts
 from orchestration.faux_llm import FauxLLM
 from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm
@@ -191,8 +193,11 @@ def _graphe(meta: dict, sortie: pathlib.Path, run_id: str, agents: bool = True):
     """agents=False : graphe pour lire l'état seulement (aucun nœud n'est exécuté), donc sans clé API."""
     cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
     llm = _llm(meta, run_id, cas) if agents else FauxLLM(reponses={})
+    # consignes personnalisées (commandes « / ») lues à chaque reprise : une consigne ajoutée pendant une pause
+    # vaut pour les corrections suivantes
     g = construire_graphe(llm, sortie / run_id, checkpointer=_points(sortie), modele=meta["modele"],
-                          en_place=meta.get("en_place", False))
+                          en_place=meta.get("en_place", False),
+                          consignes=prompts.lire_consignes(sortie / prompts.FICHIER_CONSIGNES))
     return g, cas, {"configurable": {"thread_id": run_id}}
 
 
@@ -331,8 +336,9 @@ def _mots(message: str) -> list[str]:
 
 
 def est_accord(message: str) -> bool:
-    """Une question (« oui ? », « c'est bon ? ») n'est jamais un accord : dans le doute, rien n'est écrit."""
-    if "?" in message:
+    """Une question (« oui ? », « c'est bon ? ») n'est jamais un accord : dans le doute, rien n'est écrit. Une
+    commande (« /sa ») non plus."""
+    if "?" in message or est_commande(message):
         return False
     mots = _mots(message)
     return bool(mots) and set(mots) <= MOTS_ACCORD and bool(set(mots) & MOTS_CLES_ACCORD)
@@ -341,7 +347,134 @@ def est_accord(message: str) -> bool:
 def est_politesse(message: str) -> bool:
     """« merci », « ok », « super » après la fin d'un run : pas de nouvelle analyse (ni d'appel au LLM) pour ça."""
     mots = _mots(message)
-    return bool(mots) and set(mots) <= MOTS_ACCORD | POLITESSE
+    return not est_commande(message) and bool(mots) and set(mots) <= MOTS_ACCORD | POLITESSE
+
+
+# Commandes « / » du chat (sur le modèle de Claude Code) : voir et compléter le contexte des agents. Reconnues avant
+# tout le reste : un message qui commence par « / » n'est jamais une analyse, ni un accord, ni un refus.
+AGENTS_COMMANDES = {
+    "sa": {"nom": "Agent SA", "systeme": "SYSTEME_SA",
+           "role": "Propose l'analyse système ARCADIA (couche SA seulement) : capacités, fonctions du Système et des "
+                   "acteurs sur deux niveaux, échanges fonctionnels et chaînes fonctionnelles. Il ne produit jamais "
+                   "de XML Capella : un JSON contrôlé par SF3, écrit dans Capella par le code après votre accord.",
+           "autres": [("Consigne de décomposition (CONSIGNE_NIVEAUX, scénarios S1 et S2)", prompts.CONSIGNE_NIVEAUX),
+                      ("Consigne du scénario S1 (consigne seule)", prompts.CONSIGNE_S1),
+                      ("Consigne du scénario S3 (modèle à compléter)", prompts.CONSIGNE_S3)]},
+    "exigences": {"nom": "Agent Exigences", "systeme": "SYSTEME_EXIGENCES",
+                  "role": "Reprend les exigences fournies, relie chaque exigence fonctionnelle à ses fonctions "
+                          "sources, fait des exigences non fonctionnelles des contraintes Capella et ajoute les "
+                          "points du besoin qu'aucune exigence fournie ne couvre.",
+                  "autres": [("Consigne du scénario S3 (exigences importées)", prompts.CONSIGNE_S3_EXIGENCES)]},
+    "documentaire": {"nom": "Agent documentaire", "systeme": "SYSTEME_DOCUMENTAIRE",
+                     "role": "Après l'export, rédige la prose de la Spécification Système (introduction, contexte et "
+                             "acteurs, description de chaque capacité) ; les listes exactes (fonctions, exigences, "
+                             "traçabilité) sont écrites par le code.",
+                     "autres": []},
+}
+ALIAS_COMMANDES = {"aide": "aide", "help": "aide", "": "aide", "sa": "sa", "exigences": "exigences",
+                   "exigence": "exigences", "req": "exigences", "documentaire": "documentaire", "doc": "documentaire"}
+AJOUT = re.compile(r"^(?:ajoute|ajouter|ajout|\+)\s*:?\s*(.*)$", re.I | re.S)
+REINITIALISER = re.compile(r"^(?:r[ée]initialiser?|r[ée]initialise|reset|d[ée]faut|par d[ée]faut)\s*$", re.I)
+NON_MESURE = ("Consigne personnalisée non mesurée par le benchmark (il utilise les consignes par défaut) : à faire "
+              "mesurer avant de la livrer par défaut.")
+AIDE = """**Commandes du chat**
+
+| Commande | Effet |
+|---|---|
+| `/aide` | cette liste |
+| `/sa` | contexte de l'agent SA : rôle, consignes, réglages |
+| `/exigences` | contexte de l'agent Exigences |
+| `/documentaire` | contexte de l'agent documentaire |
+| `/sa ajoute : <consigne>` | ajoute une consigne personnalisée à l'agent SA |
+| `/sa reinitialiser` | retire ses consignes personnalisées : retour aux consignes par défaut |
+
+`ajoute` et `reinitialiser` valent aussi pour `/exigences` et `/documentaire`.
+
+Une consigne personnalisée est ajoutée à la fin du prompt système de l'agent, pour les analyses lancées depuis \
+cette interface (et les corrections d'une proposition en pause). Elle est gardée d'une session à l'autre dans \
+`sorties/consignes_personnalisees.json`. Une commande n'est jamais une analyse ni une réponse à une proposition."""
+
+
+def est_commande(message: str) -> bool:
+    return message.lstrip().startswith("/")
+
+
+def _reglages(agent: str, llm: str, max_corrections: int) -> str:
+    if llm == "faux":
+        modele = "faux (réponses enregistrées, sans réseau ni clé)"
+    else:
+        try:
+            modele = f"{llm} (`{resoudre(llm).get('modele', llm)}`)"
+        except ValueError:
+            modele = llm
+    lignes = [f"- LLM : {modele}, choisi dans le panneau de gauche"]
+    if agent == "documentaire":
+        lignes.append("- Un seul appel après l'export, sans boucle de correction ; en cas d'échec, la spécification "
+                      "est écrite sans prose")
+    else:
+        lignes.append(f"- Tours de correction automatique : {max_corrections} par cycle (contrôles SF3), autant de "
+                      "demandes de correction de votre part")
+    if agent == "sa":
+        lignes.append("- Décomposition (S1 et S2) : deux niveaux, 4 à 10 fonctions principales et leurs "
+                      "sous-fonctions")
+    return "\n".join(lignes)
+
+
+def contexte_agent(agent: str, llm: str = "faux", max_corrections: int = 3,
+                   consignes: dict[str, list[str]] | None = None) -> dict:
+    """Réponse de « /sa », « /exigences » ou « /documentaire » : texte Markdown (rôle, réglages, consignes
+    personnalisées) et dépliants (titre, texte) des consignes par défaut."""
+    info = AGENTS_COMMANDES[agent]
+    propres = (consignes or {}).get(agent, [])
+    texte = (f"**{info['nom']}**\n\n{info['role']}\n\n**Réglages**\n{_reglages(agent, llm, max_corrections)}\n\n"
+             "**Consignes personnalisées**\n\n")
+    if propres:
+        texte += "\n".join(f"{i}. {c}" for i, c in enumerate(propres, 1))
+        texte += f"\n\nRetour aux consignes par défaut : `/{agent} reinitialiser`."
+    else:
+        texte += f"Aucune : consignes par défaut. Pour en ajouter une : `/{agent} ajoute : <consigne>`."
+    if agent != "documentaire":
+        texte += f"\n\n:material/warning: {NON_MESURE}"
+    depliants = [(f"Prompt système ({info['systeme']})", prompts.systeme(agent, consignes)), *info["autres"]]
+    return {"texte": texte, "depliants": depliants}
+
+
+def commande(message: str, llm: str = "faux", max_corrections: int = 3,
+             sortie: pathlib.Path | None = None) -> dict:
+    """Exécute une commande « / » du chat ; renvoie {"texte": Markdown, "depliants": [(titre, texte)]}. Ne lance
+    jamais le graphe : seul le fichier des consignes personnalisées peut changer."""
+    chemin = (sortie or SORTIE) / prompts.FICHIER_CONSIGNES
+    nom, _, reste = message.strip()[1:].partition(" ")
+    agent = ALIAS_COMMANDES.get(nom.strip().lower())
+    reste = reste.strip()
+    if agent is None:
+        return {"texte": f"Commande inconnue : `/{nom}`.\n\n{AIDE}", "depliants": []}
+    if agent == "aide":
+        return {"texte": AIDE, "depliants": []}
+    if not reste:
+        return contexte_agent(agent, llm, max_corrections, prompts.lire_consignes(chemin))
+    agent_nomme = "l'a" + AGENTS_COMMANDES[agent]["nom"][1:]   # « l'agent SA »
+    if ajout := AJOUT.match(reste):
+        consigne = " ".join(ajout.group(1).split())
+        if not consigne:
+            return {"texte": f"Consigne vide. Syntaxe : `/{agent} ajoute : <consigne>`.", "depliants": []}
+        toutes = prompts.ajouter_consigne(chemin, agent, consigne)
+        texte = (f"Consigne ajoutée à {agent_nomme} ({len(toutes)} consigne(s) "
+                 f"personnalisée(s)) : « {consigne} »\n\nElle vaut pour les prochains appels de l'agent ; "
+                 f"`/{agent}` pour la relire, `/{agent} reinitialiser` pour revenir aux consignes par défaut.")
+        if agent != "documentaire":
+            texte += f"\n\n:material/warning: {NON_MESURE}"
+        return {"texte": texte, "depliants": []}
+    if REINITIALISER.match(reste):
+        n = prompts.reinitialiser_consignes(chemin, agent)
+        texte = (f"{n} consigne(s) personnalisée(s) retirée(s) : {agent_nomme} "
+                 "reprend ses consignes par défaut." if n else
+                 f"L{agent_nomme[1:]} n'avait aucune consigne personnalisée : consignes par "
+                 "défaut.")
+        return {"texte": texte, "depliants": []}
+    return {"texte": f"Je n'ai pas compris `{reste}` après `/{agent}`. Syntaxes : `/{agent}`, "
+                     f"`/{agent} ajoute : <consigne>`, `/{agent} reinitialiser` (`/aide` pour toutes les commandes).",
+            "depliants": []}
 
 
 def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_corrections: int = 3,

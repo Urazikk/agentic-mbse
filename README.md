@@ -159,6 +159,13 @@ finies par un niveau (« Temps de réaction : < 3,5 s : Critique ») et les para
 identifiant (« EX-12 ... », gardé) deviennent les exigences (S2), le reste le besoin ; sans exigence, consigne seule (S1). Le texte extrait est visible sous le message.
 Un PDF scanné (sans texte), un ancien .doc ou un document de plus de 60 000 caractères est refusé avec un
 message clair. Le contenu part au LLM comme un message tapé : cas publics uniquement.
+**Commandes `/`** (comme dans Claude Code) : `/aide` les liste ; `/sa`, `/exigences` et `/documentaire` montrent
+le contexte de l'agent (rôle, réglages, prompt système et consignes dans un dépliant) ; `/sa ajoute : <consigne>`
+ajoute une consigne personnalisée à la fin de son prompt système, `/sa reinitialiser` revient aux consignes par
+défaut (de même pour `/exigences` et `/documentaire`). Les consignes sont gardées dans
+`sorties/consignes_personnalisees.json` (hors git) et valent pour les analyses lancées depuis l'interface ;
+`run.py` et le benchmark gardent les consignes par défaut : une consigne personnalisée n'est pas mesurée. Une
+commande n'est jamais une analyse ni une réponse à une proposition en pause.
 Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella

@@ -127,7 +127,14 @@ def pour_llm(etat: dict, champs: tuple[str, ...]) -> dict:
                 for e in etat.get(k, [])] for k in champs}
 
 
-def agent_sa(etat: EtatGraphe, llm) -> dict:
+def _consignes_appliquees(agent: str, consignes: dict[str, list[str]] | None) -> list[str]:
+    """Ligne de journal quand des consignes personnalisées de l'ingénieur s'ajoutent au prompt (trace du run)."""
+    n = len([c for c in (consignes or {}).get(agent, []) if c.strip()])
+    sf = {"sa": "SF2 : agent SA", "exigences": "SF2 : agent Exigences"}.get(agent, "SF5 : agent documentaire")
+    return [f"{sf} : {n} consigne(s) personnalisée(s) de l'ingénieur appliquée(s)"] if n else []
+
+
+def agent_sa(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = None) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
         precedent = pour_llm(etat["etat"], CHAMPS_SA)
@@ -137,25 +144,27 @@ def agent_sa(etat: EtatGraphe, llm) -> dict:
             if isinstance(ch, dict):
                 ch.pop("echanges", None)
     existant = pour_llm(etat["importe"], CHAMPS_SA) if etat.get("importe") else None
-    msg = [SystemMessage(prompts.SYSTEME_SA),
+    msg = [SystemMessage(prompts.systeme("sa", consignes)),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
     texte, conso = appeler(llm, msg, "SA")
     return {"sortie_sa": texte, "consommation": [conso],
-            "journal": ["SF2 : agent SA"] + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
+            "journal": ["SF2 : agent SA"] + _consignes_appliquees("sa", consignes)
+            + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
 
 
-def agent_exigences(etat: EtatGraphe, llm) -> dict:
+def agent_exigences(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = None) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
         precedent = pour_llm(etat["etat"], CHAMPS_EXIGENCES)
     # S3 : exigences, liens et contraintes du modèle d'entrée, sans quoi l'agent les perd ou réutilise leurs IDs
     existant = pour_llm(etat["importe"], CHAMPS_EXIGENCES) if etat.get("importe") else None
-    msg = [SystemMessage(prompts.SYSTEME_EXIGENCES),
+    msg = [SystemMessage(prompts.systeme("exigences", consignes)),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
                                                       precedent, existant))]
     texte, conso = appeler(llm, msg, "EXIGENCES")
     return {"sortie_exigences": texte, "consommation": [conso],
-            "journal": ["SF2 : agent Exigences"] + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
+            "journal": ["SF2 : agent Exigences"] + _consignes_appliquees("exigences", consignes)
+            + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
 
 
 # SF3 : contrôler liens et incohérences
@@ -308,7 +317,8 @@ def specification_markdown(srd: EtatSRD, anomalies: list[dict] | None = None) ->
 
 
 # SF5 : agent documentaire (Spécification Système rédigée)
-def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path) -> dict:
+def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
+                       consignes: dict[str, list[str]] | None = None) -> dict:
     """Après l'export : réécrit specification.md, et l'écrit aussi en Word (specification.docx), avec la prose de
     l'agent documentaire autour des sections exactes écrites par le code (sf5.documentaire). Sur l'état
     approuvé seulement ; un seul appel, sans boucle. Si le LLM échoue, la spécification garde les sections
@@ -318,7 +328,8 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path) -> dict:
     if not etat.get("etat") or not spec.exists():
         return {}
     srd = EtatSRD.model_validate(etat["etat"])
-    msg = [SystemMessage(prompts.SYSTEME_DOCUMENTAIRE), HumanMessage(documentaire.message_utilisateur(srd))]
+    msg = [SystemMessage(prompts.systeme("documentaire", consignes)),
+           HumanMessage(documentaire.message_utilisateur(srd))]
     redacteur = getattr(llm, "model_name", None) or getattr(llm, "model", None) or llm._llm_type
     maj: dict[str, Any] = {}
     try:
@@ -340,7 +351,7 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path) -> dict:
     if not journal:
         journal = [f"SF5 : agent documentaire : spécification rédigée ({n} paragraphe(s) sur "
                    f"{2 + len(srd.capacites)})"]
-    journal += [f"SF5 : agent documentaire : {x}" for x in notes]
+    journal += [f"SF5 : agent documentaire : {x}" for x in notes] + _consignes_appliquees("documentaire", consignes)
     return maj | {"journal": journal}
 
 
