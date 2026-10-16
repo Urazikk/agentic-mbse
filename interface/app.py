@@ -6,6 +6,8 @@ avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). S
 « Valider et exporter » vaut accord et déclenche l'export ; « Demander une correction » ouvre un commentaire
 transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, tout autre message est un refus.
 Rien n'est écrit sans accord.
+Commandes « / » (/aide, /sa, /exigences, /documentaire) : contexte des agents et consignes personnalisées, réponse
+en bulle sans lancer le graphe (session.commande).
 Le run courant est noté dans l'adresse de la page (?run=...) : après un rechargement, la conversation reprend
 sur lui ; un run interrompu (page rechargée, message envoyé pendant le travail des agents) est poursuivi.
 """
@@ -32,7 +34,8 @@ st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:
 ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénario S1) ou collez ses exigences, "
            "une par ligne (« - Le système doit ... », scénario S2), ou déposez un document (PDF, Word) qui les "
            "contient. Vous pouvez aussi partir d'un cas prêt dans le panneau de gauche. Je propose l'analyse "
-           "système (SA) et les exigences reliées à leurs fonctions ; rien n'est écrit sans votre accord.")
+           "système (SA) et les exigences reliées à leurs fonctions ; rien n'est écrit sans votre accord. "
+           "`/aide` liste les commandes pour voir ou compléter les consignes des agents.")
 STYLE = pathlib.Path(__file__).with_name("style.css")
 LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" '
         'stroke="#7FC4EE" stroke-width="2"><rect x="3" y="3" width="10" height="8" rx="2"/>'
@@ -49,14 +52,16 @@ ACCEPTEES = "anomalie(s) acceptée(s) à la validation"   # ligne du journal de 
 
 
 def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False,
-         fichiers: list[str] | None = None, extrait: str = "") -> None:
+         fichiers: list[str] | None = None, extrait: str = "", depliants: list | None = None) -> None:
     """Ajoute un message ; avec run_id, la bulle affiche l'état du run à ce moment (proposition ou export).
     dicte : message transcrit depuis le micro (mention sous la bulle). fichiers, extrait : documents déposés et
-    texte qui en a été tiré (dépliant sous la bulle : on voit ce que les agents ont reçu)."""
+    texte qui en a été tiré (dépliant sous la bulle : on voit ce que les agents ont reçu). depliants : (titre, texte)
+    affichés repliés sous la bulle (consignes d'un agent, commandes « / »)."""
     etapes = st.session_state.pop("etapes", []) if role == "assistant" else []
     st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
                                       "vue": session.lire(run_id) if run_id else None, "dicte": dicte,
-                                      "fichiers": fichiers or [], "extrait": extrait})
+                                      "fichiers": fichiers or [], "extrait": extrait,
+                                      "depliants": [list(d) for d in depliants or []]})
 
 
 def noter_run(run_id: str) -> None:
@@ -391,6 +396,9 @@ for i, m in enumerate(messages):
         if m["texte"]:
             st.markdown(m["texte"])
         mentions(m.get("dicte", False), m.get("fichiers"), m.get("extrait", ""))
+        for titre, contenu in m.get("depliants", []):
+            with st.expander(titre):
+                st.text(contenu)
         if m.get("etapes"):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
@@ -398,6 +406,14 @@ for i, m in enumerate(messages):
             afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier, run_id=m["run_id"])
             if i == dernier and m["vue"]["en_pause"]:
                 decision = boutons_decision(run_courant, i)
+
+# Commande « / » (/aide, /sa, /exigences, /documentaire) : traitée avant tout le reste, sans lancer le graphe ; jamais
+# une analyse ni une décision, même pendant une pause (la proposition attend toujours la réponse de l'ingénieur)
+if message and session.est_commande(message):
+    dire("user", message, dicte=dicte)
+    reponse = session.commande(message, llm, max_corr)
+    dire("assistant", reponse["texte"], depliants=reponse["depliants"])
+    st.rerun()
 
 # Run interrompu (page rechargée ou message envoyé pendant le travail des agents) : il est poursuivi. Un message
 # arrivé pendant ce travail n'est jamais pris pour une décision : l'ingénieur n'a pas encore vu la proposition.

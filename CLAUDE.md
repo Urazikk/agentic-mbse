@@ -251,6 +251,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;
   propositions précédentes en résumé ; copie Capella téléchargée en zip ; aucune police téléchargée (Google Fonts
   retiré : seul appel sortant, le LLM) ; sélecteurs CSS react-aria de Streamlit 1.64.
+  Commandes `/` du chat (16/10, retour du mentor, `docs/retours_mentor_2026-10-16.md` section 2) : `session.commande`,
+  traitée avant tout le reste (jamais une analyse, ni un accord ou un refus, même pendant une pause ; aucun graphe
+  lancé) : `/aide`, `/sa`, `/exigences`, `/documentaire` (rôle, réglages LLM et tours de correction, prompts dans
+  des dépliants), `/<agent> ajoute : <consigne>`, `/<agent> reinitialiser`. Consignes personnalisées dans
+  `sorties/consignes_personnalisees.json` (`prompts.lire_consignes`, `ajouter_consigne`, `reinitialiser_consignes` ;
+  fichier retiré quand il n'en reste aucune), ajoutées à la fin du prompt système par `prompts.systeme(agent,
+  consignes)` et passées au graphe par `construire_graphe(consignes=...)` depuis l'interface seulement (relues à
+  chaque reprise ; ligne de journal quand elles s'appliquent) : sans consigne, prompts identiques ; `run.py` et le
+  benchmark gardent les consignes par défaut (avertissement « non mesurée par le benchmark » dans `/sa` et
+  `/exigences`). Tests : `tests/test_commandes.py`.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
   libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
