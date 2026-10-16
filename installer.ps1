@@ -103,6 +103,10 @@ Lancer $VenvPy @("-m", "orchestration.run", "--cas", "cas/definitions/drone_s2_p
                  "--llm", "faux", "--auto", "accord")
 
 Write-Host ""
+if ($env:AGENTIC_LANCEUR) {   # appelé par « Lancer Agentic MBSE.bat » : l'interface s'ouvre ensuite
+    Write-Host "==> Installation terminée. La clé Mistral se colle dans l'interface (encart « Configurer l'accès au LLM »)."
+    exit 0
+}
 Write-Host "==> Installation terminée."
 Write-Host ""
 Write-Host "Prochaines étapes :"

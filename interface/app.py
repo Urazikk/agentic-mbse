@@ -26,11 +26,11 @@ from contextlib import nullcontext
 import streamlit as st
 from dotenv import dotenv_values
 from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT, resoudre
-from interface import document, session, voix
+from interface import cle_api, document, session, voix
 
 # Une clé ajoutée à .env est prise en compte sans redémarrer ; une valeur vide de .env (« MISTRAL_API_KEY= » du
 # modèle .env.exemple) n'efface pas une clé exportée dans le terminal
-for _cle, _valeur in dotenv_values(session.RACINE / ".env").items():
+for _cle, _valeur in dotenv_values(cle_api.ENV).items():
     if _valeur:
         os.environ[_cle] = _valeur
 st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:", layout="wide")
@@ -331,6 +331,45 @@ def cle_disponible(nom: str) -> bool:
     return cle is None or bool(os.getenv(cle))
 
 
+def configurer_acces() -> None:
+    """Encart « Configurer l'accès au LLM » : au premier lancement sans clé Mistral, ou à la demande (« Changer de
+    clé »). La clé collée est testée par un petit appel, puis écrite dans .env ; elle n'est jamais réaffichée.
+    « Continuer sans clé » garde le faux LLM (réponses enregistrées)."""
+    with st.container(border=True, key="config_llm"):
+        st.markdown("#### :material/key: Configurer l'accès au LLM")
+        st.markdown("Les agents utilisent Mistral (offre gratuite). Une clé API suffit, à créer une fois :")
+        st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(cle_api.ETAPES, 1)))
+        st.link_button("Ouvrir la console Mistral", cle_api.CONSOLE, icon=":material/open_in_new:")
+        st.text_input("Clé API Mistral", type="password", key="cle_api", autocomplete="off",
+                      placeholder="Collez la clé ici", help="Enregistrée dans le fichier .env de ce poste, "
+                      "jamais affichée ni envoyée ailleurs qu'à Mistral")
+        gauche, droite = st.columns(2)
+        tester = gauche.button("Tester et enregistrer", key="tester_cle", type="primary",
+                               icon=":material/check:", width="stretch")
+        libelle = "Annuler" if cle_api.configuree() else "Continuer sans clé (faux LLM)"
+        if droite.button(libelle, key="sans_cle", width="stretch"):
+            st.session_state.config_fermee = True
+            st.session_state.pop("config_ouverte", None)
+            st.rerun()
+        if tester:
+            with st.spinner("Appel de test à Mistral..."):
+                ok, message = cle_api.enregistrer(st.session_state.get("cle_api", ""))
+            if ok:
+                st.session_state.update(config_fermee=True, cle_enregistree=message, llm_par_defaut=True,
+                                        effacer_cle=True)
+                st.session_state.pop("config_ouverte", None)
+                st.rerun()
+            st.error(f"Clé non enregistrée : {message}.")
+        st.caption("Sans clé, le LLM « faux » rejoue des réponses enregistrées : utile pour découvrir l'outil. "
+                   "La clé peut être changée plus tard depuis le panneau de gauche.")
+
+
+# Accès au LLM : clé enregistrée au tour précédent, champ vidé avant sa création ; LLM par défaut sélectionné
+if st.session_state.pop("effacer_cle", False):
+    st.session_state["cle_api"] = ""
+if st.session_state.pop("llm_par_defaut", False):
+    st.session_state["llm"] = PAR_DEFAUT
+
 with st.sidebar:
     logo = base64.b64encode(LOGO.encode()).decode()
     st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div>'
@@ -354,6 +393,9 @@ with st.sidebar:
              "ou rouvrir le projet")
     chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
+    if st.button("Changer de clé" if cle_api.configuree() else "Configurer la clé API", key="changer_cle",
+                 icon=":material/key:"):
+        st.session_state.config_ouverte = True
     st.header("Cas prêts")
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
@@ -463,6 +505,10 @@ if accueil:
             'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
             '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span>'
                                                 '</div>' for c, t, d in SCENARIOS) + '</div>')
+if st.session_state.get("config_ouverte") or not (cle_api.configuree() or st.session_state.get("config_fermee")):
+    configurer_acces()
+if enregistree := st.session_state.pop("cle_enregistree", None):
+    st.success(enregistree)
 for cle_erreur in ("erreur_dictee", "erreur_document"):
     if erreur := st.session_state.pop(cle_erreur, None):
         st.error(erreur)
