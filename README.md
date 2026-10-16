@@ -159,6 +159,11 @@ finies par un niveau (« Temps de réaction : < 3,5 s : Critique ») et les para
 identifiant (« EX-12 ... », gardé) deviennent les exigences (S2), le reste le besoin ; sans exigence, consigne seule (S1). Le texte extrait est visible sous le message.
 Un PDF scanné (sans texte), un ancien .doc ou un document de plus de 60 000 caractères est refusé avec un
 message clair. Le contenu part au LLM comme un message tapé : cas publics uniquement.
+**Historique** : en haut du panneau de gauche, « Nouvelle analyse » et les 20 dernières analyses, par jour, avec
+leur titre (titre du projet, sinon début du besoin) et leur statut (en pause, exporté, refusé, échec,
+interrompu). Un clic rouvre l'analyse sans rappeler le LLM : conversation, proposition, décision et fichiers
+produits ; une proposition en pause reste à valider. « Cette analyse » permet de la renommer ou de la supprimer
+(après confirmation ; seuls ses fichiers dans `sorties/` sont effacés, une sauvegarde d'import direct est gardée).
 Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella

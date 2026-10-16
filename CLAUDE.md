@@ -251,6 +251,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;
   propositions précédentes en résumé ; copie Capella téléchargée en zip ; aucune police téléchargée (Google Fonts
   retiré : seul appel sortant, le LLM) ; sélecteurs CSS react-aria de Streamlit 1.64.
+  Historique (16/10, retours du mentor §3) : barre latérale « Historique », bouton « Nouvelle analyse » et les 20
+  analyses les plus récentes regroupées par jour (`session.lister_runs` : id, date de la dernière étape, titre =
+  renommage, sinon `EtatSRD.titre`, sinon début du besoin ; scénario ; statut en pause, exporté, export incomplet,
+  refusé, échec, interrompu ; run aux fichiers partiels ou corrompus ignoré). Conversation de chaque run enregistrée
+  (`sorties/reprise/<id>_conversation.json`, `session.enregistrer_conversation`, à chaque réponse) ; un clic rouvre
+  l'analyse par le même chemin que `?run=` (`session.conversation` : bulles, propositions, décisions, fichiers ;
+  reconstituée depuis le cas pour un run de `run.py` ; état actuel ajouté si le run a avancé ailleurs). Ouvrir
+  n'appelle jamais le LLM : un run en pause reste décidable, un run interrompu attend « Réessayer ». Renommer
+  (`session.renommer`, champ `titre` des paramètres) ; supprimer après confirmation (`session.supprimer` : paramètres,
+  cas, conversation, état SQLite et `sorties/<id>`, sauf les sauvegardes d'import direct `sauvegarde_*`).
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
   libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
@@ -266,7 +276,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (292 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (298 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

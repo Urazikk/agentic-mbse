@@ -8,6 +8,8 @@ transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, 
 Rien n'est écrit sans accord.
 Le run courant est noté dans l'adresse de la page (?run=...) : après un rechargement, la conversation reprend
 sur lui ; un run interrompu (page rechargée, message envoyé pendant le travail des agents) est poursuivi.
+Historique (barre latérale) : les analyses passées ; un clic en rouvre une par le même mécanisme (?run=...), avec
+sa conversation enregistrée (sorties/reprise/<id>_conversation.json), sans rappeler les agents.
 """
 from __future__ import annotations
 import base64
@@ -43,7 +45,7 @@ SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je d
                                                   "le PDF ou le Word qui les contient."),
              ("S3", "Compléter un modèle", "Cas prêts aida_s3 et ife_s3 dans le panneau de gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
-           "« Nouvelle conversation » repart de zéro.")
+           "« Nouvelle analyse » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
 ACCEPTEES = "anomalie(s) acceptée(s) à la validation"   # ligne du journal de l'export (noeuds.export)
 
@@ -57,22 +59,41 @@ def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = Fa
     st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
                                       "vue": session.lire(run_id) if run_id else None, "dicte": dicte,
                                       "fichiers": fichiers or [], "extrait": extrait})
+    if role == "assistant":   # une réponse clôt un échange : la conversation du run est enregistrée
+        enregistrer()
+
+
+def enregistrer() -> None:
+    """Conversation du run courant (depuis le message qui l'a lancé), relue depuis l'historique."""
+    if run_id := st.session_state.get("run_id"):
+        debut = st.session_state.setdefault("debuts", {}).get(run_id, 1)
+        session.enregistrer_conversation(run_id, st.session_state.messages[debut:])
 
 
 def noter_run(run_id: str) -> None:
-    """Run courant, gardé dans la session et dans l'adresse de la page (reprise après rechargement)."""
+    """Run courant, gardé dans la session et dans l'adresse de la page (reprise après rechargement). Sa
+    conversation commence au message de l'ingénieur qui vient de le lancer."""
     st.session_state.run_id = run_id
     st.query_params["run"] = run_id
+    st.session_state.setdefault("debuts", {})[run_id] = len(st.session_state.messages) - 1
+    enregistrer()
 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "texte": ACCUEIL}]
     repris = st.query_params.get("run")
-    etat_repris = session.etat_run(repris) if repris else "inconnu"
-    if etat_repris != "inconnu":   # page rechargée : on retrouve le run
+    try:
+        etat_repris = session.etat_run(repris) if repris else "inconnu"
+    except Exception:   # run aux fichiers corrompus dans l'adresse : nouvelle conversation
+        etat_repris = "inconnu"
+    if etat_repris != "inconnu":   # page rechargée ou analyse ouverte depuis l'historique : on retrouve le run
         st.session_state.run_id = repris
-        if etat_repris != "interrompu":   # un run interrompu est poursuivi plus bas
-            dire("assistant", "Conversation reprise après le rechargement de la page.", repris)
+        st.session_state.debuts = {repris: 1}
+        st.session_state.messages += session.conversation(repris)   # lecture seule : aucun agent rappelé
+        # après un rechargement, un run interrompu est poursuivi plus bas ; ouvert depuis l'historique, il attend
+        # le bouton « Réessayer » : ouvrir une analyse ne rappelle jamais le LLM
+        if st.session_state.pop("depuis_historique", False) and etat_repris == "interrompu":
+            st.session_state.run_en_echec = repris
 
 
 def mentions(dicte: bool = False, fichiers: list[str] | None = None, extrait: str = "") -> None:
@@ -239,6 +260,62 @@ def lancer(cas, texte: str) -> None:
         dire("assistant", texte, st.session_state.run_id)
 
 
+def ouvrir(run_id: str | None) -> None:
+    """Ouvre une analyse de l'historique (None : nouvelle analyse) par le même chemin qu'un rechargement de la
+    page sur ?run= ; les réglages (LLM, modèle...) sont gardés."""
+    for cle in ("messages", "run_id", "etapes", "debuts", "run_en_echec", "suppression"):
+        st.session_state.pop(cle, None)
+    st.query_params.clear()
+    if run_id:
+        st.query_params["run"] = run_id
+        st.session_state.depuis_historique = True
+    st.rerun()
+
+
+def historique() -> None:
+    """Barre latérale : nouvelle analyse, les 20 analyses les plus récentes regroupées par jour, et pour
+    l'analyse ouverte, renommer ou supprimer (après confirmation)."""
+    st.header("Historique")
+    if st.button("Nouvelle analyse", key="nouvelle", icon=":material/add:", width="stretch"):
+        ouvrir(None)
+    runs = session.lister_runs(limite=20)
+    courant = st.session_state.get("run_id")
+    if not runs:
+        st.caption("Aucune analyse pour l'instant.")
+    with st.container(height=320 if len(runs) > 6 else "content", border=False):
+        jour = None
+        for r in runs:
+            if session.jour_lisible(r["date"]) != jour:
+                jour = session.jour_lisible(r["date"])
+                st.caption(jour)
+            if st.button(f"{r['titre']} · {r['libelle']}", key=f"historique-{r['id']}", width="stretch",
+                         type="primary" if r["id"] == courant else "secondary",
+                         help=f"{r['scenario']} · {r['date']:%d/%m/%Y %H:%M} · run {r['id']}"):
+                ouvrir(r["id"])
+    ouvert = next((r for r in runs if r["id"] == courant), None)
+    if not ouvert:
+        return
+    with st.expander("Cette analyse"):
+        titre = st.text_input("Titre", value=ouvert["titre"], key=f"titre-{courant}")
+        if st.button("Renommer", key=f"renommer-{courant}", icon=":material/edit:"):
+            session.renommer(courant, titre)
+            st.rerun()
+        if st.session_state.get("suppression") != courant:
+            if st.button("Supprimer", key=f"supprimer-{courant}", icon=":material/delete:"):
+                st.session_state.suppression = courant
+                st.rerun()
+            return
+        st.warning("Supprimer cette analyse ? Sa conversation et ses fichiers dans sorties/ seront effacés "
+                   "(une sauvegarde d'import direct est gardée).")
+        gauche, droite = st.columns(2)
+        if gauche.button("Confirmer", key=f"confirmer-{courant}", type="primary"):
+            session.supprimer(courant)
+            ouvrir(None)
+        if droite.button("Annuler", key=f"annuler-{courant}"):
+            st.session_state.pop("suppression", None)
+            st.rerun()
+
+
 def cle_disponible(nom: str) -> bool:
     cle = resoudre(nom).get("cle")
     return cle is None or bool(os.getenv(cle))
@@ -248,6 +325,7 @@ with st.sidebar:
     logo = base64.b64encode(LOGO.encode()).decode()
     st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div>'
             '<b>Agentic MBSE</b><small>Analyse système ARCADIA</small></div></div>')
+    historique()
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
     defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else "faux"   # sans clé : réponses enregistrées
@@ -270,11 +348,6 @@ with st.sidebar:
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
         st.session_state.cas_a_lancer = cas_pret   # lancé dans la zone principale, où le suivi est lisible
-    if st.button("Nouvelle conversation", key="nouvelle"):
-        for cle in ("messages", "run_id", "etapes"):   # les réglages (LLM, modèle...) sont gardés
-            st.session_state.pop(cle, None)
-        st.query_params.clear()
-        st.rerun()
     run_affiche = st.session_state.get("run_id")
     if run_affiche and session.etat_run(run_affiche) == "en_pause":
         st.caption(f"Run {run_affiche} ; reprise en ligne de commande : "
