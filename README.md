@@ -172,6 +172,11 @@ fichiers `.aird`, `.capella` et `.afm` ensemble (le `.aird` seul ne suffit pas :
 tapé avec le dépôt (sinon « compléter l'analyse système » du projet). Après l'accord, l'export écrit une **copie**
 du projet dans `sorties/<run>/` : votre projet n'est jamais modifié (pas d'import direct pour un projet déposé ;
 pour cela, donner le chemin du `.aird` dans le panneau de gauche). Zip de 20 Mo au plus, 200 Mo une fois décompressé.
+**Historique** : en haut du panneau de gauche, « Nouvelle analyse » et les 20 dernières analyses, par jour, avec
+leur titre (titre du projet, sinon début du besoin) et leur statut (en pause, exporté, refusé, échec,
+interrompu). Un clic rouvre l'analyse sans rappeler le LLM : conversation, proposition, décision et fichiers
+produits ; une proposition en pause reste à valider. « Cette analyse » permet de la renommer ou de la supprimer
+(après confirmation ; seuls ses fichiers dans `sorties/` sont effacés, une sauvegarde d'import direct est gardée).
 Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella

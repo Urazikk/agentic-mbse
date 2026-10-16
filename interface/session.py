@@ -6,10 +6,12 @@ l'interface peut être repris en ligne de commande, et inversement. Le graphe es
 appel (Streamlit réexécute le script à chaque clic) ; l'état, lui, vit dans le checkpointer.
 """
 from __future__ import annotations
+import datetime
 import io
 import json
 import pathlib
 import re
+import shutil
 import uuid
 import zipfile
 from collections.abc import Callable
@@ -627,3 +629,173 @@ def tableaux(etat: dict) -> dict[str, list[dict]]:
                          "éléments contraints": " ; ".join(c.get("elements", [])) or "AUCUN"}
                         for c in etat.get("contraintes", [])],
     }
+
+
+# Historique des analyses (barre latérale) : un run = une analyse. Sa conversation (bulles, propositions affichées,
+# décisions) est enregistrée à côté de ses paramètres, sorties/reprise/<id>_conversation.json, pour être relue telle
+# quelle ; un run lancé en ligne de commande, sans conversation, est reconstitué depuis son cas et son état.
+STATUTS = {"en_pause": "en pause", "exporte": "exporté", "export_incomplet": "export incomplet",
+           "refuse": "refusé", "echec": "échec", "interrompu": "interrompu"}
+ID_RUN = re.compile(r"[0-9A-Za-z_-]{1,64}")   # identifiant sûr dans un chemin (pas de « .. » ni de « / »)
+
+
+def _fichier_conversation(sortie: pathlib.Path, run_id: str) -> pathlib.Path:
+    return sortie / "reprise" / f"{run_id}_conversation.json"
+
+
+def enregistrer_conversation(run_id: str, messages: list[dict], sortie: pathlib.Path | None = None) -> None:
+    """Bulles de la conversation d'un run (texte, propositions affichées, décisions), pour la relire depuis
+    l'historique. Écriture dans un fichier temporaire puis renommage : jamais de fichier à moitié écrit."""
+    sortie = sortie or SORTIE
+    if not ID_RUN.fullmatch(run_id) or not (sortie / "reprise" / f"{run_id}.json").is_file():
+        return
+    chemin = _fichier_conversation(sortie, run_id)
+    temporaire = chemin.with_suffix(".tmp")
+    temporaire.write_text(json.dumps(messages, ensure_ascii=False, default=str), encoding="utf-8")
+    temporaire.replace(chemin)
+
+
+def _texte_du_cas(meta: dict, cas: dict) -> str:
+    """Message de l'ingénieur reconstitué pour un run sans conversation enregistrée (lancé par run.py)."""
+    chemin = pathlib.Path(meta["cas"])
+    if chemin.parent.resolve() == DEFINITIONS.resolve():
+        return f"Cas prêt : {chemin.stem}"
+    lignes = [cas.get("besoin") or ""] + [f"- {e}" for e in cas.get("exigences_fournies", [])]
+    return "\n".join(l for l in lignes if l)
+
+
+def _cle_vue(v: dict | None) -> tuple:
+    v = v or {}
+    return v.get("en_pause"), v.get("statut"), v.get("corrections"), v.get("refus")
+
+
+def conversation(run_id: str, sortie: pathlib.Path | None = None) -> list[dict]:
+    """Bulles d'une analyse rouverte depuis l'historique ou après un rechargement de la page. Aucun agent n'est
+    appelé (lecture de l'état seulement). Conversation absente ou illisible : reconstituée depuis le cas. Si le run
+    a avancé ailleurs (décision en ligne de commande, autre onglet), son état actuel est ajouté à la fin."""
+    sortie = sortie or SORTIE
+    meta = _meta(sortie, run_id)
+    try:
+        messages = json.loads(_fichier_conversation(sortie, run_id).read_text(encoding="utf-8"))
+        if not (isinstance(messages, list) and all(isinstance(m, dict) and m.get("role") in ("user", "assistant")
+                                                   for m in messages)):
+            raise ValueError("conversation mal formée")
+    except (OSError, ValueError):
+        cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
+        messages = [{"role": "user", "texte": _texte_du_cas(meta, cas)}]
+    messages = [{"texte": "", "run_id": None, "etapes": [], "vue": None, "dicte": False, "fichiers": [],
+                 "extrait": "", **m} for m in messages]
+    actuelle = lire(run_id, sortie)
+    vues = [m["vue"] for m in messages if m.get("vue") and m.get("run_id") == run_id]
+    affichable = actuelle["en_pause"] or actuelle["statut"] in ("exporte", "export_incomplet", "refuse", "echec")
+    if affichable and (not vues or _cle_vue(vues[-1]) != _cle_vue(actuelle)):
+        messages.append({"role": "assistant", "run_id": run_id, "vue": actuelle, "etapes": [], "dicte": False,
+                         "fichiers": [], "extrait": "",
+                         "texte": "Voici l'analyse rouverte." if not vues else
+                         "Cette analyse a avancé hors de cette conversation (ligne de commande ou autre onglet) : "
+                         "voici son état actuel."})
+    return messages
+
+
+def titre_lisible(texte: str, longueur: int = 60) -> str:
+    """Début d'un besoin pour l'historique : première phrase, coupée entre deux mots."""
+    texte = " ".join((texte or "").split())
+    texte = FIN_PHRASE.split(texte)[0].rstrip(" .") if texte else ""
+    if len(texte) <= longueur:
+        return texte
+    return texte[:longueur].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+
+
+def _resume_run(sortie: pathlib.Path, run_id: str, graphe) -> dict:
+    meta = _meta(sortie, run_id)
+    cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
+    instantane = graphe.get_state({"configurable": {"thread_id": run_id}})
+    valeurs = instantane.values or {}
+    pauses = [i.value for t in instantane.tasks for i in t.interrupts]
+    if pauses:
+        statut = "en_pause"
+    elif not valeurs:
+        statut = "echec"   # arrêté avant la première étape enregistrée
+    elif instantane.next:
+        statut = "interrompu"
+    else:
+        statut = valeurs.get("statut") if valeurs.get("statut") in STATUTS else "echec"
+    etat = (pauses[0].get("etat") if pauses and isinstance(pauses[0], dict) else None) or valeurs.get("etat") or {}
+    titre = (meta.get("titre") or etat.get("titre") or titre_lisible(cas.get("besoin", ""))
+             or titre_lisible(" ".join(cas.get("exigences_fournies", [])[:1]))
+             or pathlib.Path(meta["cas"]).stem)
+    if instantane.created_at:
+        date = datetime.datetime.fromisoformat(instantane.created_at).astimezone()
+    else:
+        date = datetime.datetime.fromtimestamp((sortie / "reprise" / f"{run_id}.json").stat().st_mtime).astimezone()
+    return {"id": run_id, "date": date, "titre": titre, "scenario": cas.get("scenario", "?"), "statut": statut,
+            "libelle": STATUTS[statut]}
+
+
+def lister_runs(sortie: pathlib.Path | None = None, limite: int | None = None) -> list[dict]:
+    """Analyses passées, de la plus récente (dernière étape enregistrée) à la plus ancienne : id, date, titre
+    (renommage de l'ingénieur, sinon titre proposé par l'agent SA, sinon début du besoin), scénario, statut (clé de
+    STATUTS) et son libellé. Un run aux fichiers partiels ou corrompus est ignoré. Aucun agent n'est appelé."""
+    sortie = sortie or SORTIE
+    dossier = sortie / "reprise"
+    if not dossier.is_dir():
+        return []
+    graphe = None
+    runs = []
+    for meta in dossier.glob("*.json"):
+        run_id = meta.stem
+        if not ID_RUN.fullmatch(run_id) or run_id.endswith(("_cas", "_conversation")):
+            continue
+        try:
+            if graphe is None:   # un seul graphe pour lire tous les états : seule sa structure sert ici
+                graphe = construire_graphe(FauxLLM(reponses={}), sortie, checkpointer=_points(sortie))
+            runs.append(_resume_run(sortie, run_id, graphe))
+        except Exception:   # paramètres ou cas illisibles, état SQLite corrompu : run ignoré, liste conservée
+            continue
+    runs.sort(key=lambda r: r["date"], reverse=True)
+    return runs[:limite] if limite else runs
+
+
+def jour_lisible(date: datetime.datetime, aujourd_hui: datetime.date | None = None) -> str:
+    """Regroupement de l'historique : « Aujourd'hui », « Hier », sinon la date (« 14/10/2026 »)."""
+    ecart = ((aujourd_hui or datetime.date.today()) - date.date()).days
+    return {0: "Aujourd'hui", 1: "Hier"}.get(ecart, date.strftime("%d/%m/%Y"))
+
+
+def renommer(run_id: str, titre: str, sortie: pathlib.Path | None = None) -> None:
+    """Titre choisi par l'ingénieur pour l'historique (vide : retour au titre automatique)."""
+    sortie = sortie or SORTIE
+    meta = _meta(sortie, run_id)
+    if titre.strip():
+        meta["titre"] = " ".join(titre.split())
+    else:
+        meta.pop("titre", None)
+    (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
+                                                       encoding="utf-8")
+
+
+def supprimer(run_id: str, sortie: pathlib.Path | None = None) -> list[str]:
+    """Supprime une analyse : ses paramètres, le cas écrit dans le chat, sa conversation, son état dans
+    reprise.sqlite et son dossier sorties/<id>. Rien hors de sorties/ : une copie déjà importée dans le workspace
+    Capella reste. Les sauvegardes d'un import direct (sauvegarde_<projet>_<date>) sont gardées : seule copie du
+    projet de l'ingénieur d'avant l'écriture. Renvoie les chemins gardés."""
+    sortie = sortie or SORTIE
+    if not ID_RUN.fullmatch(run_id) or not (sortie / "reprise" / f"{run_id}.json").is_file():
+        raise ValueError(f"aucune analyse {run_id!r}")
+    _points(sortie).delete_thread(run_id)
+    for suffixe in ("", "_cas", "_conversation"):
+        (sortie / "reprise" / f"{run_id}{suffixe}.json").unlink(missing_ok=True)
+    gardes = []
+    dossier = sortie / run_id
+    if dossier.is_dir():
+        for element in dossier.iterdir():
+            if element.is_dir() and element.name.startswith("sauvegarde_"):
+                gardes.append(str(element))
+            elif element.is_dir():
+                shutil.rmtree(element)
+            else:
+                element.unlink()
+        if not gardes:
+            dossier.rmdir()
+    _LLMS.pop(run_id, None)
+    return gardes
