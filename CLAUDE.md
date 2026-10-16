@@ -275,6 +275,11 @@ validation Capella mesuré le 15/10 : 5 runs sur 5, 0 erreur. Reste : répéter 
 (`docs/demo_soutenance.md`), faire installer le projet par un tiers hors de l'équipe (critère 4). Chiffres à citer :
 `docs/benchmark_2026-10-06/` (5 runs minimum). Chaque nœud doit rester remplaçable par le responsable de son SF.
 
+Retours du mentor du 16/10 (très satisfait) : `docs/retours_mentor_2026-10-16.md`. Priorité suivante : solution
+**clés en main** pour l'ingénieur (lancement sans terminal, clé API saisie dans l'interface, guide illustré, vidéo
+motion design) ; puis commandes `/sa` et `/exigences` dans le chat pour voir et modifier le contexte des agents,
+historique des analyses, et à plus long terme diagrammes générés directement dans Capella.
+
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.
 - Tester sans réseau : simuler le LLM (monkeypatch ou faux fournisseur).
