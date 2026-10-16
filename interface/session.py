@@ -324,8 +324,25 @@ def cas_depuis_document(texte: str) -> dict:
     return {"scenario": "S1", "besoin": " ".join(besoin)}
 
 
+def dossier_projet(sortie: pathlib.Path | None = None) -> pathlib.Path:
+    """Dossier de travail neuf pour un projet Capella déposé, sous sorties/projets/ (jamais dans cas/)."""
+    return (sortie or SORTIE) / "projets" / uuid.uuid4().hex[:8]
+
+
+def cas_depuis_projet(aird: str | pathlib.Path, projet: str, texte: str = "") -> dict:
+    """Projet Capella déposé -> cas S3 : le modèle importé est complété. Besoin : le message tapé avec le dépôt,
+    sinon un besoin par défaut tiré du nom du projet. L'export écrira une copie de ce même projet (lancer avec
+    modele=aird), jamais le projet de l'ingénieur."""
+    # nom du projet en tête : la copie exportée en tire son nom (noeuds.sujet_projet, export_capella.nom_projet)
+    besoin = texte.strip() or (f"{projet} : compléter l'analyse système (SA) de ce projet Capella (fonctions, "
+                               "échanges, chaînes fonctionnelles et exigences manquants).")
+    return {"scenario": "S3", "besoin": besoin, "modele_entree": str(aird)}
+
+
 def resumer(cas: dict) -> str:
     """Ce que la conversation a compris d'un message ou d'un document."""
+    if cas["scenario"] == "S3":
+        return "modèle Capella à compléter : scénario S3"
     if cas["scenario"] == "S2":
         return f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2"
     return "consigne seule : scénario S1"

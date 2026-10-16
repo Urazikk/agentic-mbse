@@ -166,6 +166,12 @@ défaut (de même pour `/exigences` et `/documentaire`). Les consignes sont gard
 `sorties/consignes_personnalisees.json` (hors git) et valent pour les analyses lancées depuis l'interface ;
 `run.py` et le benchmark gardent les consignes par défaut : une consigne personnalisée n'est pas mesurée. Une
 commande n'est jamais une analyse ni une réponse à une proposition en pause.
+**Projet Capella (S3, compléter un modèle)** : déposer par le trombone le zip du dossier du projet, ou ses
+fichiers `.aird`, `.capella` et `.afm` ensemble (le `.aird` seul ne suffit pas : le modèle est dans le
+`.capella`). Le projet est recopié dans `sorties/projets/` ; l'analyse part aussitôt, avec pour besoin le texte
+tapé avec le dépôt (sinon « compléter l'analyse système » du projet). Après l'accord, l'export écrit une **copie**
+du projet dans `sorties/<run>/` : votre projet n'est jamais modifié (pas d'import direct pour un projet déposé ;
+pour cela, donner le chemin du `.aird` dans le panneau de gauche). Zip de 20 Mo au plus, 200 Mo une fois décompressé.
 Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella
