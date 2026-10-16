@@ -1,7 +1,8 @@
 """SF4 : interface de validation en conversation (Streamlit). Lancement : streamlit run interface/app.py
 
 L'ingénieur écrit son besoin (S1) ou colle ses exigences (S2), les dicte, dépose un document (PDF, Word) qui les
-contient, ou part d'un cas prêt ; l'assistant répond
+contient, dépose son projet Capella (zip du dossier, ou .aird, .capella et .afm : S3, l'export en écrit une
+copie) ou part d'un cas prêt ; l'assistant répond
 avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). Sous la dernière proposition,
 « Valider et exporter » vaut accord et déclenche l'export ; « Demander une correction » ouvre un commentaire
 transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, tout autre message est un refus.
@@ -31,7 +32,8 @@ for _cle, _valeur in dotenv_values(session.RACINE / ".env").items():
 st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:", layout="wide")
 ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénario S1) ou collez ses exigences, "
            "une par ligne (« - Le système doit ... », scénario S2), ou déposez un document (PDF, Word) qui les "
-           "contient. Vous pouvez aussi partir d'un cas prêt dans le panneau de gauche. Je propose l'analyse "
+           "contient, ou votre projet Capella à compléter (son zip, scénario S3). Vous pouvez aussi partir d'un "
+           "cas prêt dans le panneau de gauche. Je propose l'analyse "
            "système (SA) et les exigences reliées à leurs fonctions ; rien n'est écrit sans votre accord.")
 STYLE = pathlib.Path(__file__).with_name("style.css")
 LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" '
@@ -41,7 +43,8 @@ LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox=
 SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je déduis la SA."),
              ("S2", "Partir des exigences", "Collez-les, une par ligne (« - Le système doit ... »), ou déposez "
                                                   "le PDF ou le Word qui les contient."),
-             ("S3", "Compléter un modèle", "Cas prêts aida_s3 et ife_s3 dans le panneau de gauche.")]
+             ("S3", "Compléter un modèle", "Déposez le zip de votre projet Capella (ou ses .aird, .capella et "
+                                           ".afm) ; cas prêts aida_s3 et ife_s3 à gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle conversation » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
@@ -229,11 +232,13 @@ def executer(action, attente: str) -> None:
         dire("assistant", f"Je n'ai pas pu aller au bout : {e}{conseil}")
 
 
-def lancer(cas, texte: str) -> None:
-    """Nouveau run ; son identifiant est noté dès le départ (reprise possible si la page est rechargée)."""
+def lancer(cas, texte: str, modele: str | None = None) -> None:
+    """Nouveau run ; son identifiant est noté dès le départ (reprise possible si la page est rechargée).
+    modele : projet Capella déposé, qui remplace le modèle du panneau de gauche ; jamais d'import direct (le projet
+    déposé est déjà une copie de travail dans sorties/, l'export en écrit une autre copie)."""
     avant = st.session_state.get("run_id")
-    executer(lambda suivi: session.lancer(cas, llm, chemin_modele, max_corr, en_place=en_place, suivi=suivi,
-                                          au_depart=noter_run),
+    executer(lambda suivi: session.lancer(cas, llm, modele or chemin_modele, max_corr,
+                                          en_place=en_place and not modele, suivi=suivi, au_depart=noter_run),
              "Agents SA et Exigences, contrôles SF3...")
     if st.session_state.get("run_id") != avant and session.etat_run(st.session_state.run_id) != "interrompu":
         dire("assistant", texte, st.session_state.run_id)
@@ -336,10 +341,13 @@ def lire_saisie(saisie) -> tuple[str | None, bool, dict | None]:
     if fichiers and audio:   # dictée prioritaire : le fichier est à redéposer
         st.session_state.erreur_document = "Fichier non pris en compte avec une dictée : redéposez-le seul."
     else:
-        with st.spinner("Lecture du document...") if fichiers else nullcontext():
-            doc, erreur = document.lire(saisie)
+        projet = document.est_projet(saisie)
+        attente = "Lecture du projet Capella..." if projet else "Lecture du document..."
+        with st.spinner(attente) if fichiers else nullcontext():
+            doc, erreur = (document.lire_projet(saisie, session.dossier_projet()) if projet
+                           else document.lire(saisie))
         if erreur:
-            st.session_state.erreur_document = f"Document non lu : {erreur}."
+            st.session_state.erreur_document = f"{'Projet' if projet else 'Document'} non lu : {erreur}."
             if texte := (getattr(saisie, "text", "") or "").strip():
                 st.session_state.a_remplir = texte
             st.rerun()
@@ -366,7 +374,8 @@ if "a_remplir" in st.session_state:
 # Saisie lue avant l'affichage (la barre reste en bas de page) : l'écran d'accueil disparaît dès l'envoi
 saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier, micro ou document)",
                        key="saisie", accept_audio=voix.disponible(), accept_file="multiple",
-                       file_type=document.FORMATS, max_upload_size=document.TAILLE_MAX_MO)
+                       file_type=document.FORMATS + document.FORMATS_PROJET,
+                       max_upload_size=document.TAILLE_MAX_MO)
 message, dicte, doc = lire_saisie(saisie)
 accueil = (len(st.session_state.messages) == 1 and not message and not doc and not st.session_state.get("cas_a_lancer")
            and not st.session_state.get("run_id"))
@@ -432,6 +441,14 @@ if cas_a_lancer := st.session_state.pop("cas_a_lancer", None):
     dire("user", f"Cas prêt : {cas_a_lancer}")
     montrer_tout_de_suite(f"Cas prêt : {cas_a_lancer}")
     lancer(cas_a_lancer, "")
+    st.rerun()
+
+if doc and doc.get("aird"):   # projet Capella déposé : S3 sur ce modèle, l'export en écrit une copie
+    dire("user", doc["tape"], fichiers=doc["noms"])
+    montrer_tout_de_suite(doc["tape"], fichiers=doc["noms"])
+    cas = session.cas_depuis_projet(doc["aird"], doc["projet"], doc["tape"])
+    lancer(cas, f"J'ai reçu le projet Capella « {doc['projet']} » : {session.resumer(cas)}. Après votre accord, "
+                "l'export en écrira une copie dans sorties/ ; votre projet n'est pas modifié.", modele=doc["aird"])
     st.rerun()
 
 if doc:   # document déposé : toujours une nouvelle analyse (même si une proposition attend une réponse)

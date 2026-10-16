@@ -239,7 +239,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé ; titres
   numérotés et listes descriptives dans le besoin, que l'agent Exigences reçoit aussi (30/09 : il y ajoute
   les points sans « doit » non couverts, numérotés après les exigences fournies) ; texte extrait dans un dépliant sous
-  la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ; habillage d'après la maquette Claude Design
+  la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ;
+  projet Capella déposé par le même trombone (16/10, S3) : zip du dossier du projet ou .aird + .capella + .afm
+  ensemble (`document.lire_projet`), recopié dans `sorties/projets/<id>/` (`session.dossier_projet`, jamais `cas/`) ;
+  zip borné (aucun chemin hors du dossier, 200 Mo décompressés et 5 000 fichiers au plus, taille réelle comptée) ;
+  .capella ou .afm manquant à côté du .aird, plusieurs .aird, projet mêlé à un document : refus lisible ; S3 lancé
+  avec ce .aird en `modele_entree` et en `modele` (l'export en écrit une copie dans le dossier du run), besoin = message
+  tapé avec le dépôt, sinon « <nom du projet> : compléter l'analyse système... » (`session.cas_depuis_projet`, nom
+  lu dans le `.project`) ; jamais d'import direct pour un projet déposé ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`.
   Suivi en direct : chaque étape du graphe s'affiche dès qu'elle se termine (`st.status`, `session.lancer/decider(suivi=)`,
   `etape_lisible`), puis le déroulé est rangé sous la réponse. Onglet « Schéma » : `session.schema_dot` (DOT rendu par
@@ -266,7 +273,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (292 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (312 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
