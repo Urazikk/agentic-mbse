@@ -47,3 +47,24 @@ l'ingénieur ouvre le projet et voie directement le schéma.
 3. Historique des analyses.
 4. Vidéo de présentation (une fois l'installation simplifiée, pour ne pas la refaire).
 5. Diagrammes dans Capella.
+
+## 5. Déposer son projet Capella dans l'interface (retour du test du 16/10)
+
+Constat : un `.aird` déposé dans le chat est refusé. C'est normal aujourd'hui : le trombone n'accepte que PDF, Word,
+`.txt` et `.md`, et un `.aird` seul ne suffit pas (le modèle est dans le `.capella`, avec le `.afm`). Le moteur sait
+déjà lire un projet Capella (scénario S3 en ligne de commande). À faire : accepter un `.zip` du projet ou les trois
+fichiers ensemble, lancer S3 sur ce modèle et écrire le résultat dans une copie de ce projet.
+
+## Plan d'implémentation (lancé le 16/10)
+
+Quatre chantiers menés en parallèle, chacun sur sa branche, fusionnés ensuite dans la branche de travail après
+tests (`pytest`, `ruff`) et relecture :
+
+| Chantier | Contenu | Fichiers principaux |
+|---|---|---|
+| A. Projet Capella déposé | zip ou `.aird` + `.capella` + `.afm` dans le chat, S3 sur ce modèle, copie de ce projet | `interface/document.py`, `session.py`, `app.py` |
+| B. Clés en main | clé API saisie et testée dans l'interface, lanceurs double-clic Windows et macOS, `docs/guide_demarrage.md` | `interface/`, lanceurs à la racine, README |
+| C. Commandes `/` | `/aide`, `/sa`, `/exigences`, `/documentaire`, ajout et réinitialisation de consignes personnalisées | `interface/session.py`, `orchestration/prompts.py` |
+| D. Historique | liste des analyses passées dans la barre latérale, réouverture sans rappeler le LLM | `interface/session.py`, `app.py` |
+
+Restent ensuite : la vidéo en motion design (après simplification de l'installation) et les diagrammes dans Capella.
