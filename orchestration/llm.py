@@ -1,10 +1,12 @@
 """SF7 : choix du LLM. Tous les fournisseurs gratuits passent par l'API compatible OpenAI
 (liste et modèles dans benchmark/fournisseurs.py), donc une seule dépendance : langchain-openai."""
 from __future__ import annotations
+import contextlib
 import os
 import pathlib
 import re
 from benchmark.fournisseurs import PAR_DEFAUT, resoudre
+from . import quota
 from .faux_llm import REPONSES, depuis_fichier
 
 
@@ -31,7 +33,13 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
     # 6 nouvelles tentatives espacées (Retry-After respecté) : les offres gratuites renvoient souvent 429
     llm = ChatOpenAI(model=f["modele"], base_url=f["url"], api_key=cle, temperature=temperature,
                      timeout=timeout, max_retries=6, **options)
-    return llm.bind(response_format={"type": "json_object"})
+    # SF7 : en-têtes de limite de l'offre captés à chaque réponse (sorties/quota.json), sans changer les appels ;
+    # la plateforme notée dans la configuration sert au compteur de tokens du mois (noeuds.appeler)
+    nom_quota = quota.plateforme(f["url"])
+    with contextlib.suppress(Exception):   # client inattendu : l'appel au LLM passe avant le suivi de l'offre
+        quota.brancher(llm.root_client._client)
+    llm = llm.bind(response_format={"type": "json_object"})
+    return llm.with_config(metadata={"plateforme": nom_quota}) if nom_quota else llm
 
 
 def _ollama(f: dict, temperature: float):

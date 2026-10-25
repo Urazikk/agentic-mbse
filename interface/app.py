@@ -418,6 +418,27 @@ def configurer_acces() -> None:
                    "La clé peut être changée plus tard depuis le panneau de gauche.")
 
 
+def utilisation_llm(llm: str) -> None:
+    """SF7 : encart « Utilisation du LLM » (barre latérale) : tokens du mois sur ce poste et, si une limite est connue
+    (donnée par le fournisseur à un appel, ou LIMITE_TOKENS_MOIS de .env), jauge, restant et source ; alerte à 80 %
+    et à 95 %. Rien avec le LLM « faux »."""
+    u = session.utilisation(llm)
+    if u is None:
+        return
+    with st.container(border=True, key="utilisation_llm"):
+        st.markdown("**:material/data_usage: Utilisation du LLM**")
+        st.markdown(u["compteur"])
+        if u["taux"] is not None:
+            st.progress(u["taux"], text=u["jauge"])
+        elif u["jauge"]:
+            st.markdown(u["jauge"])
+        if u["alerte"]:
+            (st.error if u["alerte"] == "critique" else st.warning)(u["message_alerte"], icon=":material/warning:")
+        st.caption(u["source"])
+        for ligne in u["debits"]:
+            st.caption(ligne)
+
+
 # Accès au LLM : clé enregistrée au tour précédent, champ vidé avant sa création ; LLM par défaut sélectionné
 if st.session_state.pop("effacer_cle", False):
     st.session_state["cle_api"] = ""
@@ -436,6 +457,7 @@ with st.sidebar:
                        help="faux : réponses enregistrées, sans réseau ni clé")
     if llm != "faux" and not cle_disponible(llm):
         st.caption(f"Clé {resoudre(llm)['cle']} absente de .env : choisir « faux » pour essayer sans clé.")
+    utilisation_llm(llm)
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")
     projet = st.text_input("Ou votre projet Capella (.aird)", key="projet",
@@ -586,6 +608,8 @@ for i, m in enumerate(messages):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
         if m.get("vue"):
             afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier, run_id=m["run_id"])
+            if conso := session.ligne_consommation(m["vue"]):
+                st.caption(conso)
             if i == dernier and m["vue"]["en_pause"]:
                 decision = boutons_decision(run_courant, i)
 

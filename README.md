@@ -92,7 +92,16 @@ Renseigner au moins `MISTRAL_API_KEY` (clé gratuite sur console.mistral.ai). Gr
 (local, sans clé) sont aussi disponibles, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est
 jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral`
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral`. Le diagnostic affiche aussi les
+en-têtes de limite renvoyés par le fournisseur (noms et valeurs des seuls en-têtes `ratelimit`, puis les noms des
+autres en-têtes reçus ; jamais de clé) : à faire une fois avec une vraie clé pour vérifier les vrais noms.
+
+Utilisation de l'offre : l'encart « Utilisation du LLM » du panneau de gauche montre les tokens consommés ce mois sur
+ce poste (tous les runs : interface, `run.py`, benchmark de la chaîne) et, si une limite est connue, une jauge, le restant et sa
+source : donnée par le fournisseur à un appel (en-têtes de limite mensuelle ou journalière), sinon
+`LIMITE_TOKENS_MOIS` de `.env`, à relever dans la console Mistral (limites de l'offre ; aucune valeur par défaut).
+Alerte à 80 % puis à 95 %. Rien n'est affiché avec le LLM « faux ». Les dernières valeurs vues et le compteur du mois
+sont gardés dans `sorties/quota.json` (hors git, sans aucun secret).
 
 Derrière un proxy d'entreprise, définir `HTTPS_PROXY` avant de lancer : il est pris en compte.
 

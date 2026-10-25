@@ -204,6 +204,18 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `usage_metadata`, sinon estimés à 4 caractères par token) ; `run.py` écrit `consommation.json`, affiché
   aussi dans le résumé du workflow. Réponse coupée par la limite de sortie (`LengthFinishReasonError`) : tokens
   comptés et anomalie FORMAT corrigeable (`llm.reponse_tronquee`) ; contenu en liste lu via `.text`.
+  Limite de l'offre (25/10, `orchestration/quota.py`) : `creer_llm` ajoute `quota.capter` aux event_hooks de réponse du
+  client httpx de `ChatOpenAI` (une fois par client, appels inchangés, ne lève jamais) ; lecteur tolérant des en-têtes
+  de la famille `ratelimit` (`x-ratelimitbysize-*-month`, `x-ratelimit-*-tokens`, `ratelimit-*`, en-tête structuré
+  `limit=..., remaining=...` : type limite/restant/reinit, période, unité tokens/requêtes ; noms exacts de Mistral
+  NON vérifiés) ; dernières valeurs par plateforme, horodatées, dans `sorties/quota.json` (seuls les en-têtes
+  ratelimit, jamais d'autorisation). Compteur local du mois (`quota.compter` dans `noeuds.appeler`, LLM distants
+  seulement, via la métadonnée `plateforme` de `creer_llm`) comparé à `LIMITE_TOKENS_MOIS` de `.env` si le
+  fournisseur ne donne pas de limite mensuelle ou journalière (par défaut aucune limite). Interface : encart
+  « Utilisation du LLM » (barre latérale, `session.utilisation`, alerte 80 % et 95 %, rien en LLM faux) et ligne
+  « Cette analyse : n appels au LLM, x tokens » sous la bulle (`session.ligne_consommation`).
+  `sf8.diagnostic --appel codestral` affiche les en-têtes de limite reçus (`quota.DERNIERES`) pour vérifier les vrais
+  noms avec une vraie clé. Tests : `tests/test_quota.py` (fichier redirigé par `conftest.quota_isole`).
 - Faux LLM : scénarios S2 dans `orchestration/reponses_faux_llm/scenarios/` (valide, forme, exigence orpheline,
   refus puis correction) ; `run.py --decisions "refus:...,accord"` rejoue des décisions humaines ; bilan final
   (corrections, réparations comptées une à une, champ `reparations` de l'état). Cas sans jeu à son nom (projet
@@ -322,7 +334,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (365 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (406 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

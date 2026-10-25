@@ -17,7 +17,7 @@ import zipfile
 from collections.abc import Callable
 from langgraph.types import Command
 from benchmark.fournisseurs import resoudre
-from orchestration import prompts
+from orchestration import prompts, quota
 from orchestration.faux_llm import FauxLLM
 from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm
@@ -607,7 +607,32 @@ def lire(run_id: str, sortie: pathlib.Path | None = None) -> dict:
             "statut": valeurs.get("statut"), "etat": valeurs.get("etat"), "journal": valeurs.get("journal", []),
             "fichiers": valeurs.get("fichiers", []), "corrections": valeurs.get("corrections", 0),
             "refus": valeurs.get("refus", 0), "max_corrections": valeurs.get("max_corrections", 3),
-            "consommation": valeurs.get("consommation", [])}
+            "consommation": valeurs.get("consommation", []), "llm": _meta(sortie, run_id).get("llm")}
+
+
+def utilisation(llm: str) -> dict | None:
+    """SF7 : encart « Utilisation du LLM » de la barre latérale pour le LLM choisi (bilan du mois et textes), None
+    pour le LLM « faux », un modèle local ou un nom inconnu : rien à afficher."""
+    if llm == "faux":
+        return None
+    try:
+        nom = quota.plateforme(resoudre(llm)["url"])
+    except ValueError:
+        return None
+    if not nom:
+        return None
+    b = quota.bilan(nom)
+    return {**b, **quota.lignes_lisibles(b)}
+
+
+def ligne_consommation(vue: dict | None) -> str | None:
+    """Ligne discrète sous la bulle : consommation de l'analyse jusqu'ici (appels, tokens). Rien en LLM « faux »."""
+    if not vue or vue.get("llm") in (None, "faux") or not vue.get("consommation"):
+        return None
+    appels = vue["consommation"]
+    tokens = sum(c.get("entree", 0) + c.get("sortie", 0) for c in appels)
+    estime = " (estimés)" if any(c.get("estime") for c in appels) else ""
+    return (f"Cette analyse : {accord(len(appels), 'appel')} au LLM, {quota.nombre(tokens)} tokens{estime}")
 
 
 def reimporter(run_id: str, sortie: pathlib.Path | None = None) -> tuple[list[str], bool]:
