@@ -328,7 +328,7 @@ def test_dictee_remise_dans_la_zone_de_saisie_puis_envoyee_apres_relecture(tmp_p
     envoye = next(m for m in at.chat_message if m.name == "user")
     assert "enregistrer les alertes" in envoye.markdown[0].value
     assert any("relu avant l'envoi" in c.value for c in envoye.caption)
-    assert "3 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value
+    assert "J'ai compris : 3 exigences, scénario S2." in at.chat_message[-1].markdown[0].value
 
 
 def test_document_depose_lance_l_analyse_aussitot(tmp_path, monkeypatch):
@@ -356,7 +356,7 @@ def test_document_depose_lance_l_analyse_aussitot(tmp_path, monkeypatch):
     envoye = next(m for m in at.chat_message if m.name == "user")
     assert any("cdc.txt" in c.value for c in envoye.caption)
     assert "Texte extrait" in envoye.expander[0].label
-    assert "J'ai lu cdc.txt : 2 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value
+    assert "J'ai lu cdc.txt : 2 exigences, scénario S2" in at.chat_message[-1].markdown[0].value
     premier = at.session_state["run_id"]
     assert session.etat_run(premier, tmp_path) == "en_pause"
     at.chat_input[0].set_value("<fichier>").run()   # proposition en attente : nouvelle analyse, pas un refus
@@ -396,7 +396,7 @@ def test_anomalies_regroupees_avec_les_elements_concernes(tmp_path, monkeypatch)
     assert any(c.value.startswith("Élément concerné : REQ-001") for c in at.caption)
     at.chat_input[0].set_value("ok").run()
     assert not at.exception
-    assert any("anomalie(s) acceptée(s) à la validation" in i.value for i in at.info)
+    assert any("acceptée à la validation" in i.value for i in at.info)
 
 
 def _runs_de_chaque_statut(tmp_path) -> dict[str, str]:
@@ -537,3 +537,61 @@ def test_ouvrir_une_analyse_depuis_l_historique(tmp_path, monkeypatch):
     assert not autre.exception
     assert session.etat_run(en_pause) == "inconnu" and "run_id" not in autre.session_state
     assert _cles(autre, "historique-") == [f"historique-{exporte}"]
+
+
+# Finitions relevées au tournage des vidéos (25/10) : rien d'anglais ni de bizarre pour un ingénieur système
+
+
+def test_historique_analyse_ouverte_en_evidence_sans_info_bulle(tmp_path, monkeypatch):
+    """L'analyse ouverte est le seul bouton primary (mis en évidence par style.css), avec une icône ; aucune
+    info-bulle (elle restait affichée après le clic) : le détail est dans « Cette analyse ». Statut insécable."""
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Drone.\n- Le système doit voler.").run()
+    premier = at.session_state["run_id"]
+    at.button(key="nouvelle").click().run()
+    at.chat_input[0].set_value("Drone de nuit.\n- Le système doit voler.").run()
+    courant = at.session_state["run_id"]
+    boutons = {b.key: b for b in at.button if b.key and b.key.startswith("historique-")}
+    assert boutons[f"historique-{courant}"].proto.type == "primary" and boutons[f"historique-{courant}"].proto.icon
+    assert boutons[f"historique-{premier}"].proto.type == "secondary"
+    assert not any(b.proto.help for b in boutons.values())
+    assert boutons[f"historique-{courant}"].label == "Drone de nuit · en pause"
+    assert any(c.value.startswith("Scénario S2 · en pause · ") for c in at.sidebar.caption)
+    css = (session.RACINE / "interface" / "style.css").read_text(encoding="utf-8")
+    assert '[data-testid="InputInstructions"] { display: none; }' in css   # « Press Enter to apply » masqué
+
+
+def test_textes_anglais_de_la_saisie_traduits_et_etapes_insecables(tmp_path, monkeypatch):
+    """Info-bulle du trombone et libellés de la zone de saisie traduits par le script de la page ; étapes de la clé
+    API sans guillemet seul en début de ligne."""
+    monkeypatch.setattr("interface.cle_api.configuree", lambda nom="MISTRAL_API_KEY": False)
+    at = _app(tmp_path, monkeypatch)
+    scripts = [h.proto.body for h in at.get("html") if h.proto.unsafe_allow_javascript]
+    assert any("Upload or drag and drop files" in s and "Joindre un document" in s for s in scripts)
+    etapes = next(m.value for m in at.markdown if "Create new key" in m.value)
+    assert "« Create new key »." in etapes and " »" not in etapes
+
+
+def test_accords_insecables_et_prompts_recolles():
+    assert [session.accord(n, "exigence") for n in (0, 1, 5)] == ["0 exigence", "1 exigence", "5 exigences"]
+    assert session.resumer({"scenario": "S2", "exigences_fournies": ["a"]}) == "1 exigence, scénario S2"
+    assert session.insecables("« API Keys » : ok") == "« API Keys » : ok"
+    from orchestration import prompts
+    affiche = session.recoller(prompts.CONSIGNE_NIVEAUX)
+    assert "une exigence non fonctionnelle (qualité" in affiche   # « exigence » n'est plus seul en fin de ligne
+    assert "\n- des sous-fonctions" in affiche and "\nRègle ARCADIA" in affiche   # listes et phrases gardées
+    assert "une exigence\nnon fonctionnelle" in prompts.CONSIGNE_NIVEAUX   # texte envoyé au LLM inchangé
+    assert '{\n  "titre": str,' in session.recoller(prompts.SYSTEME_SA)   # schéma JSON intact
+
+
+def test_avis_mode_demonstration_quand_le_faux_llm_rejoue_un_autre_sujet(tmp_path):
+    from orchestration.run import REPONSES, avis_demonstration
+    definitions = session.DEFINITIONS
+    assert avis_demonstration(definitions / "ife_s1.json", REPONSES / "ife_s1.json") is None
+    assert avis_demonstration(definitions / "drone_s2_provisoire.json", REPONSES / "drone_s2.json") is None
+    assert avis_demonstration("cas.json", REPONSES / "scenarios" / "s2_valide.json") is None   # --reponses
+    avis = avis_demonstration(definitions / "drone_s1_tuteur.json", REPONSES / "ife_s1.json")
+    assert avis.startswith("Mode démonstration") and "ife_s1" in avis
+    run_id = session.lancer("drone_s1_tuteur", "faux", sortie=tmp_path)   # munition téléopérée, réponses IFE
+    assert session.avis_demonstration(run_id, tmp_path) == avis
+    assert session.avis_demonstration(session.lancer("ife_s1", "faux", sortie=tmp_path), tmp_path) is None

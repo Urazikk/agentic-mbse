@@ -31,12 +31,14 @@ def test_contenu_de_sa(tmp_path):
     assert session.NON_MESURE in r["texte"]   # avertissement : consigne personnalisée non mesurée
     assert "Aucune : consignes par défaut" in r["texte"]
     contenus = [c for _, c in r["depliants"]]
-    assert prompts.SYSTEME_SA in contenus and prompts.CONSIGNE_NIVEAUX in contenus
+    # affichage : retours à la ligne codés en dur recollés, prompt envoyé au LLM inchangé
+    assert session.recoller(prompts.SYSTEME_SA) in contenus
+    assert session.recoller(prompts.CONSIGNE_NIVEAUX) in contenus
     exigences = session.commande("/exigences", sortie=tmp_path)
-    assert prompts.SYSTEME_EXIGENCES in [c for _, c in exigences["depliants"]]
+    assert session.recoller(prompts.SYSTEME_EXIGENCES) in [c for _, c in exigences["depliants"]]
     assert session.NON_MESURE in exigences["texte"] and "faux" in exigences["texte"]
     documentaire = session.commande("/documentaire", sortie=tmp_path)
-    assert prompts.SYSTEME_DOCUMENTAIRE in [c for _, c in documentaire["depliants"]]
+    assert session.recoller(prompts.SYSTEME_DOCUMENTAIRE) in [c for _, c in documentaire["depliants"]]
 
 
 def test_ajout_puis_reinitialisation_d_une_consigne(tmp_path):
@@ -52,7 +54,7 @@ def test_ajout_puis_reinitialisation_d_une_consigne(tmp_path):
     assert "1. Nomme les acteurs au singulier." in vue["texte"]
     assert "Limite-toi à 6 fonctions principales." in vue["depliants"][0][1]   # prompt effectif montré
     retrait = session.commande("/sa réinitialiser", sortie=tmp_path)["texte"]
-    assert "2 consigne(s) personnalisée(s) retirée(s)" in retrait
+    assert "2 consignes personnalisées retirées" in retrait
     assert prompts.lire_consignes(fichier) == {"exigences": ["Une seule fonction source par exigence."]}
     session.commande("/exigences reinitialiser", sortie=tmp_path)
     assert not fichier.exists()   # plus aucune consigne : fichier retiré

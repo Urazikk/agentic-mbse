@@ -439,7 +439,8 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     anomalies = etat.get("anomalies", [])   # dernier rapport SF3, celui que l'ingénieur a vu en donnant son accord
     spec.write_text(specification_markdown(srd, anomalies), encoding="utf-8")
     if anomalies:
-        journal.append(f"SF5 : {len(anomalies)} anomalie(s) acceptée(s) à la validation, listées dans "
-                       "specification.md")
+        n = len(anomalies)   # ligne affichée telle quelle dans la bulle d'export de l'interface
+        journal.append(f"SF5 : {n} {'anomalie acceptée' if n == 1 else 'anomalies acceptées'} à la validation, "
+                       f"{'listée' if n == 1 else 'listées'} dans specification.md")
     return {"statut": statut, "fichiers": [str(json_), str(spec), *fichiers],
             "journal": [*journal, "SF5 : export"]}

@@ -110,7 +110,7 @@ def test_cas_s3_depuis_le_projet():
     assert cas["besoin"].startswith("Parking : compléter l'analyse système (SA)")
     assert session.cas_depuis_projet("p.aird", "Parking", "  Ajouter la réservation  ")["besoin"] == \
         "Ajouter la réservation"
-    assert session.resumer(cas) == "modèle Capella à compléter : scénario S3"
+    assert session.resumer(cas) == "modèle Capella à compléter, scénario S3"
 
 
 def _empreintes(dossier: pathlib.Path) -> dict[str, str]:
@@ -163,10 +163,16 @@ def test_application_projet_depose(tmp_path, monkeypatch):
     envoye = next(m for m in at.chat_message if m.name == "user")
     assert any("vide.zip" in c.value for c in envoye.caption)
     reponse = at.chat_message[-1].markdown[0].value
-    assert "J'ai reçu le projet Capella « empty » : modèle Capella à compléter : scénario S3" in reponse
+    assert "J'ai reçu le projet Capella « empty » : modèle Capella à compléter, scénario S3" in reponse
+    # faux LLM : il rejoue le cas IFE, sans rapport avec le projet déposé, et le dit
+    assert "Mode démonstration" in reponse and "ife_s3" in reponse
     run_id = at.session_state["run_id"]
     meta = json.loads((tmp_path / "reprise" / f"{run_id}.json").read_text(encoding="utf-8"))
     assert pathlib.Path(meta["modele"]).is_relative_to(tmp_path / "projets") and meta["en_place"] is False
     at.chat_input[0].set_value("ok").run()
     assert not at.exception
     assert session.lire(run_id, tmp_path)["statut"] == "exporte"
+    # bulle d'export : phrase claire, chemin complet seulement dans un dépliant
+    assert any(s.value.startswith("Modèle validé et exporté. Téléchargez la copie Capella") for s in at.success)
+    assert any(e.label == "Emplacement des fichiers sur ce poste" for e in at.expander)
+    assert not any(str(tmp_path) in m.value for m in at.markdown)

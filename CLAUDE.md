@@ -193,7 +193,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   comptés et anomalie FORMAT corrigeable (`llm.reponse_tronquee`) ; contenu en liste lu via `.text`.
 - Faux LLM : scénarios S2 dans `orchestration/reponses_faux_llm/scenarios/` (valide, forme, exigence orpheline,
   refus puis correction) ; `run.py --decisions "refus:...,accord"` rejoue des décisions humaines ; bilan final
-  (corrections, réparations comptées une à une, champ `reparations` de l'état).
+  (corrections, réparations comptées une à une, champ `reparations` de l'état). Cas sans jeu à son nom (projet
+  déposé, exigences tapées, `drone_s1_tuteur`, `aida_*`) : jeu de secours du scénario (IFE ou drone) rejoué avec un
+  avis « Mode démonstration » (`run.avis_demonstration`, affiché par `run.py` et dans la bulle de l'interface).
 - Ollama : `creer_llm("ollama-qwen")` passe par l'API native (`langchain-ollama`) avec `num_ctx` fixé
   (`contexte` dans `benchmark/fournisseurs.py`, 16 384 par défaut, `OLLAMA_NUM_CTX`) ; `noeuds.appeler`
   ajoute une alerte `SF7 : alerte` si le prompt estimé + 4 000 tokens de réponse dépasse ce contexte.
@@ -278,6 +280,12 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   n'appelle jamais le LLM : un run en pause reste décidable, un run interrompu attend « Réessayer ». Renommer
   (`session.renommer`, champ `titre` des paramètres) ; supprimer après confirmation (`session.supprimer` : paramètres,
   cas, conversation, état SQLite et `sorties/<id>`, sauf les sauvegardes d'import direct `sauvegarde_*`).
+  Finitions du 25/10 (tournage des vidéos) : analyse ouverte en évidence dans l'historique (sans info-bulle, détail
+  dans « Cette analyse ») ; « Press Enter to apply » masqué (CSS) ; textes anglais de la zone de saisie (info-bulle du
+  trombone, zone de dépôt, libellés d'accessibilité) traduits par un petit script de la page (`app.TRADUCTIONS`,
+  Streamlit 1.64 n'a pas d'option) ; nombres accordés (`session.accord`, plus de « (s) ») ; espaces insécables
+  (`session.insecables`) ; prompts des dépliants `/sa` recollés à l'affichage seulement (`session.recoller`) ; bulle
+  d'export : phrase claire, nom du dossier, chemin complet dans un dépliant.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
   libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
@@ -301,7 +309,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (346 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (350 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

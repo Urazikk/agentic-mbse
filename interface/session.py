@@ -21,6 +21,7 @@ from orchestration import prompts
 from orchestration.faux_llm import FauxLLM
 from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm
+from orchestration.run import avis_demonstration as avis_demonstration_cas
 from orchestration.run import points_de_reprise, reponses_par_defaut
 
 # chemins absolus : l'interface fonctionne aussi lancée depuis un autre dossier que la racine du dépôt
@@ -39,7 +40,7 @@ def etape_lisible(noeud: str, maj: dict) -> str:
     if noeud == "controle":
         n = len([a for a in maj.get("anomalies", []) if not a.get("preexistante")])
         suite = "correction automatique demandée" if "corrections" in maj else "proposition prête"
-        return f"Contrôles SF3 : {n} anomalie(s), {suite}" if n else "Contrôles SF3 : aucune anomalie"
+        return f"Contrôles SF3 : {accord(n, 'anomalie')}, {suite}" if n else "Contrôles SF3 : aucune anomalie"
     if noeud == "validation_humaine":
         return "Accord de l'ingénieur" if maj.get("statut") == "approuve" else "Refus transmis aux agents"
     if noeud == "export":
@@ -207,6 +208,42 @@ def _meta(sortie: pathlib.Path, run_id: str) -> dict:
     return json.loads((sortie / "reprise" / f"{run_id}.json").read_text(encoding="utf-8"))
 
 
+def avis_demonstration(run_id: str, sortie: pathlib.Path | None = None) -> str | None:
+    """Faux LLM qui rejoue les réponses d'un autre sujet (projet déposé, exigences tapées, cas sans jeu à son nom) :
+    message à afficher avec la proposition, pour qu'elle ne passe pas pour une analyse du système de l'ingénieur."""
+    meta = _meta(sortie or SORTIE, run_id)
+    if meta.get("llm") != "faux":
+        return None
+    return avis_demonstration_cas(meta["cas"], meta.get("reponses") or reponses_par_defaut(
+        pathlib.Path(meta["cas"]), json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))))
+
+
+def accord(n: int, mot: str, pluriel: str | None = None) -> str:
+    """« 1 exigence », « 5 exigences », « 0 anomalie » : nombre connu, pas de « (s) »."""
+    return f"{n} {mot if n <= 1 else pluriel or mot + 's'}"
+
+
+def insecables(texte: str) -> str:
+    """Espaces insécables de la typographie française (après « et avant », avant : ; ? !) et entre les mots d'un
+    libellé court : le navigateur ne laisse plus « ». » ou « pause » seuls sur une ligne."""
+    texte = re.sub(r"«\s+", "« ", texte)
+    return re.sub(r"\s+([»:;?!])", " \\1", texte)
+
+
+def recoller(texte: str) -> str:
+    """Affichage d'un prompt : les retours à la ligne codés en dur au milieu d'une phrase (ligne suivante en
+    minuscule) sont remplacés par une espace ; listes, schéma JSON et paragraphes restent tels quels. Le texte
+    envoyé au LLM, lui, ne change pas."""
+    lignes: list[str] = []
+    for ligne in texte.split("\n"):
+        suite = ligne.lstrip()
+        if lignes and lignes[-1].strip() and suite[:1].islower():
+            lignes[-1] = lignes[-1].rstrip() + " " + suite
+        else:
+            lignes.append(ligne)
+    return "\n".join(lignes)
+
+
 # Accord : message fait uniquement de ces mots (« Ok, c'est bon. », « Oui, je valide. », souvent dictés), dont au
 # moins un mot clé. Au moindre autre mot (« ok mais ajoute... », « pas ok »), c'est un refus commenté : dans le doute,
 # rien n'est écrit dans le modèle (critère 3).
@@ -344,10 +381,10 @@ def cas_depuis_projet(aird: str | pathlib.Path, projet: str, texte: str = "") ->
 def resumer(cas: dict) -> str:
     """Ce que la conversation a compris d'un message ou d'un document."""
     if cas["scenario"] == "S3":
-        return "modèle Capella à compléter : scénario S3"
+        return "modèle Capella à compléter, scénario S3"
     if cas["scenario"] == "S2":
-        return f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2"
-    return "consigne seule : scénario S1"
+        return f"{accord(len(cas['exigences_fournies']), 'exigence')}, scénario S2"
+    return "consigne seule, scénario S1"
 
 
 def _mots(message: str) -> list[str]:
@@ -394,8 +431,8 @@ ALIAS_COMMANDES = {"aide": "aide", "help": "aide", "": "aide", "sa": "sa", "exig
                    "exigence": "exigences", "req": "exigences", "documentaire": "documentaire", "doc": "documentaire"}
 AJOUT = re.compile(r"^(?:ajoute|ajouter|ajout|\+)\s*:?\s*(.*)$", re.I | re.S)
 REINITIALISER = re.compile(r"^(?:r[ée]initialiser?|r[ée]initialise|reset|d[ée]faut|par d[ée]faut)\s*$", re.I)
-NON_MESURE = ("Consigne personnalisée non mesurée par le benchmark (il utilise les consignes par défaut) : à faire "
-              "mesurer avant de la livrer par défaut.")
+NON_MESURE = ("Les consignes personnalisées ne sont pas évaluées sur nos cas de référence : vérifiez le résultat "
+              "des prochaines analyses.")
 AIDE = """**Commandes du chat**
 
 | Commande | Effet |
@@ -454,7 +491,9 @@ def contexte_agent(agent: str, llm: str = "faux", max_corrections: int = 3,
         texte += f"Aucune : consignes par défaut. Pour en ajouter une : `/{agent} ajoute : <consigne>`."
     if agent != "documentaire":
         texte += f"\n\n:material/warning: {NON_MESURE}"
-    depliants = [(f"Prompt système ({info['systeme']})", prompts.systeme(agent, consignes)), *info["autres"]]
+    # affichage seulement : lignes recollées (le prompt envoyé au LLM garde ses retours à la ligne)
+    depliants = [(titre, recoller(texte)) for titre, texte in
+                 [(f"Prompt système ({info['systeme']})", prompts.systeme(agent, consignes)), *info["autres"]]]
     return {"texte": texte, "depliants": depliants}
 
 
@@ -478,15 +517,16 @@ def commande(message: str, llm: str = "faux", max_corrections: int = 3,
         if not consigne:
             return {"texte": f"Consigne vide. Syntaxe : `/{agent} ajoute : <consigne>`.", "depliants": []}
         toutes = prompts.ajouter_consigne(chemin, agent, consigne)
-        texte = (f"Consigne ajoutée à {agent_nomme} ({len(toutes)} consigne(s) "
-                 f"personnalisée(s)) : « {consigne} »\n\nElle vaut pour les prochains appels de l'agent ; "
-                 f"`/{agent}` pour la relire, `/{agent} reinitialiser` pour revenir aux consignes par défaut.")
+        total = accord(len(toutes), "consigne personnalisée", "consignes personnalisées")
+        texte = (f"Consigne ajoutée à {agent_nomme} ({total}) : « {consigne} »\n\nElle vaut pour les prochains "
+                 f"appels de l'agent ; `/{agent}` pour la relire, `/{agent} reinitialiser` pour revenir aux "
+                 "consignes par défaut.")
         if agent != "documentaire":
             texte += f"\n\n:material/warning: {NON_MESURE}"
         return {"texte": texte, "depliants": []}
     if REINITIALISER.match(reste):
         n = prompts.reinitialiser_consignes(chemin, agent)
-        texte = (f"{n} consigne(s) personnalisée(s) retirée(s) : {agent_nomme} "
+        texte = (f"{accord(n, 'consigne personnalisée retirée', 'consignes personnalisées retirées')} : {agent_nomme} "
                  "reprend ses consignes par défaut." if n else
                  f"L{agent_nomme[1:]} n'avait aucune consigne personnalisée : consignes par "
                  "défaut.")

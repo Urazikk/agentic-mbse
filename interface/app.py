@@ -16,6 +16,7 @@ sa conversation enregistrée (sorties/reprise/<id>_conversation.json), sans rapp
 """
 from __future__ import annotations
 import base64
+import json
 import os
 import pathlib
 import sys
@@ -53,7 +54,43 @@ SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je d
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle analyse » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
-ACCEPTEES = "anomalie(s) acceptée(s) à la validation"   # ligne du journal de l'export (noeuds.export)
+# Textes anglais de la zone de saisie que Streamlit 1.64 ne permet pas de régler (info-bulle du trombone, zone de
+# dépôt, libellés lus par les lecteurs d'écran) : traduits dans la page, sans appel réseau. Le script observe la page
+# (la zone de saisie est redessinée à chaque interaction) et n'est installé qu'une fois.
+TRADUCTIONS = {"Upload or drag and drop files": "Joindre un document ou un projet Capella (glisser-déposer possible)",
+               "Upload or drag and drop a file": "Joindre un document (glisser-déposer possible)",
+               "Drag and drop files here": "Déposez vos fichiers ici", "Upload files": "Joindre des fichiers",
+               "Send message": "Envoyer", "Start recording": "Dicter au micro", "Stop recording": "Arrêter",
+               "Cancel recording": "Annuler la dictée", "Submit recording": "Transcrire la dictée"}
+FRANCISER = """<script>
+(() => {
+  if (window.agenticFrancise) return;
+  window.agenticFrancise = true;
+  const T = TRADUCTIONS;
+  const traduire = (t) => {
+    for (const [en, fr] of Object.entries(T)) if (t.startsWith(en)) return fr + t.slice(en.length);
+    return null;
+  };
+  const parcourir = (racine) => {
+    const it = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+    for (let n = it.nextNode(); n; n = it.nextNode()) {
+      const fr = traduire(n.nodeValue);
+      if (fr !== null) n.nodeValue = fr;
+    }
+    racine.querySelectorAll && racine.querySelectorAll("[aria-label]").forEach((e) => {
+      const fr = traduire(e.getAttribute("aria-label"));
+      if (fr !== null) e.setAttribute("aria-label", fr);
+    });
+  };
+  parcourir(document.body);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType === Node.TEXT_NODE) { const fr = traduire(n.nodeValue); if (fr !== null) n.nodeValue = fr; }
+    else if (n.nodeType === Node.ELEMENT_NODE) parcourir(n);
+  }))).observe(document.body, {childList: true, subtree: true});
+})();
+</script>""".replace("TRADUCTIONS", json.dumps(TRADUCTIONS, ensure_ascii=False))
+st.html(FRANCISER, unsafe_allow_javascript=True)
+ACCEPTEES = "à la validation, listée"   # ligne du journal de l'export (noeuds.export)
 
 
 def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False,
@@ -149,13 +186,18 @@ def afficher_telechargements(v: dict, cle_bulle: str) -> None:
         if not chemin.is_file():
             continue
         if chemin.suffix == ".aird":
-            st.write(f"Copie Capella : `{chemin.parent}`")
+            st.markdown(f"Copie Capella : dossier **{chemin.parent.name}**")
             st.download_button("Télécharger la copie Capella (.zip)", data=lambda c=chemin: session.archive_copie(c),
                                file_name=f"{chemin.parent.name}.zip", on_click="ignore",
                                key=f"dl-{cle_bulle}-{chemin.parent.name}.zip")
         else:
             st.download_button(f"Télécharger {chemin.name}", data=lambda c=chemin: c.read_bytes(),
                                file_name=chemin.name, on_click="ignore", key=f"dl-{cle_bulle}-{chemin.name}")
+    dossiers = sorted({str(pathlib.Path(f).parent) for f in v["fichiers"] if pathlib.Path(f).is_file()})
+    if dossiers:   # chemin complet à la demande : utile pour ouvrir la copie dans Capella, encombrant sinon
+        with st.expander("Emplacement des fichiers sur ce poste"):
+            for d in dossiers:
+                st.code(d, language=None)
 
 
 def proposer_reimport(run_id: str, cle_bulle: str) -> None:
@@ -177,7 +219,7 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
     au navigateur un schéma et six tableaux par bulle à chaque interaction."""
     if v["en_pause"]:
         etat, anomalies = v["pause"]["etat"], v["pause"]["anomalies"]
-        st.markdown(f"**Proposition à valider** ({v['corrections']} tour(s) de correction, dont "
+        st.markdown(f"**Proposition à valider** ({session.accord(v['corrections'], 'tour')} de correction, dont "
                     f"{v.get('refus', 0)} à votre demande)")
         with st.container(key=f"chiffres-{cle_bulle}"):   # clé : mise en page téléphone (style.css)
             cols = st.columns(6)
@@ -189,7 +231,7 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             return
         nouvelles = [a for a in anomalies if not a.get("preexistante")]
         if anomalies:
-            st.warning(f"{len(nouvelles)} anomalie(s) à arbitrer"
+            st.warning(f"{session.accord(len(nouvelles), 'anomalie')} à arbitrer"
                        + (f", plus {len(anomalies) - len(nouvelles)} déjà dans le modèle d'entrée"
                           if len(nouvelles) < len(anomalies) else ""))
             st.caption("Chaque anomalie : son code, le message complet des contrôles SF3 et les éléments concernés, "
@@ -211,7 +253,9 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             with onglet:
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
-        st.success("Validé et exporté.")
+        copie = any(f.endswith(".aird") for f in v["fichiers"])
+        st.success("Modèle validé et exporté. Téléchargez " + ("la copie Capella et la spécification" if copie
+                                                              else "la spécification") + " ci-dessous.")
         for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
             if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")) \
                     or ACCEPTEES in ligne:
@@ -267,6 +311,9 @@ def lancer(cas, texte: str, modele: str | None = None) -> None:
                                           en_place=en_place and not modele, suivi=suivi, au_depart=noter_run),
              "Agents SA et Exigences, contrôles SF3...")
     if st.session_state.get("run_id") != avant and session.etat_run(st.session_state.run_id) != "interrompu":
+        # faux LLM qui rejoue un autre sujet (IFE pour un projet déposé...) : dit clairement, avec la proposition
+        if avis := session.avis_demonstration(st.session_state.run_id):
+            texte = "\n\n".join(t for t in (texte, f":material/info: {avis}") if t)
         dire("assistant", texte, st.session_state.run_id)
 
 
@@ -298,14 +345,21 @@ def historique() -> None:
             if session.jour_lisible(r["date"]) != jour:
                 jour = session.jour_lisible(r["date"])
                 st.caption(jour)
-            if st.button(f"{r['titre']} · {r['libelle']}", key=f"historique-{r['id']}", width="stretch",
-                         type="primary" if r["id"] == courant else "secondary",
-                         help=f"{r['scenario']} · {r['date']:%d/%m/%Y %H:%M} · run {r['id']}"):
+            # pas d'info-bulle (elle restait affichée après le clic, sur le bouton du dessus) : le détail est dans
+            # « Cette analyse » ; statut insécable (« en pause » jamais coupé) ; analyse ouverte en évidence
+            # (bouton primary, style.css) avec une icône
+            ouverte = r["id"] == courant
+            statut = r["libelle"].replace(" ", " ")
+            if st.button(f"{r['titre']} · {statut}", key=f"historique-{r['id']}", width="stretch",
+                         type="primary" if ouverte else "secondary",
+                         icon=":material/chevron_right:" if ouverte else None):
                 ouvrir(r["id"])
     ouvert = next((r for r in runs if r["id"] == courant), None)
     if not ouvert:
         return
     with st.expander("Cette analyse"):
+        st.caption(f"Scénario {ouvert['scenario']} · {ouvert['libelle']} · {ouvert['date']:%d/%m/%Y %H:%M} · "
+                   f"run {ouvert['id']}")
         titre = st.text_input("Titre", value=ouvert["titre"], key=f"titre-{courant}")
         if st.button("Renommer", key=f"renommer-{courant}", icon=":material/edit:"):
             session.renommer(courant, titre)
@@ -338,7 +392,7 @@ def configurer_acces() -> None:
     with st.container(border=True, key="config_llm"):
         st.markdown("#### :material/key: Configurer l'accès au LLM")
         st.markdown("Les agents utilisent Mistral (offre gratuite). Une clé API suffit, à créer une fois :")
-        st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(cle_api.ETAPES, 1)))
+        st.markdown("\n".join(f"{n}. {session.insecables(e)}" for n, e in enumerate(cle_api.ETAPES, 1)))
         st.link_button("Ouvrir la console Mistral", cle_api.CONSOLE, icon=":material/open_in_new:")
         st.text_input("Clé API Mistral", type="password", key="cle_api", autocomplete="off",
                       placeholder="Collez la clé ici", help="Enregistrée dans le fichier .env de ce poste, "
