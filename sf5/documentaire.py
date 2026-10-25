@@ -12,6 +12,7 @@ mêmes sections exactes avec des textes génériques : la spécification est tou
 from __future__ import annotations
 import datetime
 import json
+import pathlib
 import re
 from sf3.etat import EtatSRD
 
@@ -70,11 +71,12 @@ def _cellule(texte: str) -> str:
 
 
 def blocs(srd: EtatSRD, anomalies: list[dict] | None = None, redaction: dict | None = None,
-          redacteur: str = "") -> list[tuple]:
+          redacteur: str = "", images: list[tuple] | None = None) -> list[tuple]:
     """Contenu de la Spécification Système, indépendant du format : ("titre", niveau, texte), ("para", texte),
-    ("note", texte), ("citation", texte), ("puce", texte), ("tableau", entetes, lignes). « **x** » met x en gras.
+    ("note", texte), ("citation", texte), ("puce", texte), ("tableau", entetes, lignes), ("image", lien du SVG
+    pour le Markdown, chemin du PNG pour le Word ou None, légende). « **x** » met x en gras.
     redaction : paragraphes validés de l'agent documentaire (None : textes génériques). anomalies : rapport SF3 au
-    moment de l'accord, gardé en annexe."""
+    moment de l'accord, gardé en annexe. images : vues produites à l'export (sf5.images), (lien, png, légende)."""
     r = redaction or {"introduction": "", "contexte": "", "capacites": {}}
     nom = {e.id: e.nom for groupe in (srd.capacites, srd.fonctions, srd.echanges, srd.chaines) for e in groupe}
     titre = srd.titre or (srd.capacites[0].nom if srd.capacites else "Système")
@@ -126,6 +128,12 @@ def blocs(srd: EtatSRD, anomalies: list[dict] | None = None, redaction: dict | N
                    for x in srd.echanges]))
     else:
         B.append(("para", "Aucun échange fonctionnel."))
+    if images:
+        B += [("titre", 3, "4.3 Vues de l'architecture"),
+              ("para", "Vues dessinées à partir du modèle approuvé : le Système et les acteurs, leurs fonctions "
+                       "feuilles et les échanges (ports de sortie pleins, d'entrée vides), puis chaque chaîne "
+                       "fonctionnelle.")]
+        B += [("image", lien, png, legende) for lien, png, legende in images]
 
     B += [("titre", 2, "5. Exigences système"),
           ("tableau", ["Exigence", "Texte", "Fonctions sources"],
@@ -172,6 +180,8 @@ def markdown(contenu: list[tuple]) -> str:
             L.append(f"- {b[1]}")
             if i + 1 == len(contenu) or contenu[i + 1][0] != "puce":
                 L.append("")
+        elif b[0] == "image":
+            L += [f"![{b[3]}]({b[1]})", "", f"*{b[3]}*", ""]
         elif b[0] == "tableau":
             L += ["| " + " | ".join(b[1]) + " |", "|" + "---|" * len(b[1])]
             L += ["| " + " | ".join(_cellule(c) for c in ligne) + " |" for ligne in b[2]] + [""]
@@ -235,6 +245,14 @@ def word(contenu: list[tuple], chemin, titre: str = "") -> None:
             _texte_riche(doc.add_paragraph(style="Quote"), b[1])
         elif b[0] == "puce":
             _texte_riche(doc.add_paragraph(style="List Bullet"), b[1])
+        elif b[0] == "image":
+            if b[2] is not None and pathlib.Path(b[2]).is_file():   # Word n'affiche pas le SVG : PNG seulement
+                from PIL import Image
+                with Image.open(b[2]) as img:   # PNG dessiné deux fois plus fin : largeur réelle / 2
+                    largeur = min(LARGEUR_TEXTE, Cm(img.width / 2 / 96 * 2.54))
+                doc.add_picture(str(b[2]), width=largeur)
+                doc.paragraphs[-1].paragraph_format.keep_with_next = True
+                _texte_riche(doc.add_paragraph(), b[3], italique=True, couleur=RGBColor(0x59, 0x59, 0x59))
         elif b[0] == "tableau":
             table = doc.add_table(rows=1, cols=len(b[1]), style="Table Grid")
             table.autofit = False
