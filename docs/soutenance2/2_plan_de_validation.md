@@ -1,6 +1,6 @@
 # Agentic MBSE : plan de validation et protocole de test
 
-État au 15/10/2026. LLM mesuré : `codestral-latest` (offre gratuite Mistral). Un run = chaîne complète jusqu'à la
+État au 25/10/2026. LLM mesuré : `codestral-latest` (offre gratuite Mistral). Un run = chaîne complète jusqu'à la
 pause humaine (`python -m benchmark.graphe --fournisseurs codestral --runs 5`), ou jusqu'à la validation `capellac`
 pour Drone S2. Tableaux bruts : `docs/benchmark_2026-10-06/`.
 
@@ -31,14 +31,15 @@ puis deux séries lancées à 4 h d'écart ont fait croire à une chute du F1 (0
 | ENF-05 Capella + Requirements | ouverture dans Capella 7.0.1 + Requirements VP 0.14.0 | pas de viewpoint manquant | OK (07/10) | validé |
 | ENF-06 démo hors ligne | démo faux LLM jusqu'à `capellac` | 0 erreur | 0 erreur (15/10) | validé |
 | ENF-07 reprise | tests `--differer` / `--reprendre` | aucun appel LLM à la reprise | tests verts | validé |
-| ENF-08 installation par un tiers | personne hors équipe, poste Windows vierge, chronomètre, sans aide | < 30 min | CI sur machines vierges (Ubuntu, macOS, Windows) seulement | **à faire** (avant le 23/10) |
-| ENF-09 plateformes | CI Python 3.11, 3.12, 3.13 Ubuntu + 3.12 Windows | tests verts | 292 tests verts ; `capellac` testé sous Windows seulement | validé |
+| ENF-08 installation par un tiers | personne hors équipe, poste Windows vierge, chronomètre, sans aide, avec `docs/fiche_prise_en_main.pdf` | < 30 min | CI sur machines vierges ; lanceurs testés sous Linux seulement | **à faire** (avant le 04/11) |
+| ENF-09 plateformes | CI Python 3.11, 3.12, 3.13 Ubuntu + 3.12 Windows | tests verts | 365 tests verts ; `capellac` testé sous Windows seulement | validé |
 
-Contrôle continu : à chaque push, CI GitHub (ruff, 292 tests sans réseau, démos S1, S2, S3 avec le faux LLM).
+Contrôle continu : à chaque push, CI GitHub (ruff, 365 tests sans réseau, démos S1, S2, S3 avec le faux LLM).
 
 ## Priorités jusqu'à décembre (exigences les plus risquées d'abord)
 
-1. ENF-08 : installation par un tiers sous Windows, temps noté (critère 4, seul critère non prouvé).
-2. EF-09 : grille d'ouverture manuelle sur une copie produite par codestral.
-3. EF-01 et EF-05 en bout de chaîne : fixer un seuil réaliste de F1 fonctions et liens sur AIDA S2 et l'améliorer.
-4. EF-03 : réduire les modifications d'éléments importés en S3 (`ELEMENT_IMPORTE_MODIFIE`, 25 sur 5 runs IFE S3).
+1. ENF-08 : installation par un tiers sous Windows et sur Mac avec la fiche de prise en main, temps noté (critère 4, seul critère non prouvé).
+2. Diagrammes Capella natifs : ouverture dans le vrai Capella (`docs/verification_capella.md` section 6) avant de les activer.
+3. EF-09 : grille d'ouverture manuelle sur une copie produite par codestral.
+4. EF-01 et EF-05 en bout de chaîne : fixer un seuil réaliste de F1 fonctions et liens sur AIDA S2 et l'améliorer.
+5. EF-03 : réduire les modifications d'éléments importés en S3 (`ELEMENT_IMPORTE_MODIFIE`, 25 sur 5 runs IFE S3).

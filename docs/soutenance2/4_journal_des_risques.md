@@ -1,6 +1,6 @@
 # Agentic MBSE : journal des risques techniques
 
-État au 15/10/2026. Gravité (G) et probabilité (P) : 1 faible, 3 forte. **Nouveau** = découvert en construisant.
+État au 25/10/2026. Gravité (G) et probabilité (P) : 1 faible, 3 forte. **Nouveau** = découvert en construisant.
 
 ## Risques actifs
 
@@ -8,12 +8,13 @@
 |---|---|---|---|---|---|---|---|
 | R1 | Quota LLM gratuit épuisé ou API indisponible pendant la démo | 3 | 2 | Une seule clé Mistral ; 429 observés sur mistral-small | Plan B : faux LLM, même démo, 0 erreur Capella ; `ministral-14b` en secours ; 1 appel par seconde et 6 nouvelles tentatives | prêt, répété le 15/10 | Mathis (SF7) |
 | R2 | **Nouveau** : qualité de la SA générée de bout en bout insuffisante pour un ingénieur | 3 | 3 | AIDA S2 : F1 fonctions 0,50, F1 liens 0,29 (contre 0,94 quand la SA est donnée) | Fixer un seuil cible avec le tuteur ; essais de prompts mesurés sur 5 runs + témoin | seuil validé le 06/11 | Hugo (SF2) |
-| R3 | Installation hors ECE non prouvée (critère 4) | 3 | 2 | Scripts validés seulement en CI sur machines vierges | Installation par une personne hors équipe, poste Windows, chronométrée, compte rendu | 23/10 | Simon (SF8) |
-| R4 | Connaissance concentrée sur deux membres | 3 | 3 | Commits : Simon et Oscar seulement ; le jury interroge chacun sur son SF | Une fiche d'une page par SF, relue par son responsable ; chacun présente son SF à la répétition | 20/10 | toute l'équipe |
+| R3 | Installation hors ECE non prouvée (critère 4) | 3 | 2 | Lanceurs et fiche prêts, testés sous Linux seulement | Test de Simon sur Mac, puis une personne hors équipe sous Windows, avec la fiche, chronométré | 04/11 | Simon (SF8) |
+| R4 | Connaissance concentrée sur deux membres | 3 | 3 | Commits : Simon et Oscar seulement ; le jury interroge chacun sur son SF | Soutenance 1 : deux membres à 0 % faute de prise de parole. Chacun présente une partie et répond sur son SF ; répétition complète avec questions croisées | 03/11 | toute l'équipe |
 | R5 | **Nouveau** : mesures bruitées, conclusions fausses | 2 | 3 | 06/10 : écart 0,64 contre 0,33 dû au bruit entre deux séries ; 3 runs insuffisants | Méthode fixée : 5 runs + témoin relancé dans la même session ; tableaux archivés dans `docs/` | appliqué depuis le 06/10 | Oscar |
 | R6 | **Nouveau** : en S3, l'agent modifie ou renomme des éléments importés | 2 | 3 | IFE S3 : 25 `ELEMENT_IMPORTE_MODIFIE` sur 5 runs ; noms « [NOT DONE] » du modèle IFE qui coûtent des tours | Réparation sans ambiguïté des noms ; traitement des « [NOT DONE] » | 13/11 | Simon (SF3) |
 | R7 | Import automatique Capella limité à Windows | 2 | 2 | `capellac` testé sous Windows seulement | Ne rien promettre d'autre ; procédure manuelle documentée pour macOS et Linux | assumé | Oscar (SF5) |
-| R8 | Modèle sans diagramme : l'ingénieur doit créer ses vues | 1 | 3 | `.aird` non mis à jour par capellambse | Procédure de création des diagrammes SAB et SDFB ; piste : génération via capellambse | 27/11 | Oscar (SF5) |
+| R8 | **Nouveau** : diagrammes Capella natifs non validés par Sirius | 2 | 2 | capellambse ne crée pas de diagramme : nous écrivons [SAB] et [SDFB] nous-mêmes ; un fichier mal formé empêcherait l'ouverture (critère 1) | Désactivés par défaut ; schémas en image livrés à la place ; essai dans Capella sous Windows (section 6 de la procédure) | 04/11 | Oscar (SF5) |
+| R9 | **Nouveau** : quota de l'offre gratuite inconnu de l'ingénieur | 2 | 2 | Blocage 429 sans prévenir | Suivi de consommation et de la limite dans l'interface | 04/11 | Mathis (SF7) |
 
 ## Risques fermés ou disparus
 

@@ -1,6 +1,6 @@
 # Agentic MBSE : architecture technique consolidée
 
-État au 15/10/2026. Schéma : `architecture.png` (régénérable avec `schema_architecture.py`).
+État au 25/10/2026. Schéma : `architecture.png` (régénérable avec `schema_architecture.py`).
 
 ![Architecture technique au 15/10/2026](architecture.png)
 
@@ -24,6 +24,11 @@ capellambse, Capella la valide en ligne de commande, et l'agent documentaire ré
 | **Interface** en conversation (dictée, dépôt PDF ou Word, schéma), à la place d'une ligne de commande seule | Utilisateur cible : ingénieur Capella, pas développeur |
 | uuid Capella **retirés des prompts** en S3, réinjectés par le code | -40 % de tokens en S3 ; un uuid recopié par le LLM aurait « repris » un autre élément du modèle |
 | LLM : **codestral** au lieu de mistral-small ou large | Offre gratuite : 429 et 403 ; codestral meilleur F1 liens (0,92 contre 0,48) |
+| **Clés en main** : lanceurs par double-clic, clé API saisie et testée dans l'interface, fiche de prise en main | Retour du mentor (16/10) : l'ingénieur doit démarrer seul, sans terminal |
+| **Projet Capella déposé** dans le chat (zip ou `.aird` + `.capella` + `.afm`), complété dans une copie | Test du mentor (16/10) : un `.aird` déposé était refusé |
+| **Commandes `/sa`, `/exigences`** : voir et ajuster les consignes des agents | Demande du mentor : paramétrer les agents comme dans Claude Code |
+| **Historique** des analyses, rouvertes sans rappeler le LLM | Demande du mentor |
+| **Schémas générés à l'export** (architecture SA, chaînes) dans la spécification ; diagrammes Capella natifs écrits en essai | Demande du mentor ; capellambse ne crée pas de diagramme, mise en page calculée par nous |
 
 Inchangé, et confirmé par les tests : le LLM ne touche jamais au XML, écriture sur une copie par défaut, graphe
 déterministe (aucun agent ne peut contourner la validation humaine), exécution locale.
@@ -42,6 +47,9 @@ déterministe (aucun agent ne peut contourner la validation humaine), exécution
 | Agent documentaire, spécification Word | SF5 | testé |
 | Orchestration, journal | SF6 | intégré |
 | Choix du LLM, consommation | SF7 | intégré |
-| Installation en une commande | SF8 | testé en CI ; tiers à faire |
+| Installation en une commande, lanceurs double-clic, fiche de prise en main | SF8 | testé en CI et sous Linux ; Windows, Mac et tiers à faire |
+| Clé API dans l'interface, suivi de consommation | SF7 | testé (appel simulé) |
+| Projet Capella déposé, commandes `/`, historique | SF4 | intégré (AppTest) |
 | Dictée vocale | SF4 | prototypé |
-| Diagrammes Capella | SF5 | spécifié (non fait) |
+| Schémas de l'architecture et des chaînes (images, spécification) | SF5 | intégré |
+| Diagrammes Capella natifs [SAB] et [SDFB] | SF5 | prototypé (désactivé tant que non ouvert dans Capella) |

@@ -1,9 +1,12 @@
 # Agentic MBSE : kit de transmission (guide de prise en main)
 
-État au 15/10/2026. Dépôt : `github.com/Urazikk/agentic-mbse`, branche `main`. Le détail est dans `README.md` ; ce
+État au 25/10/2026. Dépôt : `github.com/Urazikk/agentic-mbse`, branche `main`. Le détail est dans `README.md` ; ce
 document dit par où commencer.
 
 ## Installer et lancer
+
+Le plus simple : suivre `docs/fiche_prise_en_main.pdf` (2 pages) : télécharger, double-cliquer sur `Lancer Agentic MBSE` (`.bat` sous Windows, `.command` sur Mac), coller sa clé Mistral dans l'interface, lancer une analyse. Vidéo de présentation et capsules : `docs/videos/`. Le détail ci-dessous reste valable pour une installation en ligne de commande.
+
 
 1. Prérequis : Python 3.11, 3.12 ou 3.13 ; Git. Pour l'import automatique dans Capella : Windows, Capella 7.0.x
    extrait dans un chemin court (`C:\Capella70`) et l'add-on Requirements 0.14 compilé dans `dropins` (README,
@@ -35,7 +38,7 @@ OpenRouter, GitHub Models, Ollama local configurables par `plateforme:modele`).
 | `interface/` | Streamlit : affichage (`app.py`), logique testable (`session.py`), documents, voix |
 | `cas/` | cas publics (IFE, AIDA, drone), références, extracteur Capella, comparateur F1 |
 | `benchmark/` | mesure de la chaîne par LLM (`graphe.py`) ; résultats archivés dans `docs/benchmark_*` |
-| `tests/` | 292 tests, sans réseau ni clé (`python -m pytest tests -q`) ; lint `ruff check .` |
+| `tests/` | 365 tests, sans réseau ni clé (`python -m pytest tests -q`) ; lint `ruff check .` |
 
 ## Limites connues
 
