@@ -342,7 +342,9 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
     else:
         journal = []
     redaction, notes = documentaire.valider_redaction(d, srd)
-    contenu = documentaire.blocs(srd, etat.get("anomalies", []), redaction, str(redacteur))
+    from sf5.images import existantes   # vues produites par l'export, liens relatifs pour le Markdown
+    vues = [(s.relative_to(dossier).as_posix(), p, legende) for s, p, legende in existantes(srd, dossier)]
+    contenu = documentaire.blocs(srd, etat.get("anomalies", []), redaction, str(redacteur), vues)
     spec.write_text(documentaire.markdown(contenu), encoding="utf-8")
     word = spec.with_suffix(".docx")   # même contenu, au format que l'ingénieur relit et diffuse
     documentaire.word(contenu, word, titre=contenu[0][2])
@@ -424,7 +426,7 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
                 journal.append(f"SF5 : sauvegarde du projet avant import direct : {rap.sauvegarde}")
             journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, "
                            f"{rap.repris} repris, relecture {'OK' if rap.ok else 'KO'}")
-            journal += [f"SF5 : {err}" for err in rap.erreurs]
+            journal += [f"SF5 : {err}" for err in rap.erreurs] + [f"SF5 : {n}" for n in rap.notes]
             if not rap.ok:
                 statut = "export_incomplet"
             elif not en_place:   # import direct : le projet est déjà dans le workspace de l'ingénieur
@@ -438,6 +440,14 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
     json_.write_text(srd.model_dump_json(indent=2), encoding="utf-8")
     anomalies = etat.get("anomalies", [])   # dernier rapport SF3, celui que l'ingénieur a vu en donnant son accord
     spec.write_text(specification_markdown(srd, anomalies), encoding="utf-8")
+    try:   # vues de l'état approuvé (SVG, PNG pour le Word) : dossier/diagrammes, reprises par la spécification
+        from sf5 import images
+        vues = images.produire(srd, dossier)
+    except Exception as e:   # mise en forme : son échec ne fait pas perdre l'export
+        journal.append(f"SF5 : images des vues non produites ({type(e).__name__} : {e})")
+    else:
+        journal.append(f"SF5 : {len(vues)} vue(s) en image dans {dossier / 'diagrammes'}")
+        fichiers += [str(p or s) for s, p, _ in vues[:1]]   # l'architecture SA, téléchargeable dans l'interface
     if anomalies:
         n = len(anomalies)   # ligne affichée telle quelle dans la bulle d'export de l'interface
         journal.append(f"SF5 : {n} {'anomalie acceptée' if n == 1 else 'anomalies acceptées'} à la validation, "

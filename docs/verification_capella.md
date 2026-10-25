@@ -66,9 +66,10 @@ Prérequis et cas particuliers :
 | 9 | Rien n'a été créé en Logical ou Physical Architecture | seuls les éléments par défaut du modèle vide y figurent (contrôlé aussi par l'étape 2) | |
 | 10 | Validation du modèle sans erreur bloquante | clic droit sur la racine du modèle > **Validation > Validate Model** | |
 
-Limite connue : le fichier `.aird` n'est pas mis à jour par l'export, il n'y a donc **aucun diagramme**. Ce n'est
-pas une erreur : les éléments sont dans le modèle et on peut créer un diagramme à la main (clic droit sur
-System Analysis > New Representation).
+Par défaut, l'export n'écrit **aucun diagramme** dans le `.aird`. Ce n'est pas une erreur : les éléments sont dans
+le modèle et on peut créer un diagramme à la main (clic droit sur System Analysis > New Representation). Les vues
+de l'architecture et des chaînes sont dans `sorties/<run>/diagrammes/` (SVG, PNG) et dans `specification.docx`.
+Avec `CAPELLA_DIAGRAMMES=1` (essai), la copie reçoit en plus un [SAB] et un [SDFB] disposés : section 6.
 
 Workspace : un chemin court (`C:\Users\<nom>\capella-workspace-70`). Avec un chemin très long, la validation par
 `capellac` échoue (`NullPointerException` sur la session, « rapport introuvable »).
@@ -77,6 +78,37 @@ Workspace : un chemin court (`C:\Users\<nom>\capella-workspace-70`). Avec un che
 
 Faire une capture de l'écran après l'étape 4 et des points 2, 7 et 8, les ranger dans `docs/captures/capella/`,
 et noter le résultat de chaque ligne de la grille dans la PR ou le compte rendu d'étape.
+
+## 6. Diagrammes écrits par l'export (essai `CAPELLA_DIAGRAMMES=1`, jamais vérifiés dans Capella à ce jour)
+
+Contexte et choix techniques : `docs/diagrammes_capella.md`. Tant que ces 8 points ne sont pas OK, l'essai reste
+désactivé par défaut (critère 1 : le modèle doit se rouvrir sans erreur). Compter 15 minutes, sous Windows.
+
+1. Dans `.env` : `CAPELLA_DIAGRAMMES=1` (et, pour l'import automatique, `CAPELLA_HOME`, `CAPELLA_WORKSPACE`).
+2. Produire une copie (section 1, commande sans clé API). Le journal doit contenir
+   « SF5 : diagrammes écrits dans la copie (essai) : [SAB] Architecture SA (Agentic MBSE), [SDFB] Fonctions et
+   échanges (Agentic MBSE) ». « diagrammes non écrits » : noter la raison, la copie est alors sans diagramme.
+3. `python -m sf5.verification <copie>.aird --origine cas/modeles/vide/empty.aird` : `[OK] ... diagrammes`.
+4. Avec l'import automatique : validation `capellac` sans nouvelle erreur (le journal le dit) ; garder
+   `sorties/<run>/capella_*.log`. Une exception Sirius ou GMF dans ces journaux est un échec de l'essai.
+
+| # | Vérification dans Capella | Attendu | OK ? |
+|---|---|---|---|
+| D1 | Ouvrir `<copie>.aird` | aucune fenêtre d'erreur, **Error Log** sans exception Sirius / GMF / « unresolved proxy » | |
+| D2 | Project Explorer : le [SAB] sous System Analysis > Structure, le [SDFB] sous Root System Function | les deux diagrammes listés avec leur nom | |
+| D3 | Double-clic sur « [SAB] Architecture SA (Agentic MBSE) » | s'ouvre sans erreur ; Système au centre, acteurs à gauche (ceux qui alimentent le Système) et à droite, fonctions feuilles dans leur cadre, sans chevauchement | |
+| D4 | Échanges du [SAB] | chaque échange relie un port de sortie à un port d'entrée, tracés en équerre qui contournent les fonctions ; aucun échange en double après **F5** (Refresh) | |
+| D5 | Double-clic sur « [SDFB] Fonctions et échanges (Agentic MBSE) » | mêmes fonctions aux mêmes places, sans cadres, échanges reliés | |
+| D6 | Déplacer une fonction, enregistrer (Ctrl+S), fermer et rouvrir le diagramme | la modification est gardée, aucune erreur | |
+| D7 | Sélectionner un élément du diagramme, **Show in Project Explorer** | c'est le bon élément du modèle | |
+| D8 | Validation du modèle (Validate Model) | pas d'erreur de plus qu'avec la même copie produite sans `CAPELLA_DIAGRAMMES` | |
+
+À noter si D3 à D5 montrent des écarts de quelques pixels (fonctions décalées vers le bas dans leur cadre) : c'est
+l'en-tête du cadre, estimé à 20 pixels (`DECALAGE_COMPARTIMENT` de `sf5/diagrammes_capella.py`), à ajuster.
+Noms d'échanges qui se chevauchent : Capella place lui-même les étiquettes au milieu du trait.
+Si tout est OK : passer la valeur par défaut de `actif()` à activé, mettre à jour CLAUDE.md et ranger les captures
+dans `docs/captures/capella/` (`diagramme_sab.png`, `diagramme_sdfb.png`). Sinon : copier l'Error Log et le `.aird`
+de la copie dans le compte rendu, l'essai reste désactivé.
 
 ## Résultat du 07/10/2026 (Drone S2, Windows 11, Capella 7.0.1, Requirements VP 0.14.0)
 

@@ -7,7 +7,8 @@ Les contraintes (exigences non fonctionnelles) deviennent des « Constraints » 
 Les éléments qui ont déjà un uuid_capella (S3) sont repris tels quels (une capacité ou une chaîne reprise reçoit
 les nouvelles fonctions qui lui sont ajoutées ; les liens existants d'une chaîne reprise ne sont pas modifiés) ;
 les autres sont créés dans la couche SA. Limite connue : le .aird n'est pas mis à jour, les éléments créés
-n'apparaissent dans aucun diagramme (à créer dans Capella).
+n'apparaissent dans aucun diagramme existant ; à titre d'essai (CAPELLA_DIAGRAMMES=1), la copie reçoit un [SAB] et
+un [SDFB] disposés par le code (sf5.diagrammes_capella), jamais le modèle de l'ingénieur.
 Toujours passer le type à create() : sans lui, capellambse 0.8 crée par exemple une LogicalFunction (LA)
 sous la fonction racine SA. relire() vérifie que chaque élément écrit appartient bien à la couche SA.
 Usage : python -m sf5.export_capella etat_approuve.json "modele.aird" dossier_sortie [--en-place]
@@ -54,6 +55,8 @@ class RapportExport:
     repris: int = 0
     erreurs: list[str] = field(default_factory=list)     # relecture de la copie
     sauvegarde: str | None = None                        # import direct : copie du projet avant écriture
+    diagrammes: list[str] = field(default_factory=list)  # diagrammes natifs écrits dans la copie (essai)
+    notes: list[str] = field(default_factory=list)       # informations sans effet sur la relecture
 
     @property
     def ok(self) -> bool:
@@ -432,10 +435,19 @@ def relire(srd: EtatSRD, aird: pathlib.Path, uuids: dict[str, str]) -> list[str]
 
 
 def exporter(srd: EtatSRD, aird: str | pathlib.Path, dossier: str | pathlib.Path, nom: str | None = None,
-             titre: str | None = None) -> RapportExport:
+             titre: str | None = None, diagrammes: bool | None = None) -> RapportExport:
     """nom : nom du projet et des fichiers de la copie ; titre : nom de la racine du modèle (hors S3, où le modèle
-    de l'ingénieur garde le sien)."""
-    return ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier), nom), titre)
+    de l'ingénieur garde le sien). diagrammes : écrire le [SAB] et le [SDFB] dans la copie (None : selon
+    CAPELLA_DIAGRAMMES) ; un échec n'invalide pas l'export, le .aird reste celui d'avant."""
+    rap = ecrire(srd, copier_modele(pathlib.Path(aird), pathlib.Path(dossier), nom), titre)
+    from sf5 import diagrammes_capella
+    if rap.ok and (diagrammes_capella.actif() if diagrammes is None else diagrammes):
+        try:
+            rap.diagrammes = diagrammes_capella.ajouter(srd, pathlib.Path(rap.modele), rap.uuids)
+            rap.notes.append(f"diagrammes écrits dans la copie (essai) : {', '.join(rap.diagrammes)}")
+        except Exception as e:
+            rap.notes.append(f"diagrammes non écrits, copie laissée sans diagramme : {type(e).__name__}: {e}")
+    return rap
 
 
 CAS_PUBLICS = pathlib.Path(__file__).resolve().parent.parent / "cas"   # modèles de référence du dépôt
@@ -482,4 +494,5 @@ if __name__ == "__main__":
     if r.sauvegarde:
         print(f"Sauvegarde : {r.sauvegarde}")
     print("\n".join(r.erreurs) or "Relecture OK")
+    print("\n".join(r.notes))
     sys.exit(0 if r.ok else 1)

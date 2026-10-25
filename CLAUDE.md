@@ -93,8 +93,20 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
   l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet.
   `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
-  Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
+  Validé sur le modèle vide et sur IFE. Limites : par défaut `.aird` non mis à jour
   (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
+  Diagrammes (25/10, retour du mentor, constats et sources : `docs/diagrammes_capella.md`) : capellambse 0.8 lit et
+  dessine les diagrammes mais n'en crée pas ; capellambse-context-diagrams écarté (binaire elk.js téléchargé
+  depuis GitHub à l'exécution). `sf5/disposition.py` calcule une disposition sans dépendance (Système au centre,
+  fonctions en colonnes par couches d'échanges, acteurs sources à gauche, ports orientés, trajets en équerre qui
+  contournent les fonctions). Toujours : `sf5/images.py` écrit `sorties/<run>/diagrammes/` (architecture SA et
+  une vue par chaîne, SVG + PNG Pillow), repris en section 4.3 de `specification.md`/`.docx`. Essai désactivé par
+  défaut (`CAPELLA_DIAGRAMMES=1`) : `sf5/diagrammes_capella.py` écrit dans la **copie** seulement un « [SAB]
+  Architecture SA (Agentic MBSE) » et un « [SDFB] Fonctions et échanges (Agentic MBSE) » natifs (XML Sirius/GMF
+  calqué sur le modèle test7_0 de capellambse, mappings de `context.odesign`), remplacés à chaque export ; défaut
+  détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Relus et dessinés par capellambse,
+  **jamais ouverts dans le vrai Capella** : 8 points à vérifier sous Windows (`docs/verification_capella.md`
+  section 6) avant de l'activer par défaut.
   Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
   Noms de fichiers encodés en URL dans le `.aird` (« In-Flight%20Entertainment%20System.capella ») gérés à la copie.
   Reprise S3 : fonction importée devenue mère désallouée, échange importé rebranché (nouveau port, l'ancien reste
@@ -102,7 +114,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   échanges. Toute erreur d'écriture donne `export_incomplet` avec l'état approuvé enregistré ; import direct
   interrompu : projet restauré depuis la sauvegarde.
   `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
-  ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
+  ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse,
+  cohérence des diagrammes écrits par l'outil) :
   `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
   Copie nommée d'après l'idée principale et le run : titre court proposé par l'agent SA (`EtatSRD.titre`,
   « Parking intelligent »), sinon le besoin sans les tournures orales d'une dictée (« je souhaite qu'on fasse... »),
@@ -309,7 +322,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (350 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (365 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
