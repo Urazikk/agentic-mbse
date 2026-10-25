@@ -13,7 +13,7 @@ from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
 from sf3.reparation import charger_json, compter, deduire_echanges_de_chaine, reparer, retablir_textes_fournis
 from sf3.etat import Decision, EtatSRD, Scenario
-from . import prompts
+from . import prompts, quota
 from .llm import extraire_json, reponse_tronquee
 
 
@@ -116,6 +116,7 @@ def appeler(llm, messages: list, agent: str) -> tuple[str, dict]:
                            "risque de troncature, augmenter OLLAMA_NUM_CTX")
     if (reponse.response_metadata or {}).get("finish_reason") == "length":
         conso["alerte"] = "réponse coupée par la limite de sortie du modèle : correction demandée"
+    quota.compter(llm, conso)   # compteur du mois de l'offre (sorties/quota.json), LLM distants seulement
     return extraire_json(texte), conso
 
 
