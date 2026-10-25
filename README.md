@@ -8,6 +8,9 @@ Le LLM ne touche jamais au modèle Capella.
 
 ## Démarrage rapide (sans terminal)
 
+Fiche de prise en main sur 2 pages, avec captures : [`docs/fiche_prise_en_main.pdf`](docs/fiche_prise_en_main.pdf)
+([version Markdown](docs/fiche_prise_en_main.md)).
+
 1. Télécharger le projet (**Code** > **Download ZIP** sur GitHub) et l'extraire. Il faut Python 3.12
    (https://www.python.org/downloads/ ; Windows : cocher « Add python.exe to PATH »).
 2. Double-cliquer sur **`Lancer Agentic MBSE.bat`** (Windows) ou **`Lancer Agentic MBSE.command`** (macOS) :

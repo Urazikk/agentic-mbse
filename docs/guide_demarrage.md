@@ -8,6 +8,9 @@ Ce qu'il faut : un PC Windows 10/11 ou un Mac, une connexion Internet, et **Pyth
 macOS : https://www.python.org/downloads/macos/, installateur officiel). Si Python manque, le lanceur le dit et
 ouvre la page de téléchargement.
 
+Version courte à imprimer (2 pages, avec captures) : [`fiche_prise_en_main.pdf`](fiche_prise_en_main.pdf)
+([Markdown](fiche_prise_en_main.md)).
+
 ## 1. Télécharger le projet
 
 Sur la page GitHub du projet (dépôt privé : acceptez d'abord l'invitation reçue par e-mail), bouton vert
