@@ -32,9 +32,9 @@ puis deux séries lancées à 4 h d'écart ont fait croire à une chute du F1 (0
 | ENF-06 démo hors ligne | démo faux LLM jusqu'à `capellac` | 0 erreur | 0 erreur (15/10) | validé |
 | ENF-07 reprise | tests `--differer` / `--reprendre` | aucun appel LLM à la reprise | tests verts | validé |
 | ENF-08 installation par un tiers | personne hors équipe, poste Windows vierge, chronomètre, sans aide, avec `docs/fiche_prise_en_main.pdf` | < 30 min | CI sur machines vierges ; lanceurs testés sous Linux seulement | **à faire** (avant le 04/11) |
-| ENF-09 plateformes | CI Python 3.11, 3.12, 3.13 Ubuntu + 3.12 Windows | tests verts | 365 tests verts ; `capellac` testé sous Windows seulement | validé |
+| ENF-09 plateformes | CI Python 3.11, 3.12, 3.13 Ubuntu + 3.12 Windows | tests verts | 406 tests verts ; `capellac` testé sous Windows seulement | validé |
 
-Contrôle continu : à chaque push, CI GitHub (ruff, 365 tests sans réseau, démos S1, S2, S3 avec le faux LLM).
+Contrôle continu : à chaque push, CI GitHub (ruff, 406 tests sans réseau, démos S1, S2, S3 avec le faux LLM).
 
 ## Priorités jusqu'à décembre (exigences les plus risquées d'abord)
 

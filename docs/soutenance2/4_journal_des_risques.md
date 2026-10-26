@@ -14,7 +14,7 @@
 | R6 | **Nouveau** : en S3, l'agent modifie ou renomme des éléments importés | 2 | 3 | IFE S3 : 25 `ELEMENT_IMPORTE_MODIFIE` sur 5 runs ; noms « [NOT DONE] » du modèle IFE qui coûtent des tours | Réparation sans ambiguïté des noms ; traitement des « [NOT DONE] » | 13/11 | Simon (SF3) |
 | R7 | Import automatique Capella limité à Windows | 2 | 2 | `capellac` testé sous Windows seulement | Ne rien promettre d'autre ; procédure manuelle documentée pour macOS et Linux | assumé | Oscar (SF5) |
 | R8 | **Nouveau** : diagrammes Capella natifs non validés par Sirius | 2 | 2 | capellambse ne crée pas de diagramme : nous écrivons [SAB] et [SDFB] nous-mêmes ; un fichier mal formé empêcherait l'ouverture (critère 1) | Désactivés par défaut ; schémas en image livrés à la place ; essai dans Capella sous Windows (section 6 de la procédure) | 04/11 | Oscar (SF5) |
-| R9 | **Nouveau** : quota de l'offre gratuite inconnu de l'ingénieur | 2 | 2 | Blocage 429 sans prévenir | Suivi de consommation et de la limite dans l'interface | 04/11 | Mathis (SF7) |
+| R9 | **Nouveau** : quota de l'offre gratuite inconnu de l'ingénieur | 2 | 2 | Blocage 429 sans prévenir | Fait (25/10) : encart « Utilisation du LLM », alerte à 80 % et 95 % ; noms des en-têtes Mistral à vérifier avec une vraie clé | 04/11 | Mathis (SF7) |
 
 ## Risques fermés ou disparus
 

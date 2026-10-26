@@ -38,7 +38,7 @@ OpenRouter, GitHub Models, Ollama local configurables par `plateforme:modele`).
 | `interface/` | Streamlit : affichage (`app.py`), logique testable (`session.py`), documents, voix |
 | `cas/` | cas publics (IFE, AIDA, drone), références, extracteur Capella, comparateur F1 |
 | `benchmark/` | mesure de la chaîne par LLM (`graphe.py`) ; résultats archivés dans `docs/benchmark_*` |
-| `tests/` | 365 tests, sans réseau ni clé (`python -m pytest tests -q`) ; lint `ruff check .` |
+| `tests/` | 406 tests, sans réseau ni clé (`python -m pytest tests -q`) ; lint `ruff check .` |
 
 ## Limites connues
 
