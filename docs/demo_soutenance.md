@@ -65,6 +65,11 @@ Drone de surveillance autonome pour l'inspection de lignes électriques.
   ses diagrammes dans Capella).
 - Avertissements Capella restants : réalisation en LA et missions (hors périmètre SA), DCOV_07 sur une capacité
   dont toutes les fonctions sont au Système.
+- S3 (compléter un modèle) est moins mûr que S2. IFE S3 avec codestral, 5 runs du 06/10, avant le message
+  `ECHANGE_FONCTION_MERE` du 15/10 : plafond de 3 corrections atteint à chaque run, 5 anomalies
+  `ELEMENT_IMPORTE_MODIFIE` restantes par run (modifications d'éléments importés, que l'export n'applique pas),
+  un run sur 5 avec 32 `ECHANGE_FONCTION_MERE`, 4 min 30 par run en moyenne
+  (`docs/benchmark_2026-10-06/regression_d5f0f6b_*`).
 - SF3 ne contrôle pas la continuité des chaînes fonctionnelles (le modèle IFE officiel a des chaînes discontinues).
 - Résultats variables d'un run à l'autre avec codestral : les chiffres cités sont mesurés sur 5 runs
   (`docs/benchmark_2026-10-06/`).
