@@ -131,6 +131,8 @@ def main() -> None:
         raise SystemExit("Erreur : l'import direct écrit dans votre projet Capella ; l'accord se donne après lecture "
                          "de la proposition (saisie, ou --differer puis --reprendre), jamais à l'avance")
     cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
+    if meta["llm"] == "faux" and (avis := avis_demonstration(meta["cas"], meta["reponses"])):
+        print(avis)
     try:
         llm = creer_llm(meta["llm"], reponses_faux=meta["reponses"])
     except (ValueError, RuntimeError) as e:
@@ -176,6 +178,25 @@ def reponses_par_defaut(chemin_cas: pathlib.Path, cas: dict) -> pathlib.Path:
     if propre.is_file():
         return propre
     return REPONSES / {"S1": "ife_s1.json", "S3": "ife_s3.json"}.get(cas.get("scenario"), "drone_s2.json")
+
+
+# Sujets des jeux de secours du faux LLM (rejoués quand le cas n'a pas de jeu à son nom)
+SUJETS_REPONSES = {"ife_s1": "système de divertissement à bord d'un avion, IFE",
+                   "ife_s3": "système de divertissement à bord d'un avion, IFE",
+                   "drone_s2": "drone de l'équipe"}
+
+
+def avis_demonstration(chemin_cas: str | pathlib.Path, reponses: str | pathlib.Path) -> str | None:
+    """Faux LLM : message clair quand le jeu rejoué a été enregistré pour un autre sujet que le cas (jeu de secours
+    du scénario : projet déposé, cas sans jeu à son nom, exigences tapées dans le chat). None si le jeu est celui du
+    cas (même nom, ou cas dont il est une variante : drone_s2_provisoire et drone_s2) ou un jeu choisi par
+    --reponses."""
+    cas, jeu = pathlib.Path(chemin_cas).stem, pathlib.Path(reponses).stem
+    if jeu not in SUJETS_REPONSES or cas == jeu or cas.startswith(jeu + "_"):
+        return None
+    return (f"Mode démonstration (LLM « faux », sans clé) : les réponses rejouées sont celles enregistrées pour le "
+            f"cas {jeu} ({SUJETS_REPONSES[jeu]}), sans rapport avec ce sujet. Pour analyser votre système, "
+            "configurez une clé API Mistral.")
 
 
 def consommation(appels: list[dict], dossier: pathlib.Path) -> None:

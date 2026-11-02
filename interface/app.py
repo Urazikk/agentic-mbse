@@ -1,16 +1,22 @@
 """SF4 : interface de validation en conversation (Streamlit). Lancement : streamlit run interface/app.py
 
 L'ingénieur écrit son besoin (S1) ou colle ses exigences (S2), les dicte, dépose un document (PDF, Word) qui les
-contient, ou part d'un cas prêt ; l'assistant répond
+contient, dépose son projet Capella (zip du dossier, ou .aird, .capella et .afm : S3, l'export en écrit une
+copie) ou part d'un cas prêt ; l'assistant répond
 avec la proposition (SA, exigences et leurs fonctions sources, anomalies SF3). Sous la dernière proposition,
 « Valider et exporter » vaut accord et déclenche l'export ; « Demander une correction » ouvre un commentaire
 transmis aux agents comme refus. Le chat reste possible : « ok » vaut accord, tout autre message est un refus.
 Rien n'est écrit sans accord.
+Commandes « / » (/aide, /sa, /exigences, /documentaire) : contexte des agents et consignes personnalisées, réponse
+en bulle sans lancer le graphe (session.commande).
 Le run courant est noté dans l'adresse de la page (?run=...) : après un rechargement, la conversation reprend
 sur lui ; un run interrompu (page rechargée, message envoyé pendant le travail des agents) est poursuivi.
+Historique (barre latérale) : les analyses passées ; un clic en rouvre une par le même mécanisme (?run=...), avec
+sa conversation enregistrée (sorties/reprise/<id>_conversation.json), sans rappeler les agents.
 """
 from __future__ import annotations
 import base64
+import json
 import os
 import pathlib
 import sys
@@ -21,18 +27,20 @@ from contextlib import nullcontext
 import streamlit as st
 from dotenv import dotenv_values
 from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT, resoudre
-from interface import document, session, voix
+from interface import cle_api, document, session, voix
 
 # Une clé ajoutée à .env est prise en compte sans redémarrer ; une valeur vide de .env (« MISTRAL_API_KEY= » du
 # modèle .env.exemple) n'efface pas une clé exportée dans le terminal
-for _cle, _valeur in dotenv_values(session.RACINE / ".env").items():
+for _cle, _valeur in dotenv_values(cle_api.ENV).items():
     if _valeur:
         os.environ[_cle] = _valeur
 st.set_page_config(page_title="Agentic MBSE", page_icon=":material/account_tree:", layout="wide")
 ACCUEIL = ("Bonjour. Décrivez le système à analyser (consigne seule, scénario S1) ou collez ses exigences, "
            "une par ligne (« - Le système doit ... », scénario S2), ou déposez un document (PDF, Word) qui les "
-           "contient. Vous pouvez aussi partir d'un cas prêt dans le panneau de gauche. Je propose l'analyse "
-           "système (SA) et les exigences reliées à leurs fonctions ; rien n'est écrit sans votre accord.")
+           "contient, ou votre projet Capella à compléter (son zip, scénario S3). Vous pouvez aussi partir d'un "
+           "cas prêt dans le panneau de gauche. Je propose l'analyse système (SA) et les exigences reliées à leurs "
+           "fonctions ; rien n'est écrit sans votre accord. "
+           "`/aide` liste les commandes pour voir ou compléter les consignes des agents.")
 STYLE = pathlib.Path(__file__).with_name("style.css")
 LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" '
         'stroke="#7FC4EE" stroke-width="2"><rect x="3" y="3" width="10" height="8" rx="2"/>'
@@ -41,38 +49,96 @@ LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox=
 SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je déduis la SA."),
              ("S2", "Partir des exigences", "Collez-les, une par ligne (« - Le système doit ... »), ou déposez "
                                                   "le PDF ou le Word qui les contient."),
-             ("S3", "Compléter un modèle", "Cas prêts aida_s3 et ife_s3 dans le panneau de gauche.")]
+             ("S3", "Compléter un modèle", "Déposez le zip de votre projet Capella (ou ses .aird, .capella et "
+                                           ".afm) ; cas prêts aida_s3 et ife_s3 à gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
-           "« Nouvelle conversation » repart de zéro.")
+           "« Nouvelle analyse » repart de zéro.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
-ACCEPTEES = "anomalie(s) acceptée(s) à la validation"   # ligne du journal de l'export (noeuds.export)
+# Textes anglais de la zone de saisie que Streamlit 1.64 ne permet pas de régler (info-bulle du trombone, zone de
+# dépôt, libellés lus par les lecteurs d'écran) : traduits dans la page, sans appel réseau. Le script observe la page
+# (la zone de saisie est redessinée à chaque interaction) et n'est installé qu'une fois.
+TRADUCTIONS = {"Upload or drag and drop files": "Joindre un document ou un projet Capella (glisser-déposer possible)",
+               "Upload or drag and drop a file": "Joindre un document (glisser-déposer possible)",
+               "Drag and drop files here": "Déposez vos fichiers ici", "Upload files": "Joindre des fichiers",
+               "Send message": "Envoyer", "Start recording": "Dicter au micro", "Stop recording": "Arrêter",
+               "Cancel recording": "Annuler la dictée", "Submit recording": "Transcrire la dictée"}
+FRANCISER = """<script>
+(() => {
+  if (window.agenticFrancise) return;
+  window.agenticFrancise = true;
+  const T = TRADUCTIONS;
+  const traduire = (t) => {
+    for (const [en, fr] of Object.entries(T)) if (t.startsWith(en)) return fr + t.slice(en.length);
+    return null;
+  };
+  const parcourir = (racine) => {
+    const it = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+    for (let n = it.nextNode(); n; n = it.nextNode()) {
+      const fr = traduire(n.nodeValue);
+      if (fr !== null) n.nodeValue = fr;
+    }
+    racine.querySelectorAll && racine.querySelectorAll("[aria-label]").forEach((e) => {
+      const fr = traduire(e.getAttribute("aria-label"));
+      if (fr !== null) e.setAttribute("aria-label", fr);
+    });
+  };
+  parcourir(document.body);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType === Node.TEXT_NODE) { const fr = traduire(n.nodeValue); if (fr !== null) n.nodeValue = fr; }
+    else if (n.nodeType === Node.ELEMENT_NODE) parcourir(n);
+  }))).observe(document.body, {childList: true, subtree: true});
+})();
+</script>""".replace("TRADUCTIONS", json.dumps(TRADUCTIONS, ensure_ascii=False))
+st.html(FRANCISER, unsafe_allow_javascript=True)
+ACCEPTEES = "à la validation, listée"   # ligne du journal de l'export (noeuds.export)
 
 
 def dire(role: str, texte: str = "", run_id: str | None = None, dicte: bool = False,
-         fichiers: list[str] | None = None, extrait: str = "") -> None:
+         fichiers: list[str] | None = None, extrait: str = "", depliants: list | None = None) -> None:
     """Ajoute un message ; avec run_id, la bulle affiche l'état du run à ce moment (proposition ou export).
     dicte : message transcrit depuis le micro (mention sous la bulle). fichiers, extrait : documents déposés et
-    texte qui en a été tiré (dépliant sous la bulle : on voit ce que les agents ont reçu)."""
+    texte qui en a été tiré (dépliant sous la bulle : on voit ce que les agents ont reçu). depliants : (titre, texte)
+    affichés repliés sous la bulle (consignes d'un agent, commandes « / »)."""
     etapes = st.session_state.pop("etapes", []) if role == "assistant" else []
     st.session_state.messages.append({"role": role, "texte": texte, "run_id": run_id, "etapes": etapes,
                                       "vue": session.lire(run_id) if run_id else None, "dicte": dicte,
-                                      "fichiers": fichiers or [], "extrait": extrait})
+                                      "fichiers": fichiers or [], "extrait": extrait,
+                                      "depliants": [list(d) for d in depliants or []]})
+    if role == "assistant":   # une réponse clôt un échange : la conversation du run est enregistrée
+        enregistrer()
+
+
+def enregistrer() -> None:
+    """Conversation du run courant (depuis le message qui l'a lancé), relue depuis l'historique."""
+    if run_id := st.session_state.get("run_id"):
+        debut = st.session_state.setdefault("debuts", {}).get(run_id, 1)
+        session.enregistrer_conversation(run_id, st.session_state.messages[debut:])
 
 
 def noter_run(run_id: str) -> None:
-    """Run courant, gardé dans la session et dans l'adresse de la page (reprise après rechargement)."""
+    """Run courant, gardé dans la session et dans l'adresse de la page (reprise après rechargement). Sa
+    conversation commence au message de l'ingénieur qui vient de le lancer."""
     st.session_state.run_id = run_id
     st.query_params["run"] = run_id
+    st.session_state.setdefault("debuts", {})[run_id] = len(st.session_state.messages) - 1
+    enregistrer()
 
 
 if "messages" not in st.session_state:
     st.session_state.messages = [{"role": "assistant", "texte": ACCUEIL}]
     repris = st.query_params.get("run")
-    etat_repris = session.etat_run(repris) if repris else "inconnu"
-    if etat_repris != "inconnu":   # page rechargée : on retrouve le run
+    try:
+        etat_repris = session.etat_run(repris) if repris else "inconnu"
+    except Exception:   # run aux fichiers corrompus dans l'adresse : nouvelle conversation
+        etat_repris = "inconnu"
+    if etat_repris != "inconnu":   # page rechargée ou analyse ouverte depuis l'historique : on retrouve le run
         st.session_state.run_id = repris
-        if etat_repris != "interrompu":   # un run interrompu est poursuivi plus bas
-            dire("assistant", "Conversation reprise après le rechargement de la page.", repris)
+        st.session_state.debuts = {repris: 1}
+        st.session_state.messages += session.conversation(repris)   # lecture seule : aucun agent rappelé
+        # après un rechargement, un run interrompu est poursuivi plus bas ; ouvert depuis l'historique, il attend
+        # le bouton « Réessayer » : ouvrir une analyse ne rappelle jamais le LLM
+        if st.session_state.pop("depuis_historique", False) and etat_repris == "interrompu":
+            st.session_state.run_en_echec = repris
 
 
 def mentions(dicte: bool = False, fichiers: list[str] | None = None, extrait: str = "") -> None:
@@ -120,13 +186,18 @@ def afficher_telechargements(v: dict, cle_bulle: str) -> None:
         if not chemin.is_file():
             continue
         if chemin.suffix == ".aird":
-            st.write(f"Copie Capella : `{chemin.parent}`")
+            st.markdown(f"Copie Capella : dossier **{chemin.parent.name}**")
             st.download_button("Télécharger la copie Capella (.zip)", data=lambda c=chemin: session.archive_copie(c),
                                file_name=f"{chemin.parent.name}.zip", on_click="ignore",
                                key=f"dl-{cle_bulle}-{chemin.parent.name}.zip")
         else:
             st.download_button(f"Télécharger {chemin.name}", data=lambda c=chemin: c.read_bytes(),
                                file_name=chemin.name, on_click="ignore", key=f"dl-{cle_bulle}-{chemin.name}")
+    dossiers = sorted({str(pathlib.Path(f).parent) for f in v["fichiers"] if pathlib.Path(f).is_file()})
+    if dossiers:   # chemin complet à la demande : utile pour ouvrir la copie dans Capella, encombrant sinon
+        with st.expander("Emplacement des fichiers sur ce poste"):
+            for d in dossiers:
+                st.code(d, language=None)
 
 
 def proposer_reimport(run_id: str, cle_bulle: str) -> None:
@@ -148,7 +219,7 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
     au navigateur un schéma et six tableaux par bulle à chaque interaction."""
     if v["en_pause"]:
         etat, anomalies = v["pause"]["etat"], v["pause"]["anomalies"]
-        st.markdown(f"**Proposition à valider** ({v['corrections']} tour(s) de correction, dont "
+        st.markdown(f"**Proposition à valider** ({session.accord(v['corrections'], 'tour')} de correction, dont "
                     f"{v.get('refus', 0)} à votre demande)")
         with st.container(key=f"chiffres-{cle_bulle}"):   # clé : mise en page téléphone (style.css)
             cols = st.columns(6)
@@ -160,7 +231,7 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             return
         nouvelles = [a for a in anomalies if not a.get("preexistante")]
         if anomalies:
-            st.warning(f"{len(nouvelles)} anomalie(s) à arbitrer"
+            st.warning(f"{session.accord(len(nouvelles), 'anomalie')} à arbitrer"
                        + (f", plus {len(anomalies) - len(nouvelles)} déjà dans le modèle d'entrée"
                           if len(nouvelles) < len(anomalies) else ""))
             st.caption("Chaque anomalie : son code, le message complet des contrôles SF3 et les éléments concernés, "
@@ -182,7 +253,9 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             with onglet:
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
-        st.success("Validé et exporté.")
+        copie = any(f.endswith(".aird") for f in v["fichiers"])
+        st.success("Modèle validé et exporté. Téléchargez " + ("la copie Capella et la spécification" if copie
+                                                              else "la spécification") + " ci-dessous.")
         for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
             if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")) \
                     or ACCEPTEES in ligne:
@@ -229,14 +302,82 @@ def executer(action, attente: str) -> None:
         dire("assistant", f"Je n'ai pas pu aller au bout : {e}{conseil}")
 
 
-def lancer(cas, texte: str) -> None:
-    """Nouveau run ; son identifiant est noté dès le départ (reprise possible si la page est rechargée)."""
+def lancer(cas, texte: str, modele: str | None = None) -> None:
+    """Nouveau run ; son identifiant est noté dès le départ (reprise possible si la page est rechargée).
+    modele : projet Capella déposé, qui remplace le modèle du panneau de gauche ; jamais d'import direct (le projet
+    déposé est déjà une copie de travail dans sorties/, l'export en écrit une autre copie)."""
     avant = st.session_state.get("run_id")
-    executer(lambda suivi: session.lancer(cas, llm, chemin_modele, max_corr, en_place=en_place, suivi=suivi,
-                                          au_depart=noter_run),
+    executer(lambda suivi: session.lancer(cas, llm, modele or chemin_modele, max_corr,
+                                          en_place=en_place and not modele, suivi=suivi, au_depart=noter_run),
              "Agents SA et Exigences, contrôles SF3...")
     if st.session_state.get("run_id") != avant and session.etat_run(st.session_state.run_id) != "interrompu":
+        # faux LLM qui rejoue un autre sujet (IFE pour un projet déposé...) : dit clairement, avec la proposition
+        if avis := session.avis_demonstration(st.session_state.run_id):
+            texte = "\n\n".join(t for t in (texte, f":material/info: {avis}") if t)
         dire("assistant", texte, st.session_state.run_id)
+
+
+def ouvrir(run_id: str | None) -> None:
+    """Ouvre une analyse de l'historique (None : nouvelle analyse) par le même chemin qu'un rechargement de la
+    page sur ?run= ; les réglages (LLM, modèle...) sont gardés."""
+    for cle in ("messages", "run_id", "etapes", "debuts", "run_en_echec", "suppression"):
+        st.session_state.pop(cle, None)
+    st.query_params.clear()
+    if run_id:
+        st.query_params["run"] = run_id
+        st.session_state.depuis_historique = True
+    st.rerun()
+
+
+def historique() -> None:
+    """Barre latérale : nouvelle analyse, les 20 analyses les plus récentes regroupées par jour, et pour
+    l'analyse ouverte, renommer ou supprimer (après confirmation)."""
+    st.header("Historique")
+    if st.button("Nouvelle analyse", key="nouvelle", icon=":material/add:", width="stretch"):
+        ouvrir(None)
+    runs = session.lister_runs(limite=20)
+    courant = st.session_state.get("run_id")
+    if not runs:
+        st.caption("Aucune analyse pour l'instant.")
+    with st.container(height=320 if len(runs) > 6 else "content", border=False):
+        jour = None
+        for r in runs:
+            if session.jour_lisible(r["date"]) != jour:
+                jour = session.jour_lisible(r["date"])
+                st.caption(jour)
+            # pas d'info-bulle (elle restait affichée après le clic, sur le bouton du dessus) : le détail est dans
+            # « Cette analyse » ; statut insécable (« en pause » jamais coupé) ; analyse ouverte en évidence
+            # (bouton primary, style.css) avec une icône
+            ouverte = r["id"] == courant
+            statut = r["libelle"].replace(" ", " ")
+            if st.button(f"{r['titre']} · {statut}", key=f"historique-{r['id']}", width="stretch",
+                         type="primary" if ouverte else "secondary",
+                         icon=":material/chevron_right:" if ouverte else None):
+                ouvrir(r["id"])
+    ouvert = next((r for r in runs if r["id"] == courant), None)
+    if not ouvert:
+        return
+    with st.expander("Cette analyse"):
+        st.caption(f"Scénario {ouvert['scenario']} · {ouvert['libelle']} · {ouvert['date']:%d/%m/%Y %H:%M} · "
+                   f"run {ouvert['id']}")
+        titre = st.text_input("Titre", value=ouvert["titre"], key=f"titre-{courant}")
+        if st.button("Renommer", key=f"renommer-{courant}", icon=":material/edit:"):
+            session.renommer(courant, titre)
+            st.rerun()
+        if st.session_state.get("suppression") != courant:
+            if st.button("Supprimer", key=f"supprimer-{courant}", icon=":material/delete:"):
+                st.session_state.suppression = courant
+                st.rerun()
+            return
+        st.warning("Supprimer cette analyse ? Sa conversation et ses fichiers dans sorties/ seront effacés "
+                   "(une sauvegarde d'import direct est gardée).")
+        gauche, droite = st.columns(2)
+        if gauche.button("Confirmer", key=f"confirmer-{courant}", type="primary"):
+            session.supprimer(courant)
+            ouvrir(None)
+        if droite.button("Annuler", key=f"annuler-{courant}"):
+            st.session_state.pop("suppression", None)
+            st.rerun()
 
 
 def cle_disponible(nom: str) -> bool:
@@ -244,10 +385,71 @@ def cle_disponible(nom: str) -> bool:
     return cle is None or bool(os.getenv(cle))
 
 
+def configurer_acces() -> None:
+    """Encart « Configurer l'accès au LLM » : au premier lancement sans clé Mistral, ou à la demande (« Changer de
+    clé »). La clé collée est testée par un petit appel, puis écrite dans .env ; elle n'est jamais réaffichée.
+    « Continuer sans clé » garde le faux LLM (réponses enregistrées)."""
+    with st.container(border=True, key="config_llm"):
+        st.markdown("#### :material/key: Configurer l'accès au LLM")
+        st.markdown("Les agents utilisent Mistral (offre gratuite). Une clé API suffit, à créer une fois :")
+        st.markdown("\n".join(f"{n}. {session.insecables(e)}" for n, e in enumerate(cle_api.ETAPES, 1)))
+        st.link_button("Ouvrir la console Mistral", cle_api.CONSOLE, icon=":material/open_in_new:")
+        st.text_input("Clé API Mistral", type="password", key="cle_api", autocomplete="off",
+                      placeholder="Collez la clé ici", help="Enregistrée dans le fichier .env de ce poste, "
+                      "jamais affichée ni envoyée ailleurs qu'à Mistral")
+        gauche, droite = st.columns(2)
+        tester = gauche.button("Tester et enregistrer", key="tester_cle", type="primary",
+                               icon=":material/check:", width="stretch")
+        libelle = "Annuler" if cle_api.configuree() else "Continuer sans clé (faux LLM)"
+        if droite.button(libelle, key="sans_cle", width="stretch"):
+            st.session_state.config_fermee = True
+            st.session_state.pop("config_ouverte", None)
+            st.rerun()
+        if tester:
+            with st.spinner("Appel de test à Mistral..."):
+                ok, message = cle_api.enregistrer(st.session_state.get("cle_api", ""))
+            if ok:
+                st.session_state.update(config_fermee=True, cle_enregistree=message, llm_par_defaut=True,
+                                        effacer_cle=True)
+                st.session_state.pop("config_ouverte", None)
+                st.rerun()
+            st.error(f"Clé non enregistrée : {message}.")
+        st.caption("Sans clé, le LLM « faux » rejoue des réponses enregistrées : utile pour découvrir l'outil. "
+                   "La clé peut être changée plus tard depuis le panneau de gauche.")
+
+
+def utilisation_llm(llm: str) -> None:
+    """SF7 : encart « Utilisation du LLM » (barre latérale) : tokens du mois sur ce poste et, si une limite est connue
+    (donnée par le fournisseur à un appel, ou LIMITE_TOKENS_MOIS de .env), jauge, restant et source ; alerte à 80 %
+    et à 95 %. Rien avec le LLM « faux »."""
+    u = session.utilisation(llm)
+    if u is None:
+        return
+    with st.container(border=True, key="utilisation_llm"):
+        st.markdown("**:material/data_usage: Utilisation du LLM**")
+        st.markdown(u["compteur"])
+        if u["taux"] is not None:
+            st.progress(u["taux"], text=u["jauge"])
+        elif u["jauge"]:
+            st.markdown(u["jauge"])
+        if u["alerte"]:
+            (st.error if u["alerte"] == "critique" else st.warning)(u["message_alerte"], icon=":material/warning:")
+        st.caption(u["source"])
+        for ligne in u["debits"]:
+            st.caption(ligne)
+
+
+# Accès au LLM : clé enregistrée au tour précédent, champ vidé avant sa création ; LLM par défaut sélectionné
+if st.session_state.pop("effacer_cle", False):
+    st.session_state["cle_api"] = ""
+if st.session_state.pop("llm_par_defaut", False):
+    st.session_state["llm"] = PAR_DEFAUT
+
 with st.sidebar:
     logo = base64.b64encode(LOGO.encode()).decode()
     st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div>'
             '<b>Agentic MBSE</b><small>Analyse système ARCADIA</small></div></div>')
+    historique()
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
     defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else "faux"   # sans clé : réponses enregistrées
@@ -255,6 +457,7 @@ with st.sidebar:
                        help="faux : réponses enregistrées, sans réseau ni clé")
     if llm != "faux" and not cle_disponible(llm):
         st.caption(f"Clé {resoudre(llm)['cle']} absente de .env : choisir « faux » pour essayer sans clé.")
+    utilisation_llm(llm)
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")
     projet = st.text_input("Ou votre projet Capella (.aird)", key="projet",
@@ -266,15 +469,13 @@ with st.sidebar:
              "ou rouvrir le projet")
     chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
+    if st.button("Changer de clé" if cle_api.configuree() else "Configurer la clé API", key="changer_cle",
+                 icon=":material/key:"):
+        st.session_state.config_ouverte = True
     st.header("Cas prêts")
     cas_pret = st.selectbox("Partir d'un cas prêt", session.lister_cas(), key="cas_pret")
     if st.button("Lancer ce cas", key="lancer_cas"):
         st.session_state.cas_a_lancer = cas_pret   # lancé dans la zone principale, où le suivi est lisible
-    if st.button("Nouvelle conversation", key="nouvelle"):
-        for cle in ("messages", "run_id", "etapes"):   # les réglages (LLM, modèle...) sont gardés
-            st.session_state.pop(cle, None)
-        st.query_params.clear()
-        st.rerun()
     run_affiche = st.session_state.get("run_id")
     if run_affiche and session.etat_run(run_affiche) == "en_pause":
         st.caption(f"Run {run_affiche} ; reprise en ligne de commande : "
@@ -336,10 +537,13 @@ def lire_saisie(saisie) -> tuple[str | None, bool, dict | None]:
     if fichiers and audio:   # dictée prioritaire : le fichier est à redéposer
         st.session_state.erreur_document = "Fichier non pris en compte avec une dictée : redéposez-le seul."
     else:
-        with st.spinner("Lecture du document...") if fichiers else nullcontext():
-            doc, erreur = document.lire(saisie)
+        projet = document.est_projet(saisie)
+        attente = "Lecture du projet Capella..." if projet else "Lecture du document..."
+        with st.spinner(attente) if fichiers else nullcontext():
+            doc, erreur = (document.lire_projet(saisie, session.dossier_projet()) if projet
+                           else document.lire(saisie))
         if erreur:
-            st.session_state.erreur_document = f"Document non lu : {erreur}."
+            st.session_state.erreur_document = f"{'Projet' if projet else 'Document'} non lu : {erreur}."
             if texte := (getattr(saisie, "text", "") or "").strip():
                 st.session_state.a_remplir = texte
             st.rerun()
@@ -366,7 +570,8 @@ if "a_remplir" in st.session_state:
 # Saisie lue avant l'affichage (la barre reste en bas de page) : l'écran d'accueil disparaît dès l'envoi
 saisie = st.chat_input("Votre besoin, vos exigences, ou votre réponse à la proposition (clavier, micro ou document)",
                        key="saisie", accept_audio=voix.disponible(), accept_file="multiple",
-                       file_type=document.FORMATS, max_upload_size=document.TAILLE_MAX_MO)
+                       file_type=document.FORMATS + document.FORMATS_PROJET,
+                       max_upload_size=document.TAILLE_MAX_MO)
 message, dicte, doc = lire_saisie(saisie)
 accueil = (len(st.session_state.messages) == 1 and not message and not doc and not st.session_state.get("cas_a_lancer")
            and not st.session_state.get("run_id"))
@@ -376,6 +581,10 @@ if accueil:
             'à sa fonction source. Rien n\'est écrit dans le modèle sans votre accord.</p></div>'
             '<div class="scenarios">' + "".join(f'<div class="scenario"><code>{c}</code><b>{t}</b><span>{d}</span>'
                                                 '</div>' for c, t, d in SCENARIOS) + '</div>')
+if st.session_state.get("config_ouverte") or not (cle_api.configuree() or st.session_state.get("config_fermee")):
+    configurer_acces()
+if enregistree := st.session_state.pop("cle_enregistree", None):
+    st.success(enregistree)
 for cle_erreur in ("erreur_dictee", "erreur_document"):
     if erreur := st.session_state.pop(cle_erreur, None):
         st.error(erreur)
@@ -391,13 +600,26 @@ for i, m in enumerate(messages):
         if m["texte"]:
             st.markdown(m["texte"])
         mentions(m.get("dicte", False), m.get("fichiers"), m.get("extrait", ""))
+        for titre, contenu in m.get("depliants", []):
+            with st.expander(titre):
+                st.text(contenu)
         if m.get("etapes"):
             with st.expander(f"Déroulé ({len(m['etapes'])} étapes)"):
                 st.markdown("\n".join(f"{n}. {e}" for n, e in enumerate(m["etapes"], 1)))
         if m.get("vue"):
             afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier, run_id=m["run_id"])
+            if conso := session.ligne_consommation(m["vue"]):
+                st.caption(conso)
             if i == dernier and m["vue"]["en_pause"]:
                 decision = boutons_decision(run_courant, i)
+
+# Commande « / » (/aide, /sa, /exigences, /documentaire) : traitée avant tout le reste, sans lancer le graphe ; jamais
+# une analyse ni une décision, même pendant une pause (la proposition attend toujours la réponse de l'ingénieur)
+if message and session.est_commande(message):
+    dire("user", message, dicte=dicte)
+    reponse = session.commande(message, llm, max_corr)
+    dire("assistant", reponse["texte"], depliants=reponse["depliants"])
+    st.rerun()
 
 # Run interrompu (page rechargée ou message envoyé pendant le travail des agents) : il est poursuivi. Un message
 # arrivé pendant ce travail n'est jamais pris pour une décision : l'ingénieur n'a pas encore vu la proposition.
@@ -432,6 +654,14 @@ if cas_a_lancer := st.session_state.pop("cas_a_lancer", None):
     dire("user", f"Cas prêt : {cas_a_lancer}")
     montrer_tout_de_suite(f"Cas prêt : {cas_a_lancer}")
     lancer(cas_a_lancer, "")
+    st.rerun()
+
+if doc and doc.get("aird"):   # projet Capella déposé : S3 sur ce modèle, l'export en écrit une copie
+    dire("user", doc["tape"], fichiers=doc["noms"])
+    montrer_tout_de_suite(doc["tape"], fichiers=doc["noms"])
+    cas = session.cas_depuis_projet(doc["aird"], doc["projet"], doc["tape"])
+    lancer(cas, f"J'ai reçu le projet Capella « {doc['projet']} » : {session.resumer(cas)}. Après votre accord, "
+                "l'export en écrira une copie dans sorties/ ; votre projet n'est pas modifié.", modele=doc["aird"])
     st.rerun()
 
 if doc:   # document déposé : toujours une nouvelle analyse (même si une proposition attend une réponse)

@@ -1,7 +1,7 @@
 """SF8 : vérifier qu'une installation est prête, sur n'importe quelle machine.
 Usage :
   python -m sf8.diagnostic                       # Python, dépendances, clés API, Capella (import automatique)
-  python -m sf8.diagnostic --appel codestral     # + un petit appel réel au LLM
+  python -m sf8.diagnostic --appel codestral     # + un petit appel réel au LLM et les en-têtes de limite reçus
   python -m sf8.diagnostic --modeles groq-gptoss # modèles proposés par le fournisseur
 Code de sortie 0 si tout est prêt, 1 sinon.
 """
@@ -105,6 +105,32 @@ def appel_test(nom: str) -> tuple[bool, str]:
         return False, f"{nom} : {type(e).__name__} : {e}"
 
 
+def entetes_de_limite(nom: str) -> str | None:
+    """En-têtes de limite reçus au dernier appel (orchestration.quota.capter), pour vérifier leurs vrais noms avec une
+    vraie clé : noms et valeurs des seuls en-têtes « ratelimit » (jamais d'autorisation ni de clé), plus les noms
+    des autres en-têtes reçus, au cas où la limite porterait un autre nom."""
+    from benchmark.fournisseurs import resoudre
+    from orchestration import quota
+    try:
+        plateforme = quota.plateforme(resoudre(nom)["url"])
+    except ValueError:
+        return None
+    vu = quota.DERNIERES.get(plateforme or "")
+    if vu is None:
+        return None
+    if not vu["entetes"]:
+        lignes = ["aucun en-tête de limite (ratelimit) dans la réponse"]
+    else:
+        lignes = [f"  {k}: {v}" for k, v in sorted(vu["entetes"].items())]
+        compris = {(x["nom"], x["type"], x["periode"], x["unite"]) for x in vu["limites"]}
+        lignes += [f"  -> {n} : {t}" + (f", par {p}" if p else "") + (f", en {u}" if u else "")
+                   for n, t, p, u in sorted(compris, key=lambda c: tuple(str(x) for x in c))]
+    autres = [n for n in vu.get("noms", []) if n not in vu["entetes"]]
+    if autres:
+        lignes.append("autres en-têtes reçus (noms seuls) : " + ", ".join(autres))
+    return f"en-têtes de limite reçus de {plateforme} :\n     " + "\n     ".join(lignes)
+
+
 def lister_modeles(nom: str) -> tuple[bool, str]:
     """Modèles proposés par le fournisseur (GET /models) : les noms changent souvent chez les offres gratuites."""
     import os
@@ -148,6 +174,8 @@ def main() -> None:
             lignes.append(lister_modeles(a.modeles))
         if a.appel:
             lignes.append(appel_test(a.appel))
+            if limites := entetes_de_limite(a.appel):   # vrais noms des en-têtes de limite (SF7), sans secret
+                lignes.append((True, limites))
     for ok, msg in lignes:
         # l'absence de clé n'empêche pas la démo avec le faux LLM : simple avertissement
         print(f"[{'OK' if ok else '!!' if msg.startswith(AVERTISSEMENTS) else 'KO'}] {msg}")

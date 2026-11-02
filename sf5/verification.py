@@ -10,7 +10,10 @@ Contrôles faits sans Capella (automatiques, en CI) sur les fichiers de la copie
 6. le .aird ne référence que des plugins du Capella public (org.polarsys, org.eclipse), et chaque vue
    de selectedViews existe ;
 7. aucun élément OA, LA ou PA n'a été ajouté par rapport au modèle d'origine (périmètre SA) ;
-8. capellambse rouvre la copie.
+8. capellambse rouvre la copie ;
+9. les diagrammes écrits par Agentic MBSE (essai CAPELLA_DIAGRAMMES, sf5.diagrammes_capella) sont cohérents :
+   descripteur vers un diagramme existant, identifiants uniques, notation GMF et arêtes vers des éléments
+   existants, cibles présentes dans le .capella, diagrammes relus et dessinés par capellambse.
 La réouverture dans l'application Capella reste à faire à la main : voir docs/verification_capella.md.
 
 Usage : python -m sf5.verification chemin/copie.aird [--origine cas/modeles/vide/empty.aird]
@@ -103,7 +106,9 @@ def verifier(aird: str | pathlib.Path, origine: str | pathlib.Path | None = None
         capellambse.MelodyModel(str(aird))
     except Exception as e:   # tout échec de relecture est un obstacle à la réouverture
         problemes.append(f"capellambse ne rouvre pas la copie : {type(e).__name__}: {e}")
-    return problemes
+        return problemes
+    from sf5.diagrammes_capella import controler
+    return problemes + controler(aird)
 
 
 def main() -> None:
@@ -116,7 +121,8 @@ def main() -> None:
         print(f"[!!] {pb}")
     if problemes:
         raise SystemExit(f"{len(problemes)} problème(s) : la copie risque de ne pas se rouvrir dans Capella")
-    print("[OK] copie Capella cohérente : XML, préfixes, références, ressources, viewpoints, relecture capellambse")
+    print("[OK] copie Capella cohérente : XML, préfixes, références, ressources, viewpoints, relecture capellambse, "
+          "diagrammes")
 
 
 if __name__ == "__main__":

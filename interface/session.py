@@ -6,17 +6,22 @@ l'interface peut être repris en ligne de commande, et inversement. Le graphe es
 appel (Streamlit réexécute le script à chaque clic) ; l'état, lui, vit dans le checkpointer.
 """
 from __future__ import annotations
+import datetime
 import io
 import json
 import pathlib
 import re
+import shutil
 import uuid
 import zipfile
 from collections.abc import Callable
 from langgraph.types import Command
+from benchmark.fournisseurs import resoudre
+from orchestration import prompts, quota
 from orchestration.faux_llm import FauxLLM
 from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm
+from orchestration.run import avis_demonstration as avis_demonstration_cas
 from orchestration.run import points_de_reprise, reponses_par_defaut
 
 # chemins absolus : l'interface fonctionne aussi lancée depuis un autre dossier que la racine du dépôt
@@ -35,7 +40,7 @@ def etape_lisible(noeud: str, maj: dict) -> str:
     if noeud == "controle":
         n = len([a for a in maj.get("anomalies", []) if not a.get("preexistante")])
         suite = "correction automatique demandée" if "corrections" in maj else "proposition prête"
-        return f"Contrôles SF3 : {n} anomalie(s), {suite}" if n else "Contrôles SF3 : aucune anomalie"
+        return f"Contrôles SF3 : {accord(n, 'anomalie')}, {suite}" if n else "Contrôles SF3 : aucune anomalie"
     if noeud == "validation_humaine":
         return "Accord de l'ingénieur" if maj.get("statut") == "approuve" else "Refus transmis aux agents"
     if noeud == "export":
@@ -191,13 +196,52 @@ def _graphe(meta: dict, sortie: pathlib.Path, run_id: str, agents: bool = True):
     """agents=False : graphe pour lire l'état seulement (aucun nœud n'est exécuté), donc sans clé API."""
     cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
     llm = _llm(meta, run_id, cas) if agents else FauxLLM(reponses={})
+    # consignes personnalisées (commandes « / ») lues à chaque reprise : une consigne ajoutée pendant une pause
+    # vaut pour les corrections suivantes
     g = construire_graphe(llm, sortie / run_id, checkpointer=_points(sortie), modele=meta["modele"],
-                          en_place=meta.get("en_place", False))
+                          en_place=meta.get("en_place", False),
+                          consignes=prompts.lire_consignes(sortie / prompts.FICHIER_CONSIGNES))
     return g, cas, {"configurable": {"thread_id": run_id}}
 
 
 def _meta(sortie: pathlib.Path, run_id: str) -> dict:
     return json.loads((sortie / "reprise" / f"{run_id}.json").read_text(encoding="utf-8"))
+
+
+def avis_demonstration(run_id: str, sortie: pathlib.Path | None = None) -> str | None:
+    """Faux LLM qui rejoue les réponses d'un autre sujet (projet déposé, exigences tapées, cas sans jeu à son nom) :
+    message à afficher avec la proposition, pour qu'elle ne passe pas pour une analyse du système de l'ingénieur."""
+    meta = _meta(sortie or SORTIE, run_id)
+    if meta.get("llm") != "faux":
+        return None
+    return avis_demonstration_cas(meta["cas"], meta.get("reponses") or reponses_par_defaut(
+        pathlib.Path(meta["cas"]), json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))))
+
+
+def accord(n: int, mot: str, pluriel: str | None = None) -> str:
+    """« 1 exigence », « 5 exigences », « 0 anomalie » : nombre connu, pas de « (s) »."""
+    return f"{n} {mot if n <= 1 else pluriel or mot + 's'}"
+
+
+def insecables(texte: str) -> str:
+    """Espaces insécables de la typographie française (après « et avant », avant : ; ? !) et entre les mots d'un
+    libellé court : le navigateur ne laisse plus « ». » ou « pause » seuls sur une ligne."""
+    texte = re.sub(r"«\s+", "« ", texte)
+    return re.sub(r"\s+([»:;?!])", " \\1", texte)
+
+
+def recoller(texte: str) -> str:
+    """Affichage d'un prompt : les retours à la ligne codés en dur au milieu d'une phrase (ligne suivante en
+    minuscule) sont remplacés par une espace ; listes, schéma JSON et paragraphes restent tels quels. Le texte
+    envoyé au LLM, lui, ne change pas."""
+    lignes: list[str] = []
+    for ligne in texte.split("\n"):
+        suite = ligne.lstrip()
+        if lignes and lignes[-1].strip() and suite[:1].islower():
+            lignes[-1] = lignes[-1].rstrip() + " " + suite
+        else:
+            lignes.append(ligne)
+    return "\n".join(lignes)
 
 
 # Accord : message fait uniquement de ces mots (« Ok, c'est bon. », « Oui, je valide. », souvent dictés), dont au
@@ -319,11 +363,28 @@ def cas_depuis_document(texte: str) -> dict:
     return {"scenario": "S1", "besoin": " ".join(besoin)}
 
 
+def dossier_projet(sortie: pathlib.Path | None = None) -> pathlib.Path:
+    """Dossier de travail neuf pour un projet Capella déposé, sous sorties/projets/ (jamais dans cas/)."""
+    return (sortie or SORTIE) / "projets" / uuid.uuid4().hex[:8]
+
+
+def cas_depuis_projet(aird: str | pathlib.Path, projet: str, texte: str = "") -> dict:
+    """Projet Capella déposé -> cas S3 : le modèle importé est complété. Besoin : le message tapé avec le dépôt,
+    sinon un besoin par défaut tiré du nom du projet. L'export écrira une copie de ce même projet (lancer avec
+    modele=aird), jamais le projet de l'ingénieur."""
+    # nom du projet en tête : la copie exportée en tire son nom (noeuds.sujet_projet, export_capella.nom_projet)
+    besoin = texte.strip() or (f"{projet} : compléter l'analyse système (SA) de ce projet Capella (fonctions, "
+                               "échanges, chaînes fonctionnelles et exigences manquants).")
+    return {"scenario": "S3", "besoin": besoin, "modele_entree": str(aird)}
+
+
 def resumer(cas: dict) -> str:
     """Ce que la conversation a compris d'un message ou d'un document."""
+    if cas["scenario"] == "S3":
+        return "modèle Capella à compléter, scénario S3"
     if cas["scenario"] == "S2":
-        return f"{len(cas['exigences_fournies'])} exigence(s) : scénario S2"
-    return "consigne seule : scénario S1"
+        return f"{accord(len(cas['exigences_fournies']), 'exigence')}, scénario S2"
+    return "consigne seule, scénario S1"
 
 
 def _mots(message: str) -> list[str]:
@@ -331,8 +392,9 @@ def _mots(message: str) -> list[str]:
 
 
 def est_accord(message: str) -> bool:
-    """Une question (« oui ? », « c'est bon ? ») n'est jamais un accord : dans le doute, rien n'est écrit."""
-    if "?" in message:
+    """Une question (« oui ? », « c'est bon ? ») n'est jamais un accord : dans le doute, rien n'est écrit. Une
+    commande (« /sa ») non plus."""
+    if "?" in message or est_commande(message):
         return False
     mots = _mots(message)
     return bool(mots) and set(mots) <= MOTS_ACCORD and bool(set(mots) & MOTS_CLES_ACCORD)
@@ -341,7 +403,137 @@ def est_accord(message: str) -> bool:
 def est_politesse(message: str) -> bool:
     """« merci », « ok », « super » après la fin d'un run : pas de nouvelle analyse (ni d'appel au LLM) pour ça."""
     mots = _mots(message)
-    return bool(mots) and set(mots) <= MOTS_ACCORD | POLITESSE
+    return not est_commande(message) and bool(mots) and set(mots) <= MOTS_ACCORD | POLITESSE
+
+
+# Commandes « / » du chat (sur le modèle de Claude Code) : voir et compléter le contexte des agents. Reconnues avant
+# tout le reste : un message qui commence par « / » n'est jamais une analyse, ni un accord, ni un refus.
+AGENTS_COMMANDES = {
+    "sa": {"nom": "Agent SA", "systeme": "SYSTEME_SA",
+           "role": "Propose l'analyse système ARCADIA (couche SA seulement) : capacités, fonctions du Système et des "
+                   "acteurs sur deux niveaux, échanges fonctionnels et chaînes fonctionnelles. Il ne produit jamais "
+                   "de XML Capella : un JSON contrôlé par SF3, écrit dans Capella par le code après votre accord.",
+           "autres": [("Consigne de décomposition (CONSIGNE_NIVEAUX, scénarios S1 et S2)", prompts.CONSIGNE_NIVEAUX),
+                      ("Consigne du scénario S1 (consigne seule)", prompts.CONSIGNE_S1),
+                      ("Consigne du scénario S3 (modèle à compléter)", prompts.CONSIGNE_S3)]},
+    "exigences": {"nom": "Agent Exigences", "systeme": "SYSTEME_EXIGENCES",
+                  "role": "Reprend les exigences fournies, relie chaque exigence fonctionnelle à ses fonctions "
+                          "sources, fait des exigences non fonctionnelles des contraintes Capella et ajoute les "
+                          "points du besoin qu'aucune exigence fournie ne couvre.",
+                  "autres": [("Consigne du scénario S3 (exigences importées)", prompts.CONSIGNE_S3_EXIGENCES)]},
+    "documentaire": {"nom": "Agent documentaire", "systeme": "SYSTEME_DOCUMENTAIRE",
+                     "role": "Après l'export, rédige la prose de la Spécification Système (introduction, contexte et "
+                             "acteurs, description de chaque capacité) ; les listes exactes (fonctions, exigences, "
+                             "traçabilité) sont écrites par le code.",
+                     "autres": []},
+}
+ALIAS_COMMANDES = {"aide": "aide", "help": "aide", "": "aide", "sa": "sa", "exigences": "exigences",
+                   "exigence": "exigences", "req": "exigences", "documentaire": "documentaire", "doc": "documentaire"}
+AJOUT = re.compile(r"^(?:ajoute|ajouter|ajout|\+)\s*:?\s*(.*)$", re.I | re.S)
+REINITIALISER = re.compile(r"^(?:r[ée]initialiser?|r[ée]initialise|reset|d[ée]faut|par d[ée]faut)\s*$", re.I)
+NON_MESURE = ("Les consignes personnalisées ne sont pas évaluées sur nos cas de référence : vérifiez le résultat "
+              "des prochaines analyses.")
+AIDE = """**Commandes du chat**
+
+| Commande | Effet |
+|---|---|
+| `/aide` | cette liste |
+| `/sa` | contexte de l'agent SA : rôle, consignes, réglages |
+| `/exigences` | contexte de l'agent Exigences |
+| `/documentaire` | contexte de l'agent documentaire |
+| `/sa ajoute : <consigne>` | ajoute une consigne personnalisée à l'agent SA |
+| `/sa reinitialiser` | retire ses consignes personnalisées : retour aux consignes par défaut |
+
+`ajoute` et `reinitialiser` valent aussi pour `/exigences` et `/documentaire`.
+
+Une consigne personnalisée est ajoutée à la fin du prompt système de l'agent, pour les analyses lancées depuis \
+cette interface (et les corrections d'une proposition en pause). Elle est gardée d'une session à l'autre dans \
+`sorties/consignes_personnalisees.json`. Une commande n'est jamais une analyse ni une réponse à une proposition."""
+
+
+def est_commande(message: str) -> bool:
+    return message.lstrip().startswith("/")
+
+
+def _reglages(agent: str, llm: str, max_corrections: int) -> str:
+    if llm == "faux":
+        modele = "faux (réponses enregistrées, sans réseau ni clé)"
+    else:
+        try:
+            modele = f"{llm} (`{resoudre(llm).get('modele', llm)}`)"
+        except ValueError:
+            modele = llm
+    lignes = [f"- LLM : {modele}, choisi dans le panneau de gauche"]
+    if agent == "documentaire":
+        lignes.append("- Un seul appel après l'export, sans boucle de correction ; en cas d'échec, la spécification "
+                      "est écrite sans prose")
+    else:
+        lignes.append(f"- Tours de correction automatique : {max_corrections} par cycle (contrôles SF3), autant de "
+                      "demandes de correction de votre part")
+    if agent == "sa":
+        lignes.append("- Décomposition (S1 et S2) : deux niveaux, 4 à 10 fonctions principales et leurs "
+                      "sous-fonctions")
+    return "\n".join(lignes)
+
+
+def contexte_agent(agent: str, llm: str = "faux", max_corrections: int = 3,
+                   consignes: dict[str, list[str]] | None = None) -> dict:
+    """Réponse de « /sa », « /exigences » ou « /documentaire » : texte Markdown (rôle, réglages, consignes
+    personnalisées) et dépliants (titre, texte) des consignes par défaut."""
+    info = AGENTS_COMMANDES[agent]
+    propres = (consignes or {}).get(agent, [])
+    texte = (f"**{info['nom']}**\n\n{info['role']}\n\n**Réglages**\n{_reglages(agent, llm, max_corrections)}\n\n"
+             "**Consignes personnalisées**\n\n")
+    if propres:
+        texte += "\n".join(f"{i}. {c}" for i, c in enumerate(propres, 1))
+        texte += f"\n\nRetour aux consignes par défaut : `/{agent} reinitialiser`."
+    else:
+        texte += f"Aucune : consignes par défaut. Pour en ajouter une : `/{agent} ajoute : <consigne>`."
+    if agent != "documentaire":
+        texte += f"\n\n:material/warning: {NON_MESURE}"
+    # affichage seulement : lignes recollées (le prompt envoyé au LLM garde ses retours à la ligne)
+    depliants = [(titre, recoller(texte)) for titre, texte in
+                 [(f"Prompt système ({info['systeme']})", prompts.systeme(agent, consignes)), *info["autres"]]]
+    return {"texte": texte, "depliants": depliants}
+
+
+def commande(message: str, llm: str = "faux", max_corrections: int = 3,
+             sortie: pathlib.Path | None = None) -> dict:
+    """Exécute une commande « / » du chat ; renvoie {"texte": Markdown, "depliants": [(titre, texte)]}. Ne lance
+    jamais le graphe : seul le fichier des consignes personnalisées peut changer."""
+    chemin = (sortie or SORTIE) / prompts.FICHIER_CONSIGNES
+    nom, _, reste = message.strip()[1:].partition(" ")
+    agent = ALIAS_COMMANDES.get(nom.strip().lower())
+    reste = reste.strip()
+    if agent is None:
+        return {"texte": f"Commande inconnue : `/{nom}`.\n\n{AIDE}", "depliants": []}
+    if agent == "aide":
+        return {"texte": AIDE, "depliants": []}
+    if not reste:
+        return contexte_agent(agent, llm, max_corrections, prompts.lire_consignes(chemin))
+    agent_nomme = "l'a" + AGENTS_COMMANDES[agent]["nom"][1:]   # « l'agent SA »
+    if ajout := AJOUT.match(reste):
+        consigne = " ".join(ajout.group(1).split())
+        if not consigne:
+            return {"texte": f"Consigne vide. Syntaxe : `/{agent} ajoute : <consigne>`.", "depliants": []}
+        toutes = prompts.ajouter_consigne(chemin, agent, consigne)
+        total = accord(len(toutes), "consigne personnalisée", "consignes personnalisées")
+        texte = (f"Consigne ajoutée à {agent_nomme} ({total}) : « {consigne} »\n\nElle vaut pour les prochains "
+                 f"appels de l'agent ; `/{agent}` pour la relire, `/{agent} reinitialiser` pour revenir aux "
+                 "consignes par défaut.")
+        if agent != "documentaire":
+            texte += f"\n\n:material/warning: {NON_MESURE}"
+        return {"texte": texte, "depliants": []}
+    if REINITIALISER.match(reste):
+        n = prompts.reinitialiser_consignes(chemin, agent)
+        texte = (f"{accord(n, 'consigne personnalisée retirée', 'consignes personnalisées retirées')} : {agent_nomme} "
+                 "reprend ses consignes par défaut." if n else
+                 f"L{agent_nomme[1:]} n'avait aucune consigne personnalisée : consignes par "
+                 "défaut.")
+        return {"texte": texte, "depliants": []}
+    return {"texte": f"Je n'ai pas compris `{reste}` après `/{agent}`. Syntaxes : `/{agent}`, "
+                     f"`/{agent} ajoute : <consigne>`, `/{agent} reinitialiser` (`/aide` pour toutes les commandes).",
+            "depliants": []}
 
 
 def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_corrections: int = 3,
@@ -415,7 +607,32 @@ def lire(run_id: str, sortie: pathlib.Path | None = None) -> dict:
             "statut": valeurs.get("statut"), "etat": valeurs.get("etat"), "journal": valeurs.get("journal", []),
             "fichiers": valeurs.get("fichiers", []), "corrections": valeurs.get("corrections", 0),
             "refus": valeurs.get("refus", 0), "max_corrections": valeurs.get("max_corrections", 3),
-            "consommation": valeurs.get("consommation", [])}
+            "consommation": valeurs.get("consommation", []), "llm": _meta(sortie, run_id).get("llm")}
+
+
+def utilisation(llm: str) -> dict | None:
+    """SF7 : encart « Utilisation du LLM » de la barre latérale pour le LLM choisi (bilan du mois et textes), None
+    pour le LLM « faux », un modèle local ou un nom inconnu : rien à afficher."""
+    if llm == "faux":
+        return None
+    try:
+        nom = quota.plateforme(resoudre(llm)["url"])
+    except ValueError:
+        return None
+    if not nom:
+        return None
+    b = quota.bilan(nom)
+    return {**b, **quota.lignes_lisibles(b)}
+
+
+def ligne_consommation(vue: dict | None) -> str | None:
+    """Ligne discrète sous la bulle : consommation de l'analyse jusqu'ici (appels, tokens). Rien en LLM « faux »."""
+    if not vue or vue.get("llm") in (None, "faux") or not vue.get("consommation"):
+        return None
+    appels = vue["consommation"]
+    tokens = sum(c.get("entree", 0) + c.get("sortie", 0) for c in appels)
+    estime = " (estimés)" if any(c.get("estime") for c in appels) else ""
+    return (f"Cette analyse : {accord(len(appels), 'appel')} au LLM, {quota.nombre(tokens)} tokens{estime}")
 
 
 def reimporter(run_id: str, sortie: pathlib.Path | None = None) -> tuple[list[str], bool]:
@@ -477,3 +694,173 @@ def tableaux(etat: dict) -> dict[str, list[dict]]:
                          "éléments contraints": " ; ".join(c.get("elements", [])) or "AUCUN"}
                         for c in etat.get("contraintes", [])],
     }
+
+
+# Historique des analyses (barre latérale) : un run = une analyse. Sa conversation (bulles, propositions affichées,
+# décisions) est enregistrée à côté de ses paramètres, sorties/reprise/<id>_conversation.json, pour être relue telle
+# quelle ; un run lancé en ligne de commande, sans conversation, est reconstitué depuis son cas et son état.
+STATUTS = {"en_pause": "en pause", "exporte": "exporté", "export_incomplet": "export incomplet",
+           "refuse": "refusé", "echec": "échec", "interrompu": "interrompu"}
+ID_RUN = re.compile(r"[0-9A-Za-z_-]{1,64}")   # identifiant sûr dans un chemin (pas de « .. » ni de « / »)
+
+
+def _fichier_conversation(sortie: pathlib.Path, run_id: str) -> pathlib.Path:
+    return sortie / "reprise" / f"{run_id}_conversation.json"
+
+
+def enregistrer_conversation(run_id: str, messages: list[dict], sortie: pathlib.Path | None = None) -> None:
+    """Bulles de la conversation d'un run (texte, propositions affichées, décisions), pour la relire depuis
+    l'historique. Écriture dans un fichier temporaire puis renommage : jamais de fichier à moitié écrit."""
+    sortie = sortie or SORTIE
+    if not ID_RUN.fullmatch(run_id) or not (sortie / "reprise" / f"{run_id}.json").is_file():
+        return
+    chemin = _fichier_conversation(sortie, run_id)
+    temporaire = chemin.with_suffix(".tmp")
+    temporaire.write_text(json.dumps(messages, ensure_ascii=False, default=str), encoding="utf-8")
+    temporaire.replace(chemin)
+
+
+def _texte_du_cas(meta: dict, cas: dict) -> str:
+    """Message de l'ingénieur reconstitué pour un run sans conversation enregistrée (lancé par run.py)."""
+    chemin = pathlib.Path(meta["cas"])
+    if chemin.parent.resolve() == DEFINITIONS.resolve():
+        return f"Cas prêt : {chemin.stem}"
+    lignes = [cas.get("besoin") or ""] + [f"- {e}" for e in cas.get("exigences_fournies", [])]
+    return "\n".join(l for l in lignes if l)
+
+
+def _cle_vue(v: dict | None) -> tuple:
+    v = v or {}
+    return v.get("en_pause"), v.get("statut"), v.get("corrections"), v.get("refus")
+
+
+def conversation(run_id: str, sortie: pathlib.Path | None = None) -> list[dict]:
+    """Bulles d'une analyse rouverte depuis l'historique ou après un rechargement de la page. Aucun agent n'est
+    appelé (lecture de l'état seulement). Conversation absente ou illisible : reconstituée depuis le cas. Si le run
+    a avancé ailleurs (décision en ligne de commande, autre onglet), son état actuel est ajouté à la fin."""
+    sortie = sortie or SORTIE
+    meta = _meta(sortie, run_id)
+    try:
+        messages = json.loads(_fichier_conversation(sortie, run_id).read_text(encoding="utf-8"))
+        if not (isinstance(messages, list) and all(isinstance(m, dict) and m.get("role") in ("user", "assistant")
+                                                   for m in messages)):
+            raise ValueError("conversation mal formée")
+    except (OSError, ValueError):
+        cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
+        messages = [{"role": "user", "texte": _texte_du_cas(meta, cas)}]
+    messages = [{"texte": "", "run_id": None, "etapes": [], "vue": None, "dicte": False, "fichiers": [],
+                 "extrait": "", **m} for m in messages]
+    actuelle = lire(run_id, sortie)
+    vues = [m["vue"] for m in messages if m.get("vue") and m.get("run_id") == run_id]
+    affichable = actuelle["en_pause"] or actuelle["statut"] in ("exporte", "export_incomplet", "refuse", "echec")
+    if affichable and (not vues or _cle_vue(vues[-1]) != _cle_vue(actuelle)):
+        messages.append({"role": "assistant", "run_id": run_id, "vue": actuelle, "etapes": [], "dicte": False,
+                         "fichiers": [], "extrait": "",
+                         "texte": "Voici l'analyse rouverte." if not vues else
+                         "Cette analyse a avancé hors de cette conversation (ligne de commande ou autre onglet) : "
+                         "voici son état actuel."})
+    return messages
+
+
+def titre_lisible(texte: str, longueur: int = 60) -> str:
+    """Début d'un besoin pour l'historique : première phrase, coupée entre deux mots."""
+    texte = " ".join((texte or "").split())
+    texte = FIN_PHRASE.split(texte)[0].rstrip(" .") if texte else ""
+    if len(texte) <= longueur:
+        return texte
+    return texte[:longueur].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+
+
+def _resume_run(sortie: pathlib.Path, run_id: str, graphe) -> dict:
+    meta = _meta(sortie, run_id)
+    cas = json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))
+    instantane = graphe.get_state({"configurable": {"thread_id": run_id}})
+    valeurs = instantane.values or {}
+    pauses = [i.value for t in instantane.tasks for i in t.interrupts]
+    if pauses:
+        statut = "en_pause"
+    elif not valeurs:
+        statut = "echec"   # arrêté avant la première étape enregistrée
+    elif instantane.next:
+        statut = "interrompu"
+    else:
+        statut = valeurs.get("statut") if valeurs.get("statut") in STATUTS else "echec"
+    etat = (pauses[0].get("etat") if pauses and isinstance(pauses[0], dict) else None) or valeurs.get("etat") or {}
+    titre = (meta.get("titre") or etat.get("titre") or titre_lisible(cas.get("besoin", ""))
+             or titre_lisible(" ".join(cas.get("exigences_fournies", [])[:1]))
+             or pathlib.Path(meta["cas"]).stem)
+    if instantane.created_at:
+        date = datetime.datetime.fromisoformat(instantane.created_at).astimezone()
+    else:
+        date = datetime.datetime.fromtimestamp((sortie / "reprise" / f"{run_id}.json").stat().st_mtime).astimezone()
+    return {"id": run_id, "date": date, "titre": titre, "scenario": cas.get("scenario", "?"), "statut": statut,
+            "libelle": STATUTS[statut]}
+
+
+def lister_runs(sortie: pathlib.Path | None = None, limite: int | None = None) -> list[dict]:
+    """Analyses passées, de la plus récente (dernière étape enregistrée) à la plus ancienne : id, date, titre
+    (renommage de l'ingénieur, sinon titre proposé par l'agent SA, sinon début du besoin), scénario, statut (clé de
+    STATUTS) et son libellé. Un run aux fichiers partiels ou corrompus est ignoré. Aucun agent n'est appelé."""
+    sortie = sortie or SORTIE
+    dossier = sortie / "reprise"
+    if not dossier.is_dir():
+        return []
+    graphe = None
+    runs = []
+    for meta in dossier.glob("*.json"):
+        run_id = meta.stem
+        if not ID_RUN.fullmatch(run_id) or run_id.endswith(("_cas", "_conversation")):
+            continue
+        try:
+            if graphe is None:   # un seul graphe pour lire tous les états : seule sa structure sert ici
+                graphe = construire_graphe(FauxLLM(reponses={}), sortie, checkpointer=_points(sortie))
+            runs.append(_resume_run(sortie, run_id, graphe))
+        except Exception:   # paramètres ou cas illisibles, état SQLite corrompu : run ignoré, liste conservée
+            continue
+    runs.sort(key=lambda r: r["date"], reverse=True)
+    return runs[:limite] if limite else runs
+
+
+def jour_lisible(date: datetime.datetime, aujourd_hui: datetime.date | None = None) -> str:
+    """Regroupement de l'historique : « Aujourd'hui », « Hier », sinon la date (« 14/10/2026 »)."""
+    ecart = ((aujourd_hui or datetime.date.today()) - date.date()).days
+    return {0: "Aujourd'hui", 1: "Hier"}.get(ecart, date.strftime("%d/%m/%Y"))
+
+
+def renommer(run_id: str, titre: str, sortie: pathlib.Path | None = None) -> None:
+    """Titre choisi par l'ingénieur pour l'historique (vide : retour au titre automatique)."""
+    sortie = sortie or SORTIE
+    meta = _meta(sortie, run_id)
+    if titre.strip():
+        meta["titre"] = " ".join(titre.split())
+    else:
+        meta.pop("titre", None)
+    (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
+                                                       encoding="utf-8")
+
+
+def supprimer(run_id: str, sortie: pathlib.Path | None = None) -> list[str]:
+    """Supprime une analyse : ses paramètres, le cas écrit dans le chat, sa conversation, son état dans
+    reprise.sqlite et son dossier sorties/<id>. Rien hors de sorties/ : une copie déjà importée dans le workspace
+    Capella reste. Les sauvegardes d'un import direct (sauvegarde_<projet>_<date>) sont gardées : seule copie du
+    projet de l'ingénieur d'avant l'écriture. Renvoie les chemins gardés."""
+    sortie = sortie or SORTIE
+    if not ID_RUN.fullmatch(run_id) or not (sortie / "reprise" / f"{run_id}.json").is_file():
+        raise ValueError(f"aucune analyse {run_id!r}")
+    _points(sortie).delete_thread(run_id)
+    for suffixe in ("", "_cas", "_conversation"):
+        (sortie / "reprise" / f"{run_id}{suffixe}.json").unlink(missing_ok=True)
+    gardes = []
+    dossier = sortie / run_id
+    if dossier.is_dir():
+        for element in dossier.iterdir():
+            if element.is_dir() and element.name.startswith("sauvegarde_"):
+                gardes.append(str(element))
+            elif element.is_dir():
+                shutil.rmtree(element)
+            else:
+                element.unlink()
+        if not gardes:
+            dossier.rmdir()
+    _LLMS.pop(run_id, None)
+    return gardes

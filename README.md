@@ -6,6 +6,24 @@ spécification système, sous le contrôle de l'ingénieur. PFE ECE Paris 2026, 
 Le LLM propose un JSON, le code le contrôle, l'ingénieur valide, et seul l'état approuvé est exporté.
 Le LLM ne touche jamais au modèle Capella.
 
+## Démarrage rapide (sans terminal)
+
+Fiche de prise en main sur 2 pages, avec captures : [`docs/fiche_prise_en_main.pdf`](docs/fiche_prise_en_main.pdf)
+([version Markdown](docs/fiche_prise_en_main.md)).
+
+1. Télécharger le projet (**Code** > **Download ZIP** sur GitHub) et l'extraire. Il faut Python 3.12
+   (https://www.python.org/downloads/ ; Windows : cocher « Add python.exe to PATH »).
+2. Double-cliquer sur **`Lancer Agentic MBSE.bat`** (Windows) ou **`Lancer Agentic MBSE.command`** (macOS) :
+   le premier lancement installe tout (3 à 10 min, via `installer.ps1` / `installer.sh`), puis l'interface s'ouvre
+   dans le navigateur. Garder la fenêtre du lanceur ouverte : la fermer arrête l'application.
+3. Coller sa clé Mistral gratuite dans l'encart **Configurer l'accès au LLM** : elle est testée par un petit appel
+   puis enregistrée dans `.env` (« Continuer sans clé » garde le faux LLM ; « Changer de clé » dans le panneau de
+   gauche).
+4. Décrire le système ou coller ses exigences dans le chat, puis valider ou demander une correction.
+
+Guide pas à pas : [`docs/guide_demarrage.md`](docs/guide_demarrage.md). Installation en ligne de commande
+ci-dessous.
+
 ## Installation
 
 Prérequis : Python 3.11, 3.12 ou 3.13 (3.12 recommandé, https://www.python.org/downloads/) et git.
@@ -64,6 +82,9 @@ dépendance et les clés API. Les tests ne demandent ni réseau ni clé.
 
 ## Clé API (LLM gratuit)
 
+Le plus simple : la coller dans l'interface (encart « Configurer l'accès au LLM » au premier lancement, puis
+« Changer de clé » dans le panneau de gauche), qui la teste et l'écrit dans `.env`. À la main :
+
 ```
 cp .env.exemple .env        # Windows : copy .env.exemple .env
 ```
@@ -71,7 +92,16 @@ Renseigner au moins `MISTRAL_API_KEY` (clé gratuite sur console.mistral.ai). Gr
 (local, sans clé) sont aussi disponibles, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est
 jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral`
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral`. Le diagnostic affiche aussi les
+en-têtes de limite renvoyés par le fournisseur (noms et valeurs des seuls en-têtes `ratelimit`, puis les noms des
+autres en-têtes reçus ; jamais de clé) : à faire une fois avec une vraie clé pour vérifier les vrais noms.
+
+Utilisation de l'offre : l'encart « Utilisation du LLM » du panneau de gauche montre les tokens consommés ce mois sur
+ce poste (tous les runs : interface, `run.py`, benchmark de la chaîne) et, si une limite est connue, une jauge, le restant et sa
+source : donnée par le fournisseur à un appel (en-têtes de limite mensuelle ou journalière), sinon
+`LIMITE_TOKENS_MOIS` de `.env`, à relever dans la console Mistral (limites de l'offre ; aucune valeur par défaut).
+Alerte à 80 % puis à 95 %. Rien n'est affiché avec le LLM « faux ». Les dernières valeurs vues et le compteur du mois
+sont gardés dans `sorties/quota.json` (hors git, sans aucun secret).
 
 Derrière un proxy d'entreprise, définir `HTTPS_PROXY` avant de lancer : il est pris en compte.
 
@@ -159,6 +189,24 @@ finies par un niveau (« Temps de réaction : < 3,5 s : Critique ») et les para
 identifiant (« EX-12 ... », gardé) deviennent les exigences (S2), le reste le besoin ; sans exigence, consigne seule (S1). Le texte extrait est visible sous le message.
 Un PDF scanné (sans texte), un ancien .doc ou un document de plus de 60 000 caractères est refusé avec un
 message clair. Le contenu part au LLM comme un message tapé : cas publics uniquement.
+**Commandes `/`** (comme dans Claude Code) : `/aide` les liste ; `/sa`, `/exigences` et `/documentaire` montrent
+le contexte de l'agent (rôle, réglages, prompt système et consignes dans un dépliant) ; `/sa ajoute : <consigne>`
+ajoute une consigne personnalisée à la fin de son prompt système, `/sa reinitialiser` revient aux consignes par
+défaut (de même pour `/exigences` et `/documentaire`). Les consignes sont gardées dans
+`sorties/consignes_personnalisees.json` (hors git) et valent pour les analyses lancées depuis l'interface ;
+`run.py` et le benchmark gardent les consignes par défaut : une consigne personnalisée n'est pas mesurée. Une
+commande n'est jamais une analyse ni une réponse à une proposition en pause.
+**Projet Capella (S3, compléter un modèle)** : déposer par le trombone le zip du dossier du projet, ou ses
+fichiers `.aird`, `.capella` et `.afm` ensemble (le `.aird` seul ne suffit pas : le modèle est dans le
+`.capella`). Le projet est recopié dans `sorties/projets/` ; l'analyse part aussitôt, avec pour besoin le texte
+tapé avec le dépôt (sinon « compléter l'analyse système » du projet). Après l'accord, l'export écrit une **copie**
+du projet dans `sorties/<run>/` : votre projet n'est jamais modifié (pas d'import direct pour un projet déposé ;
+pour cela, donner le chemin du `.aird` dans le panneau de gauche). Zip de 20 Mo au plus, 200 Mo une fois décompressé.
+**Historique** : en haut du panneau de gauche, « Nouvelle analyse » et les 20 dernières analyses, par jour, avec
+leur titre (titre du projet, sinon début du besoin) et leur statut (en pause, exporté, refusé, échec,
+interrompu). Un clic rouvre l'analyse sans rappeler le LLM : conversation, proposition, décision et fichiers
+produits ; une proposition en pause reste à valider. « Cette analyse » permet de la renommer ou de la supprimer
+(après confirmation ; seuls ses fichiers dans `sorties/` sont effacés, une sauvegarde d'import direct est gardée).
 Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
 
 ## Import automatique dans Capella

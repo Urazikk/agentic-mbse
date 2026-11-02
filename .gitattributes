@@ -1,0 +1,5 @@
+# Lanceur Windows : fins de ligne CRLF gardées telles quelles (cmd lit mal un .bat en LF)
+*.bat -text
+# Lanceur macOS et scripts shell : LF, même depuis un poste Windows
+*.command text eol=lf
+*.sh text eol=lf

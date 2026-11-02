@@ -328,7 +328,7 @@ def test_dictee_remise_dans_la_zone_de_saisie_puis_envoyee_apres_relecture(tmp_p
     envoye = next(m for m in at.chat_message if m.name == "user")
     assert "enregistrer les alertes" in envoye.markdown[0].value
     assert any("relu avant l'envoi" in c.value for c in envoye.caption)
-    assert "3 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value
+    assert "J'ai compris : 3 exigences, scénario S2." in at.chat_message[-1].markdown[0].value
 
 
 def test_document_depose_lance_l_analyse_aussitot(tmp_path, monkeypatch):
@@ -356,7 +356,7 @@ def test_document_depose_lance_l_analyse_aussitot(tmp_path, monkeypatch):
     envoye = next(m for m in at.chat_message if m.name == "user")
     assert any("cdc.txt" in c.value for c in envoye.caption)
     assert "Texte extrait" in envoye.expander[0].label
-    assert "J'ai lu cdc.txt : 2 exigence(s) : scénario S2" in at.chat_message[-1].markdown[0].value
+    assert "J'ai lu cdc.txt : 2 exigences, scénario S2" in at.chat_message[-1].markdown[0].value
     premier = at.session_state["run_id"]
     assert session.etat_run(premier, tmp_path) == "en_pause"
     at.chat_input[0].set_value("<fichier>").run()   # proposition en attente : nouvelle analyse, pas un refus
@@ -396,4 +396,202 @@ def test_anomalies_regroupees_avec_les_elements_concernes(tmp_path, monkeypatch)
     assert any(c.value.startswith("Élément concerné : REQ-001") for c in at.caption)
     at.chat_input[0].set_value("ok").run()
     assert not at.exception
-    assert any("anomalie(s) acceptée(s) à la validation" in i.value for i in at.info)
+    assert any("acceptée à la validation" in i.value for i in at.info)
+
+
+def _runs_de_chaque_statut(tmp_path) -> dict[str, str]:
+    """Un run par statut de l'historique, avec le faux LLM, du plus ancien au plus récent."""
+    class Coupure(Exception):
+        pass
+
+    def couper(ligne):
+        if ligne.startswith("Agent SA"):
+            raise Coupure
+    runs = {"en_pause": session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path)}
+    runs["exporte"] = session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path)
+    session.decider(runs["exporte"], "accord", sortie=tmp_path)
+    runs["refuse"] = session.lancer({"scenario": "S2", "besoin": "Drone d'inspection de ponts. Il vole de jour.",
+                                     "exigences_fournies": ["Le système doit voler."]},
+                                    "faux", max_corrections=0, sortie=tmp_path)
+    session.decider(runs["refuse"], "refus", "Non.", sortie=tmp_path)
+    departs = []
+    with pytest.raises(Coupure):
+        session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path, suivi=couper, au_depart=departs.append)
+    runs["interrompu"] = departs[0]
+    runs["echec"] = session.lancer({"scenario": "S2", "besoin": "Sans exigence", "exigences_fournies": []},
+                                   "faux", sortie=tmp_path)
+    return runs
+
+
+def test_historique_trie_avec_titres_et_statuts(tmp_path):
+    runs = _runs_de_chaque_statut(tmp_path)
+    liste = session.lister_runs(tmp_path)
+    assert [r["id"] for r in liste] == list(reversed(runs.values()))   # du plus récent au plus ancien
+    assert {r["id"]: r["statut"] for r in liste} == {v: k for k, v in runs.items()}
+    par_id = {r["id"]: r for r in liste}
+    assert par_id[runs["refuse"]]["titre"] == "Drone d'inspection de ponts"   # début du besoin : 1re phrase
+    assert par_id[runs["refuse"]]["libelle"] == "refusé" and par_id[runs["refuse"]]["scenario"] == "S2"
+    titre = par_id[runs["en_pause"]]["titre"]
+    assert titre.startswith("Drone de surveillance") and len(titre) <= 63
+    session.renommer(runs["en_pause"], "  Drone   lignes HT ", tmp_path)
+    assert {r["id"]: r["titre"] for r in session.lister_runs(tmp_path)}[runs["en_pause"]] == "Drone lignes HT"
+    assert [r["id"] for r in session.lister_runs(tmp_path, limite=2)] == [runs["echec"], runs["interrompu"]]
+    assert session.lister_runs(tmp_path / "vide") == [] and not (tmp_path / "vide").exists()
+
+
+def test_historique_ignore_les_fichiers_corrompus(tmp_path):
+    bon = session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path)
+    reprise = tmp_path / "reprise"
+    (reprise / "tronque.json").write_text('{"cas": ', encoding="utf-8")
+    (reprise / "liste.json").write_text("[1, 2]", encoding="utf-8")
+    (reprise / "sanscas.json").write_text('{"cas": "introuvable.json", "llm": "faux", "modele": null}',
+                                          encoding="utf-8")
+    (reprise / f"{bon}_conversation.json").write_text("{pas du json", encoding="utf-8")
+    assert [r["id"] for r in session.lister_runs(tmp_path)] == [bon]
+    # conversation illisible : reconstituée depuis le cas et l'état, sans appel au LLM
+    bulles = session.conversation(bon, tmp_path)
+    assert bulles[0]["texte"] == "Cas prêt : drone_s2_provisoire"
+    assert bulles[-1]["vue"]["en_pause"] and bulles[-1]["run_id"] == bon
+
+
+def test_conversation_enregistree_et_avancee_ailleurs(tmp_path):
+    run_id = session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path)
+    vue = session.lire(run_id, tmp_path)
+    session.enregistrer_conversation(run_id, [{"role": "user", "texte": "Cas prêt : drone_s2_provisoire"},
+                                              {"role": "assistant", "texte": "", "run_id": run_id, "vue": vue}],
+                                     tmp_path)
+    assert len(session.conversation(run_id, tmp_path)) == 2   # à jour : relue telle quelle
+    session.decider(run_id, "accord", sortie=tmp_path)   # décision en ligne de commande, hors de l'interface
+    bulles = session.conversation(run_id, tmp_path)
+    assert len(bulles) == 3 and bulles[-1]["vue"]["statut"] == "exporte"
+    assert "hors de cette conversation" in bulles[-1]["texte"]
+
+
+def test_supprimer_une_analyse(tmp_path):
+    garde = session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path)
+    run_id = session.lancer({"scenario": "S2", "besoin": "Drone", "exigences_fournies": ["Le système doit voler."]},
+                            "faux", sortie=tmp_path)
+    session.decider(run_id, "accord", sortie=tmp_path)
+    assert any((tmp_path / run_id).iterdir())   # fichiers de l'export
+    (tmp_path / run_id / "sauvegarde_projet_20261016").mkdir()   # sauvegarde d'un import direct : gardée
+    gardes = session.supprimer(run_id, tmp_path)
+    assert gardes == [str(tmp_path / run_id / "sauvegarde_projet_20261016")]
+    assert [p.name for p in (tmp_path / run_id).iterdir()] == ["sauvegarde_projet_20261016"]
+    assert sorted(p.name for p in (tmp_path / "reprise").iterdir()) == [f"{garde}.json"]
+    assert session.etat_run(run_id, tmp_path) == "inconnu"
+    assert [r["id"] for r in session.lister_runs(tmp_path)] == [garde]
+    assert session.etat_run(garde, tmp_path) == "en_pause"
+    with pytest.raises(ValueError):
+        session.supprimer("../reprise", tmp_path)
+
+
+def test_jour_lisible():
+    import datetime
+    jour = datetime.date(2026, 10, 16)
+    assert session.jour_lisible(datetime.datetime(2026, 10, 16, 9, 0), jour) == "Aujourd'hui"
+    assert session.jour_lisible(datetime.datetime(2026, 10, 15, 23, 0), jour) == "Hier"
+    assert session.jour_lisible(datetime.datetime(2026, 10, 2, 8, 0), jour) == "02/10/2026"
+
+
+def test_ouvrir_une_analyse_depuis_l_historique(tmp_path, monkeypatch):
+    """Clic dans l'historique : la conversation, la proposition et ses boutons reviennent sans rappeler les
+    agents ; la proposition en pause reste décidable ; une analyse se supprime après confirmation."""
+    from streamlit.testing.v1 import AppTest
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Drone.\n- Le système doit voler.\n- Le système doit filmer.").run()
+    en_pause = at.session_state["run_id"]
+    at.button(key="nouvelle").click().run()
+    at.chat_input[0].set_value("Drone de nuit.\n- Le système doit voler.").run()
+    at.chat_input[0].set_value("ok").run()
+    exporte = at.session_state["run_id"]
+    assert exporte != en_pause and (tmp_path / "reprise" / f"{exporte}_conversation.json").is_file()
+
+    llm = session._llm
+
+    def interdit(*a, **k):
+        raise AssertionError("aucun agent ne doit être rappelé en ouvrant une analyse")
+    monkeypatch.setattr(session, "_llm", interdit)
+    autre = AppTest.from_file("../interface/app.py", default_timeout=60).run()   # autre onglet, session neuve
+    assert not autre.exception
+    assert _cles(autre, "historique-") == [f"historique-{exporte}", f"historique-{en_pause}"]
+    assert any(c.value == "Aujourd'hui" for c in autre.sidebar.caption)
+    autre.button(key=f"historique-{en_pause}").click().run()
+    assert not autre.exception
+    assert autre.session_state["run_id"] == en_pause and autre.query_params["run"] == [en_pause]
+    textes = [m.markdown[0].value for m in autre.chat_message if m.markdown]
+    assert any("Le système doit filmer." in t for t in textes) and any("scénario S2" in t for t in textes)
+    assert _cles(autre, "valider-")   # proposition toujours décidable
+    autre.button(key=f"historique-{exporte}").click().run()
+    assert not autre.exception
+    assert any("exporté" in s.value for s in autre.success) and not _cles(autre, "valider-")
+    assert any(b.key.startswith("dl-") for b in autre.get("download_button"))   # fichiers produits
+
+    monkeypatch.setattr(session, "_llm", llm)
+    autre.button(key=f"historique-{en_pause}").click().run()
+    autre.button(key=_cles(autre, "valider-")[0]).click().run()
+    assert not autre.exception and session.lire(en_pause)["statut"] == "exporte"
+
+    autre.button(key=f"supprimer-{en_pause}").click().run()
+    assert session.etat_run(en_pause) == "termine"   # rien d'effacé avant la confirmation
+    autre.button(key=f"confirmer-{en_pause}").click().run()
+    assert not autre.exception
+    assert session.etat_run(en_pause) == "inconnu" and "run_id" not in autre.session_state
+    assert _cles(autre, "historique-") == [f"historique-{exporte}"]
+
+
+# Finitions relevées au tournage des vidéos (25/10) : rien d'anglais ni de bizarre pour un ingénieur système
+
+
+def test_historique_analyse_ouverte_en_evidence_sans_info_bulle(tmp_path, monkeypatch):
+    """L'analyse ouverte est le seul bouton primary (mis en évidence par style.css), avec une icône ; aucune
+    info-bulle (elle restait affichée après le clic) : le détail est dans « Cette analyse ». Statut insécable."""
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Drone.\n- Le système doit voler.").run()
+    premier = at.session_state["run_id"]
+    at.button(key="nouvelle").click().run()
+    at.chat_input[0].set_value("Drone de nuit.\n- Le système doit voler.").run()
+    courant = at.session_state["run_id"]
+    boutons = {b.key: b for b in at.button if b.key and b.key.startswith("historique-")}
+    assert boutons[f"historique-{courant}"].proto.type == "primary" and boutons[f"historique-{courant}"].proto.icon
+    assert boutons[f"historique-{premier}"].proto.type == "secondary"
+    assert not any(b.proto.help for b in boutons.values())
+    assert boutons[f"historique-{courant}"].label == "Drone de nuit · en pause"
+    assert any(c.value.startswith("Scénario S2 · en pause · ") for c in at.sidebar.caption)
+    css = (session.RACINE / "interface" / "style.css").read_text(encoding="utf-8")
+    assert '[data-testid="InputInstructions"] { display: none; }' in css   # « Press Enter to apply » masqué
+
+
+def test_textes_anglais_de_la_saisie_traduits_et_etapes_insecables(tmp_path, monkeypatch):
+    """Info-bulle du trombone et libellés de la zone de saisie traduits par le script de la page ; étapes de la clé
+    API sans guillemet seul en début de ligne."""
+    monkeypatch.setattr("interface.cle_api.configuree", lambda nom="MISTRAL_API_KEY": False)
+    at = _app(tmp_path, monkeypatch)
+    scripts = [h.proto.body for h in at.get("html") if h.proto.unsafe_allow_javascript]
+    assert any("Upload or drag and drop files" in s and "Joindre un document" in s for s in scripts)
+    etapes = next(m.value for m in at.markdown if "Create new key" in m.value)
+    assert "« Create new key »." in etapes and " »" not in etapes
+
+
+def test_accords_insecables_et_prompts_recolles():
+    assert [session.accord(n, "exigence") for n in (0, 1, 5)] == ["0 exigence", "1 exigence", "5 exigences"]
+    assert session.resumer({"scenario": "S2", "exigences_fournies": ["a"]}) == "1 exigence, scénario S2"
+    assert session.insecables("« API Keys » : ok") == "« API Keys » : ok"
+    from orchestration import prompts
+    affiche = session.recoller(prompts.CONSIGNE_NIVEAUX)
+    assert "une exigence non fonctionnelle (qualité" in affiche   # « exigence » n'est plus seul en fin de ligne
+    assert "\n- des sous-fonctions" in affiche and "\nRègle ARCADIA" in affiche   # listes et phrases gardées
+    assert "une exigence\nnon fonctionnelle" in prompts.CONSIGNE_NIVEAUX   # texte envoyé au LLM inchangé
+    assert '{\n  "titre": str,' in session.recoller(prompts.SYSTEME_SA)   # schéma JSON intact
+
+
+def test_avis_mode_demonstration_quand_le_faux_llm_rejoue_un_autre_sujet(tmp_path):
+    from orchestration.run import REPONSES, avis_demonstration
+    definitions = session.DEFINITIONS
+    assert avis_demonstration(definitions / "ife_s1.json", REPONSES / "ife_s1.json") is None
+    assert avis_demonstration(definitions / "drone_s2_provisoire.json", REPONSES / "drone_s2.json") is None
+    assert avis_demonstration("cas.json", REPONSES / "scenarios" / "s2_valide.json") is None   # --reponses
+    avis = avis_demonstration(definitions / "drone_s1_tuteur.json", REPONSES / "ife_s1.json")
+    assert avis.startswith("Mode démonstration") and "ife_s1" in avis
+    run_id = session.lancer("drone_s1_tuteur", "faux", sortie=tmp_path)   # munition téléopérée, réponses IFE
+    assert session.avis_demonstration(run_id, tmp_path) == avis
+    assert session.avis_demonstration(session.lancer("ife_s1", "faux", sortie=tmp_path), tmp_path) is None

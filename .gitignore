@@ -1,9 +1,19 @@
 __pycache__/
 *.pyc
 .env
+.env.tmp
 benchmark/resultats/
 *_copie_spike/
 .pytest_cache/
 sorties/
 .venv/
 .coverage
+
+# LaTeX : fichiers temporaires de compilation
+*.aux
+*.log
+*.out
+*.toc
+
+# Copies de travail des agents en parallèle
+.claude/worktrees/

@@ -2,6 +2,7 @@
 jamais en XML Capella."""
 from __future__ import annotations
 import json
+import pathlib
 from sf3.reparation import SYSTEME, charger_json
 
 SYSTEME_SA = """Tu es l'agent SA, ingénieur système expert de la méthode ARCADIA, couche System Analysis.
@@ -181,3 +182,64 @@ Règles : style de spécification, factuel et précis ; n'invente aucune fonctio
 acteur ou performance absents du modèle ; désigne les éléments par leur nom ; n'utilise un identifiant
 (CAP-001, FCT-001...) que s'il figure dans le modèle ; pas de titre ni de liste à puces dans les paragraphes ;
 rien en dehors du JSON."""
+
+
+# Consignes personnalisées de l'ingénieur (commandes « / » de l'interface : « /sa ajoute : ... »). Rangées dans un
+# fichier JSON local, hors git ({"sa": [...], "exigences": [...], "documentaire": [...]}), et ajoutées à la fin du
+# prompt système de l'agent. Le graphe ne les reçoit que si on les lui passe (construire_graphe(consignes=...)) :
+# run.py et le benchmark gardent les consignes par défaut, seules mesurées.
+SYSTEMES = {"sa": SYSTEME_SA, "exigences": SYSTEME_EXIGENCES, "documentaire": SYSTEME_DOCUMENTAIRE}
+FICHIER_CONSIGNES = "consignes_personnalisees.json"
+ENTETE_CONSIGNES = ("Consignes personnalisées de l'ingénieur (à appliquer en plus des règles ci-dessus, sans "
+                    "changer le format de la réponse JSON) :")
+
+
+def systeme(agent: str, consignes: dict[str, list[str]] | None = None) -> str:
+    """Prompt système de l'agent ("sa", "exigences" ou "documentaire"), suivi de ses consignes personnalisées s'il
+    en a ; sans consigne, exactement le prompt par défaut."""
+    propres = [c.strip() for c in (consignes or {}).get(agent, []) if c.strip()]
+    if not propres:
+        return SYSTEMES[agent]
+    return SYSTEMES[agent] + "\n\n" + ENTETE_CONSIGNES + "\n" + "\n".join(f"- {c}" for c in propres)
+
+
+def lire_consignes(chemin: pathlib.Path) -> dict[str, list[str]]:
+    """Consignes personnalisées du fichier ; fichier absent ou illisible : aucune (consignes par défaut)."""
+    try:
+        d = json.loads(pathlib.Path(chemin).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict):
+        return {}
+    return {a: [str(c) for c in v if str(c).strip()] for a, v in d.items()
+            if a in SYSTEMES and isinstance(v, list) and any(str(c).strip() for c in v)}
+
+
+def _ecrire_consignes(chemin: pathlib.Path, consignes: dict[str, list[str]]) -> None:
+    chemin = pathlib.Path(chemin)
+    propres = {a: v for a, v in consignes.items() if v}
+    if not propres:   # plus aucune consigne : fichier retiré, retour exact au comportement par défaut
+        chemin.unlink(missing_ok=True)
+        return
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(json.dumps(propres, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def ajouter_consigne(chemin: pathlib.Path, agent: str, consigne: str) -> list[str]:
+    """Ajoute une consigne à l'agent ; renvoie ses consignes personnalisées."""
+    if agent not in SYSTEMES:
+        raise KeyError(f"agent inconnu {agent!r}, choix : {', '.join(SYSTEMES)}")
+    if not consigne.strip():
+        raise ValueError("consigne vide")
+    consignes = lire_consignes(chemin)
+    consignes[agent] = [*consignes.get(agent, []), consigne.strip()]
+    _ecrire_consignes(chemin, consignes)
+    return consignes[agent]
+
+
+def reinitialiser_consignes(chemin: pathlib.Path, agent: str) -> int:
+    """Retire les consignes personnalisées de l'agent (retour aux consignes par défaut) ; renvoie leur nombre."""
+    consignes = lire_consignes(chemin)
+    retirees = len(consignes.pop(agent, []))
+    _ecrire_consignes(chemin, consignes)
+    return retirees

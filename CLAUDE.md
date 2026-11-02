@@ -93,8 +93,20 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
   l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet.
   `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
-  Validé sur le modèle vide et sur IFE. Limites : `.aird` non mis à jour
+  Validé sur le modèle vide et sur IFE. Limites : par défaut `.aird` non mis à jour
   (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
+  Diagrammes (25/10, retour du mentor, constats et sources : `docs/diagrammes_capella.md`) : capellambse 0.8 lit et
+  dessine les diagrammes mais n'en crée pas ; capellambse-context-diagrams écarté (binaire elk.js téléchargé
+  depuis GitHub à l'exécution). `sf5/disposition.py` calcule une disposition sans dépendance (Système au centre,
+  fonctions en colonnes par couches d'échanges, acteurs sources à gauche, ports orientés, trajets en équerre qui
+  contournent les fonctions). Toujours : `sf5/images.py` écrit `sorties/<run>/diagrammes/` (architecture SA et
+  une vue par chaîne, SVG + PNG Pillow), repris en section 4.3 de `specification.md`/`.docx`. Essai désactivé par
+  défaut (`CAPELLA_DIAGRAMMES=1`) : `sf5/diagrammes_capella.py` écrit dans la **copie** seulement un « [SAB]
+  Architecture SA (Agentic MBSE) » et un « [SDFB] Fonctions et échanges (Agentic MBSE) » natifs (XML Sirius/GMF
+  calqué sur le modèle test7_0 de capellambse, mappings de `context.odesign`), remplacés à chaque export ; défaut
+  détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Relus et dessinés par capellambse,
+  **jamais ouverts dans le vrai Capella** : 8 points à vérifier sous Windows (`docs/verification_capella.md`
+  section 6) avant de l'activer par défaut.
   Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
   Noms de fichiers encodés en URL dans le `.aird` (« In-Flight%20Entertainment%20System.capella ») gérés à la copie.
   Reprise S3 : fonction importée devenue mère désallouée, échange importé rebranché (nouveau port, l'ancien reste
@@ -102,7 +114,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   échanges. Toute erreur d'écriture donne `export_incomplet` avec l'état approuvé enregistré ; import direct
   interrompu : projet restauré depuis la sauvegarde.
   `sf5/verification.py` (étape 3) : contrôle sans Capella de la copie (XML, préfixes déclarés, références `#id`,
-  ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse) :
+  ressources du `.aird`, `.project`, viewpoints Exigences, aucun élément LA/PA ajouté, relecture capellambse,
+  cohérence des diagrammes écrits par l'outil) :
   `python -m sf5.verification copie.aird --origine cas/modeles/vide/empty.aird`.
   Copie nommée d'après l'idée principale et le run : titre court proposé par l'agent SA (`EtatSRD.titre`,
   « Parking intelligent »), sinon le besoin sans les tournures orales d'une dictée (« je souhaite qu'on fasse... »),
@@ -191,9 +204,23 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `usage_metadata`, sinon estimés à 4 caractères par token) ; `run.py` écrit `consommation.json`, affiché
   aussi dans le résumé du workflow. Réponse coupée par la limite de sortie (`LengthFinishReasonError`) : tokens
   comptés et anomalie FORMAT corrigeable (`llm.reponse_tronquee`) ; contenu en liste lu via `.text`.
+  Limite de l'offre (25/10, `orchestration/quota.py`) : `creer_llm` ajoute `quota.capter` aux event_hooks de réponse du
+  client httpx de `ChatOpenAI` (une fois par client, appels inchangés, ne lève jamais) ; lecteur tolérant des en-têtes
+  de la famille `ratelimit` (`x-ratelimitbysize-*-month`, `x-ratelimit-*-tokens`, `ratelimit-*`, en-tête structuré
+  `limit=..., remaining=...` : type limite/restant/reinit, période, unité tokens/requêtes ; noms exacts de Mistral
+  NON vérifiés) ; dernières valeurs par plateforme, horodatées, dans `sorties/quota.json` (seuls les en-têtes
+  ratelimit, jamais d'autorisation). Compteur local du mois (`quota.compter` dans `noeuds.appeler`, LLM distants
+  seulement, via la métadonnée `plateforme` de `creer_llm`) comparé à `LIMITE_TOKENS_MOIS` de `.env` si le
+  fournisseur ne donne pas de limite mensuelle ou journalière (par défaut aucune limite). Interface : encart
+  « Utilisation du LLM » (barre latérale, `session.utilisation`, alerte 80 % et 95 %, rien en LLM faux) et ligne
+  « Cette analyse : n appels au LLM, x tokens » sous la bulle (`session.ligne_consommation`).
+  `sf8.diagnostic --appel codestral` affiche les en-têtes de limite reçus (`quota.DERNIERES`) pour vérifier les vrais
+  noms avec une vraie clé. Tests : `tests/test_quota.py` (fichier redirigé par `conftest.quota_isole`).
 - Faux LLM : scénarios S2 dans `orchestration/reponses_faux_llm/scenarios/` (valide, forme, exigence orpheline,
   refus puis correction) ; `run.py --decisions "refus:...,accord"` rejoue des décisions humaines ; bilan final
-  (corrections, réparations comptées une à une, champ `reparations` de l'état).
+  (corrections, réparations comptées une à une, champ `reparations` de l'état). Cas sans jeu à son nom (projet
+  déposé, exigences tapées, `drone_s1_tuteur`, `aida_*`) : jeu de secours du scénario (IFE ou drone) rejoué avec un
+  avis « Mode démonstration » (`run.avis_demonstration`, affiché par `run.py` et dans la bulle de l'interface).
 - Ollama : `creer_llm("ollama-qwen")` passe par l'API native (`langchain-ollama`) avec `num_ctx` fixé
   (`contexte` dans `benchmark/fournisseurs.py`, 16 384 par défaut, `OLLAMA_NUM_CTX`) ; `noeuds.appeler`
   ajoute une alerte `SF7 : alerte` si le prompt estimé + 4 000 tokens de réponse dépasse ce contexte.
@@ -239,7 +266,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé ; titres
   numérotés et listes descriptives dans le besoin, que l'agent Exigences reçoit aussi (30/09 : il y ajoute
   les points sans « doit » non couverts, numérotés après les exigences fournies) ; texte extrait dans un dépliant sous
-  la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ; habillage d'après la maquette Claude Design
+  la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ;
+  projet Capella déposé par le même trombone (16/10, S3) : zip du dossier du projet ou .aird + .capella + .afm
+  ensemble (`document.lire_projet`), recopié dans `sorties/projets/<id>/` (`session.dossier_projet`, jamais `cas/`) ;
+  zip borné (aucun chemin hors du dossier, 200 Mo décompressés et 5 000 fichiers au plus, taille réelle comptée) ;
+  .capella ou .afm manquant à côté du .aird, plusieurs .aird, projet mêlé à un document : refus lisible ; S3 lancé
+  avec ce .aird en `modele_entree` et en `modele` (l'export en écrit une copie dans le dossier du run), besoin = message
+  tapé avec le dépôt, sinon « <nom du projet> : compléter l'analyse système... » (`session.cas_depuis_projet`, nom
+  lu dans le `.project`) ; jamais d'import direct pour un projet déposé ; habillage d'après la maquette Claude Design
   (palette inspirée de Thales, sans logo ni nom) dans `interface/style.css` et `.streamlit/config.toml`.
   Suivi en direct : chaque étape du graphe s'affiche dès qu'elle se termine (`st.status`, `session.lancer/decider(suivi=)`,
   `etape_lisible`), puis le déroulé est rangé sous la réponse. Onglet « Schéma » : `session.schema_dot` (DOT rendu par
@@ -251,6 +285,32 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;
   propositions précédentes en résumé ; copie Capella téléchargée en zip ; aucune police téléchargée (Google Fonts
   retiré : seul appel sortant, le LLM) ; sélecteurs CSS react-aria de Streamlit 1.64.
+  Commandes `/` du chat (16/10, retour du mentor, `docs/retours_mentor_2026-10-16.md` section 2) : `session.commande`,
+  traitée avant tout le reste (jamais une analyse, ni un accord ou un refus, même pendant une pause ; aucun graphe
+  lancé) : `/aide`, `/sa`, `/exigences`, `/documentaire` (rôle, réglages LLM et tours de correction, prompts dans
+  des dépliants), `/<agent> ajoute : <consigne>`, `/<agent> reinitialiser`. Consignes personnalisées dans
+  `sorties/consignes_personnalisees.json` (`prompts.lire_consignes`, `ajouter_consigne`, `reinitialiser_consignes` ;
+  fichier retiré quand il n'en reste aucune), ajoutées à la fin du prompt système par `prompts.systeme(agent,
+  consignes)` et passées au graphe par `construire_graphe(consignes=...)` depuis l'interface seulement (relues à
+  chaque reprise ; ligne de journal quand elles s'appliquent) : sans consigne, prompts identiques ; `run.py` et le
+  benchmark gardent les consignes par défaut (avertissement « non mesurée par le benchmark » dans `/sa` et
+  `/exigences`). Tests : `tests/test_commandes.py`.
+  Historique (16/10, retours du mentor §3) : barre latérale « Historique », bouton « Nouvelle analyse » et les 20
+  analyses les plus récentes regroupées par jour (`session.lister_runs` : id, date de la dernière étape, titre =
+  renommage, sinon `EtatSRD.titre`, sinon début du besoin ; scénario ; statut en pause, exporté, export incomplet,
+  refusé, échec, interrompu ; run aux fichiers partiels ou corrompus ignoré). Conversation de chaque run enregistrée
+  (`sorties/reprise/<id>_conversation.json`, `session.enregistrer_conversation`, à chaque réponse) ; un clic rouvre
+  l'analyse par le même chemin que `?run=` (`session.conversation` : bulles, propositions, décisions, fichiers ;
+  reconstituée depuis le cas pour un run de `run.py` ; état actuel ajouté si le run a avancé ailleurs). Ouvrir
+  n'appelle jamais le LLM : un run en pause reste décidable, un run interrompu attend « Réessayer ». Renommer
+  (`session.renommer`, champ `titre` des paramètres) ; supprimer après confirmation (`session.supprimer` : paramètres,
+  cas, conversation, état SQLite et `sorties/<id>`, sauf les sauvegardes d'import direct `sauvegarde_*`).
+  Finitions du 25/10 (tournage des vidéos) : analyse ouverte en évidence dans l'historique (sans info-bulle, détail
+  dans « Cette analyse ») ; « Press Enter to apply » masqué (CSS) ; textes anglais de la zone de saisie (info-bulle du
+  trombone, zone de dépôt, libellés d'accessibilité) traduits par un petit script de la page (`app.TRADUCTIONS`,
+  Streamlit 1.64 n'a pas d'option) ; nombres accordés (`session.accord`, plus de « (s) ») ; espaces insécables
+  (`session.insecables`) ; prompts des dépliants `/sa` recollés à l'affichage seulement (`session.recoller`) ; bulle
+  d'export : phrase claire, nom du dossier, chemin complet dans un dépliant.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
   libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
@@ -258,6 +318,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`. Versions figées dans
   `constraints.txt` (`pip install -r requirements.txt -c constraints.txt`, vérifié le 29/09 sous 3.11, 3.12, 3.13
   et depuis un clone neuf) ; à régénérer volontairement (procédure en tête du fichier).
+  Clés en main (retours du mentor du 16/10, `docs/guide_demarrage.md`) : lanceurs double-clic `Lancer Agentic MBSE.bat`
+  (Windows, CRLF, `.gitattributes`) et `.command` (macOS, exécutable dans git) : installeur appelé au premier lancement
+  ou si `requirements.txt`/`constraints.txt` ont changé (copie témoin dans `.venv/installe/` ; `AGENTIC_LANCEUR=1`
+  abrège sa fin), puis `streamlit run` sans invite e-mail, navigateur ouvert. Clé API dans l'interface
+  (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans clé Mistral (ou « Changer de clé » dans la barre
+  latérale), appel de test `sf8.diagnostic.appel_test`, puis seule la ligne `MISTRAL_API_KEY` de `.env` réécrite (créé
+  depuis `.env.exemple`, commentaires et fins de ligne gardés, écriture atomique) ; clé jamais affichée (champ masqué,
+  messages d'erreur masqués) ; « Continuer sans clé » garde le faux LLM. Non testé sur un vrai Windows ni un vrai Mac.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
   annule le run précédent) : lint ruff (règles dans `pyproject.toml`, version figée), diagnostic, tests, démos S1, S2 et
   S3 avec le faux LLM. `.github/workflows/installation.yml` :
@@ -266,7 +334,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (292 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (406 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
@@ -274,6 +342,11 @@ Prototype V0 bout en bout sur S2 pour le **21/10**, fonctionnalités gelées le 
 validation Capella mesuré le 15/10 : 5 runs sur 5, 0 erreur. Reste : répéter la démo à l'écran
 (`docs/demo_soutenance.md`), faire installer le projet par un tiers hors de l'équipe (critère 4). Chiffres à citer :
 `docs/benchmark_2026-10-06/` (5 runs minimum). Chaque nœud doit rester remplaçable par le responsable de son SF.
+
+Retours du mentor du 16/10 (très satisfait) : `docs/retours_mentor_2026-10-16.md`. Priorité suivante : solution
+**clés en main** pour l'ingénieur (lancement sans terminal, clé API saisie dans l'interface, guide illustré, vidéo
+motion design) ; puis commandes `/sa` et `/exigences` dans le chat pour voir et modifier le contexte des agents,
+historique des analyses, et à plus long terme diagrammes générés directement dans Capella.
 
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.

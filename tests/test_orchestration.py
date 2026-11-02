@@ -299,6 +299,6 @@ def test_anomalies_acceptees_gardees_dans_la_specification(tmp_path):
     spec = (tmp_path / "specification.md").read_text(encoding="utf-8")
     assert "## Anomalies acceptées à la validation" in spec
     assert "- [ECHANGE_FONCTION_MERE] EXC-001 Piste : FCT-001 est décomposée" in spec
-    assert any("1 anomalie(s) acceptée(s) à la validation" in ligne for ligne in maj["journal"])
+    assert any("1 anomalie acceptée à la validation, listée dans" in ligne for ligne in maj["journal"])
     assert "Aucune : la proposition validée ne portait aucune anomalie SF3." in specification_markdown(srd, [])
     assert "Anomalies acceptées" not in specification_markdown(srd)   # aperçu (run.py) : pas de section
