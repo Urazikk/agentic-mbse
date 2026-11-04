@@ -1,6 +1,6 @@
 # Agentic MBSE : journal des risques techniques
 
-État au 04/11/2026. Gravité (G) et probabilité (P) : 1 faible, 3 forte. **Nouveau** = découvert en construisant.
+État au 04/11/2026. Gravité (G) et probabilité (P) : 1 faible, 3 forte. **Nouveau** = découvert en construisant ; sans mention = risque identifié en phase 1 et confirmé (R1, R3, R4, R7).
 
 ## Risques actifs
 
