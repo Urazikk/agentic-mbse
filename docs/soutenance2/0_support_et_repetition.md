@@ -14,7 +14,7 @@ Les 6 membres parlent : en soutenance 1, deux membres ont eu 0 % faute de prise 
 | 3 | 1:00 | État de l'art et positionnement (61 références) | Architecture : pourquoi celle-ci | Hugo |
 | 4 | 1:00 | Quatre architectures comparées | Architecture : alternatives | Hugo |
 | 5 | 2:00 | Architecture consolidée et 4 changements imposés par des mesures | Architecture et évolutions | Nicolas |
-| 6 | 10:00 | **Démonstration** | Démonstration | Oscar aux commandes, Gautier sur la validation humaine |
+| 6 | 10:00 | **Démonstration** | Démonstration | Simon aux commandes, Gautier sur la validation humaine, Oscar sur l'étape Capella (captures) |
 | 7 | 1:30 | Composants, alternatives, preuves, contraintes techniques | Composants et contraintes | Mathis |
 | 8 | 1:30 | Plan de validation, y compris ce qui reste faible (0,50) | Composants : preuves | Gautier |
 | 9 | 1:00 | Risques actifs datés et perspectives | Risques et plan jusqu'à décembre | Simon |
@@ -52,5 +52,5 @@ Total : 20 min. Si la démo déborde, raccourcir les slides 3 et 4 (les document
 
 - [ ] Une répétition complète chronométrée (20 min), démo avec codestral, puis le plan B avec le faux LLM.
 - [ ] Chaque orateur connaît les chiffres de sa slide et la question du jury qui le concerne.
-- [ ] Poste de démo : clé Mistral saisie, Capella ouvert sous Windows, document AIDA prêt, vidéo en secours.
+- [ ] Poste de démo (Mac de Simon) : clé Mistral saisie, `docs/demo/cahier_des_charges_aida.pdf` prêt, une analyse AIDA déjà exportée, `docs/demo/capella_preuve.png` ouvert (pas de Capella sur ce poste), vidéo en secours.
 - [ ] Documents PDF (`docs/soutenance2/pdf/`) envoyés au mentor.
