@@ -2,7 +2,7 @@
 
 État au 04/11/2026. Schéma : `architecture.png` (régénérable avec `schema_architecture.py`).
 
-![Architecture technique au 15/10/2026](architecture.png)
+![Architecture technique au 04/11/2026](architecture.png)
 
 **Lecture.** L'ingénieur donne une consigne, des exigences ou un modèle SA (interface ou ligne de commande). Le graphe
 LangGraph qualifie l'entrée, appelle l'agent SA puis l'agent Exigences (seuls appels sortants, vers l'API Mistral),

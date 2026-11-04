@@ -38,7 +38,7 @@ boite(121, 83, 36, 9, "API Mistral (HTTPS)", "codestral-latest, réponse JSON fo
 # entrée
 ax.text(14, 72, "Ingénieur système", ha="center", fontsize=10, weight="bold")
 fleche((14, 70.6), (14, 66.6))
-boite(3, 48, 22, 18, "Interface Streamlit", "chat, Valider / Corriger,\nmicro, dépôt PDF / Word,\nschéma de la SA\n(ou CLI orchestration.run)", "integre")
+boite(3, 48, 22, 18, "Interface Streamlit", "chat, Valider / Corriger,\ndépôt PDF, Word, projet,\nclé API, historique,\ncommandes /, schéma", "integre")
 
 # orchestration
 zone(28, 21, 92, 54.5, "Orchestration LangGraph (SF6) : graphe déterministe, état partagé EtatSRD (pydantic)", "#eef3fb")
@@ -69,15 +69,15 @@ ax.text(112, 46.5, "aucune\nanomalie\nbloquante", fontsize=7, color="#333", va="
 fleche((95.7, 35), (94.3, 35))
 fleche((73.7, 35), (72.3, 35))
 fleche((96.5, 43.3), (66, 49.7), "refus", col=ROUGE, tx=80, ty=46.6)
-ax.text(103, 23.2, "SF7 : appels et tokens journalisés", ha="center", fontsize=8,
+ax.text(103, 23.2, "SF7 : appels, tokens et quota suivis", ha="center", fontsize=8,
         style="italic")
 # appels LLM
 fleche((117, 75.2), (125, 82.7), "appels LLM\n(prompts -> JSON)", col=ROUGE, tx=106.5, ty=79)
 
 # sorties
 zone(123, 4, 35, 69, "Sorties locales (sorties/<run>/)", "#f1f8e9")
-boite(125, 56, 31, 11, "Spécification système", "specification.md et .docx,\nanomalies acceptées", "teste")
-boite(125, 39, 31, 13, "Copie Capella", ".capella / .aird / .afm,\nmodule d'exigences,\ncontrôle sf5.verification", "integre")
+boite(125, 56, 31, 11, "Spécification système", "specification .md et .docx,\nschémas SVG et PNG", "teste")
+boite(125, 39, 31, 13, "Copie Capella", ".capella / .aird / .afm,\nexigences ; diagrammes\nnatifs en essai (désactivés)", "integre")
 boite(125, 22, 31, 13, "capellac (Capella 7.0 CLI)", "import dans le workspace,\nvalidation règles Capella\n(Windows seulement)", "teste")
 boite(125, 6, 31, 12, "Capella 7.0 + Requirements", "l'ingénieur rouvre et adapte ;\nimport direct après sauvegarde", "teste")
 def chemin(pts, txt="", tx=0, ty=0):
@@ -91,7 +91,7 @@ fleche((140.5, 38.7), (140.5, 35.3))
 fleche((140.5, 21.7), (140.5, 18.3))
 
 # légende
-ax.text(3, 38, "Maturité au 15/10", fontsize=9, weight="bold")
+ax.text(3, 38, "Maturité au 04/11", fontsize=9, weight="bold")
 for i, (k, lib) in enumerate([("integre", "intégré (testé en CI)"), ("teste", "testé (hors CI, Windows)"),
                               ("prototype", "prototypé")]):
     ax.add_patch(FancyBboxPatch((3, 32.6 - i * 4.2), 3, 2.2, boxstyle="round,pad=0.1", fc="white", ec=COUL[k],

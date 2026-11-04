@@ -30,6 +30,7 @@ puis deux séries lancées à 4 h d'écart ont fait croire à une chute du F1 (0
 | ENF-01 durée | chronométrage, Drone S2 codestral jusqu'à `capellac` | < 3 min | 79 à 122 s (15/10) | validé |
 | ENF-02 coût | consommation enregistrée par appel (`consommation.json`) | 0 € | 0 € (offre gratuite) ; 3 à 5 appels par run | validé |
 | ENF-03 flux sortants | audit du 29/09 : navigateur instrumenté (Playwright) | 0 requête hors LLM | Google Fonts retiré, 0 autre | validé |
+| ENF-04 confidentialité | revue des cas de `cas/definitions/` et de leurs licences (`cas/references/LICENCE-*`) | 100 % des cas envoyés au LLM sont publics | IFE (Capella), AIDA (CC BY-SA), drone de l'équipe | validé |
 | ENF-05 Capella + Requirements | ouverture dans Capella 7.0.1 + Requirements VP 0.14.0 | pas de viewpoint manquant | OK (07/10) | validé |
 | ENF-06 démo hors ligne | démo faux LLM jusqu'à `capellac` | 0 erreur | 0 erreur (15/10) | validé |
 | ENF-07 reprise | tests `--differer` / `--reprendre` | aucun appel LLM à la reprise | tests verts | validé |
