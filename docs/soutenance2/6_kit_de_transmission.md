@@ -1,6 +1,6 @@
 # Agentic MBSE : kit de transmission (guide de prise en main)
 
-État au 25/10/2026. Dépôt : `github.com/Urazikk/agentic-mbse`, branche `main`. Le détail est dans `README.md` ; ce
+État au 04/11/2026. Dépôt : `github.com/Urazikk/agentic-mbse`, branche `main`. Le détail est dans `README.md` ; ce
 document dit par où commencer.
 
 ## Installer et lancer
@@ -44,7 +44,8 @@ OpenRouter, GitHub Models, Ollama local configurables par `plateforme:modele`).
 
 - Qualité de la SA générée de bout en bout encore moyenne (AIDA S2 : F1 fonctions 0,50) ; les liens sont bons quand
   la SA est donnée (F1 0,94). Résultats variables d'un run à l'autre : mesurer sur 5 runs avec un témoin.
-- Aucun diagramme dans la copie (`.aird` non mis à jour).
+- Par défaut, aucun diagramme natif dans la copie : l'essai [SAB]/[SDFB] (`CAPELLA_DIAGRAMMES=1`) n'a pas encore été ouvert dans Capella. Les schémas sont livrés en images dans la spécification.
+- Suivi du quota : noms des en-têtes de limite de Mistral non vérifiés ; sinon, compteur local et `LIMITE_TOKENS_MOIS`.
 - Import automatique dans Capella testé sous Windows seulement.
 - Chaînes fonctionnelles : continuité non contrôlée (choix : le modèle IFE officiel a des chaînes discontinues).
 - S3 : l'agent modifie parfois des éléments importés (signalé par SF3, non appliqué à l'export).

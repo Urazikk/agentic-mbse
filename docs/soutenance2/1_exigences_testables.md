@@ -1,6 +1,6 @@
 # Agentic MBSE : spécifications techniques et exigences testables
 
-Soutenance 2 (prototypage), état au 15/10/2026. Sujet Thales : une chaîne d'agents LLM qui produit l'analyse
+Soutenance 2 (prototypage), état au 04/11/2026. Sujet Thales : une chaîne d'agents LLM qui produit l'analyse
 système ARCADIA (couche SA), les exigences système et la spécification système, sous le contrôle de l'ingénieur.
 
 Origine : **CdC** = cahier des charges Thales ou cadrage du tuteur (28/09) ; **Équipe** = déduite par notre analyse
@@ -23,6 +23,8 @@ Origine : **CdC** = cahier des charges Thales ou cadrage du tuteur (28/09) ; **�
 | EF-10 | ne créer aucun élément LA ou PA | 0 élément ajouté hors SA (`sf5.verification`) | CdC (tuteur) | D |
 | EF-11 | produire la spécification système depuis l'état approuvé, exigences reprises mot pour mot | `specification.md` et `.docx` produits même si le LLM échoue ; texte des exigences identique | CdC | D |
 | EF-12 | corriger lui-même les défauts détectés avant de solliciter l'ingénieur | ≤ 3 tours de correction automatique par cycle | Équipe : sans borne, coût et durée non maîtrisés | D |
+| EF-13 | illustrer la SA par des schémas (architecture, une vue par chaîne) dans la spécification | 1 schéma d'architecture + 1 par chaîne dans `.md` et `.docx` | Mentor (16/10) | S |
+| EF-14 | créer les diagrammes natifs [SAB] et [SDFB] dans la copie Capella | ouverts dans Capella 7.0 sans erreur (8 points, `verification_capella.md` §6) | Mentor (16/10) | S |
 
 ## Exigences non fonctionnelles
 
@@ -37,8 +39,9 @@ Origine : **CdC** = cahier des charges Thales ou cadrage du tuteur (28/09) ; **�
 | ENF-07 Robustesse | une interruption ne fait pas perdre le travail des agents | reprise d'un run en pause sans nouvel appel au LLM | Équipe : décision humaine parfois différée | S |
 | ENF-08 Installation | un tiers installe et lance la démo hors ECE | une commande (`installer.ps1` / `installer.sh`), < 30 min, sans aide | CdC (critère 4) | D |
 | ENF-09 Matériel | tourner sur un poste ingénieur standard | Python 3.11 à 3.13, aucun GPU ; import automatique dans Capella sous Windows | Équipe | D |
+| ENF-10 Disponibilité | prévenir l'ingénieur avant que le quota gratuit ne bloque | consommation et limite affichées, alerte à 80 % et 95 % | Équipe : blocage 429 sans prévenir | S |
 
 ## Hors périmètre (assumé)
 
-Couches LA et PA ; diagrammes Capella (le `.aird` n'est pas mis à jour, l'ingénieur crée ses vues) ; import
+Couches LA et PA ; diagrammes Capella autres que [SAB] et [SDFB] (l'ingénieur crée ses vues) ; import
 automatique dans Capella sous Linux et macOS ; contrôle du sens métier (niveau 3), laissé à la relecture humaine.

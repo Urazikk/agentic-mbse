@@ -1,6 +1,6 @@
 # Agentic MBSE : architecture technique consolidée
 
-État au 25/10/2026. Schéma : `architecture.png` (régénérable avec `schema_architecture.py`).
+État au 04/11/2026. Schéma : `architecture.png` (régénérable avec `schema_architecture.py`).
 
 ![Architecture technique au 15/10/2026](architecture.png)
 

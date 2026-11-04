@@ -1,6 +1,6 @@
 # Agentic MBSE : plan de validation et protocole de test
 
-État au 25/10/2026. LLM mesuré : `codestral-latest` (offre gratuite Mistral). Un run = chaîne complète jusqu'à la
+État au 04/11/2026. LLM mesuré : `codestral-latest` (offre gratuite Mistral). Un run = chaîne complète jusqu'à la
 pause humaine (`python -m benchmark.graphe --fournisseurs codestral --runs 5`), ou jusqu'à la validation `capellac`
 pour Drone S2. Tableaux bruts : `docs/benchmark_2026-10-06/`.
 
@@ -25,13 +25,16 @@ puis deux séries lancées à 4 h d'écart ont fait croire à une chute du F1 (0
 | EF-10 pas de LA/PA | `python -m sf5.verification` sur chaque copie | 0 élément ajouté | OK sur toutes les copies vérifiées | validé |
 | EF-11 spécification | tests de l'agent documentaire (LLM en échec : document sans prose) | .md et .docx toujours produits | tests verts | validé |
 | EF-12 correction bornée | journal du benchmark (colonne corrections) | ≤ 3 par cycle | 0 à 3 ; 0 ou 1 sur Drone S2 (15/10) | validé |
+| EF-13 schémas | tests `test_diagrammes` (disposition, SVG, PNG, section 4.3 de la spécification) | schémas présents dans `.md` et `.docx` | tests verts | validé |
+| EF-14 diagrammes natifs | ouverture de la copie dans Capella sous Windows, 8 points (`verification_capella.md` §6) | 8/8, 0 erreur | relus par capellambse seulement ; désactivés par défaut | **à faire** (25/11) |
 | ENF-01 durée | chronométrage, Drone S2 codestral jusqu'à `capellac` | < 3 min | 79 à 122 s (15/10) | validé |
 | ENF-02 coût | consommation enregistrée par appel (`consommation.json`) | 0 € | 0 € (offre gratuite) ; 3 à 5 appels par run | validé |
 | ENF-03 flux sortants | audit du 29/09 : navigateur instrumenté (Playwright) | 0 requête hors LLM | Google Fonts retiré, 0 autre | validé |
 | ENF-05 Capella + Requirements | ouverture dans Capella 7.0.1 + Requirements VP 0.14.0 | pas de viewpoint manquant | OK (07/10) | validé |
 | ENF-06 démo hors ligne | démo faux LLM jusqu'à `capellac` | 0 erreur | 0 erreur (15/10) | validé |
 | ENF-07 reprise | tests `--differer` / `--reprendre` | aucun appel LLM à la reprise | tests verts | validé |
-| ENF-08 installation par un tiers | personne hors équipe, poste Windows vierge, chronomètre, sans aide, avec `docs/fiche_prise_en_main.pdf` | < 30 min | CI sur machines vierges ; lanceurs testés sous Linux seulement | **à faire** (avant le 04/11) |
+| ENF-08 installation par un tiers | personne hors équipe, poste Windows vierge, chronomètre, sans aide, avec `docs/fiche_prise_en_main.pdf` | < 30 min | CI sur machines vierges ; lanceurs testés sous Linux seulement | **à faire** (18/11) |
+| ENF-10 quota | tests `test_quota` (en-têtes simulés) ; appel réel `sf8.diagnostic --appel codestral` | limite lue, alerte à 80 % | tests verts ; noms des en-têtes Mistral non vérifiés | en cours (11/11) |
 | ENF-09 plateformes | CI Python 3.11, 3.12, 3.13 Ubuntu + 3.12 Windows | tests verts | 406 tests verts ; `capellac` testé sous Windows seulement | validé |
 
 Contrôle continu : à chaque push, CI GitHub (ruff, 406 tests sans réseau, démos S1, S2, S3 avec le faux LLM).
@@ -39,7 +42,7 @@ Contrôle continu : à chaque push, CI GitHub (ruff, 406 tests sans réseau, dé
 ## Priorités jusqu'à décembre (exigences les plus risquées d'abord)
 
 1. ENF-08 : installation par un tiers sous Windows et sur Mac avec la fiche de prise en main, temps noté (critère 4, seul critère non prouvé).
-2. Diagrammes Capella natifs : ouverture dans le vrai Capella (`docs/verification_capella.md` section 6) avant de les activer.
+2. EF-14 : diagrammes Capella natifs ouverts dans le vrai Capella (`docs/verification_capella.md` section 6) avant de les activer (25/11).
 3. EF-09 : grille d'ouverture manuelle sur une copie produite par codestral.
 4. EF-01 et EF-05 en bout de chaîne : fixer un seuil réaliste de F1 fonctions et liens sur AIDA S2 et l'améliorer.
 5. EF-03 : réduire les modifications d'éléments importés en S3 (`ELEMENT_IMPORTE_MODIFIE`, 25 sur 5 runs IFE S3).
