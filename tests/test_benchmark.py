@@ -61,3 +61,13 @@ def test_couverture_par_identifiant():
                                          "elements": ["Systeme"]}])
     r = run.evaluer(json.dumps(autre), CAS)
     assert r["couverture_exigences"] == 0.25 and r["exigences_liees"] == 0.0
+
+
+def test_debit_mistral_regle_dans_env(monkeypatch):
+    from benchmark.fournisseurs import resoudre
+    monkeypatch.delenv("MISTRAL_REQUETES_MINUTE", raising=False)
+    assert resoudre("codestral")["debit"] == 0.5
+    monkeypatch.setenv("MISTRAL_REQUETES_MINUTE", "2")
+    assert resoudre("codestral")["debit"] == 2 / 60
+    assert resoudre("mistral:magistral-small-latest")["debit"] == 2 / 60
+    assert "debit" not in resoudre("groq-gptoss")   # autres fournisseurs inchangés

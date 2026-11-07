@@ -3,6 +3,7 @@
 taille de contexte ("contexte", en tokens) : par défaut Ollama coupe les prompts longs sans prévenir.
 Les noms de modèles évoluent : `python -m sf8.diagnostic --modeles <fournisseur>` liste ceux qui sont
 disponibles ; GROQ_MODELE et GEMINI_MODELE (dans .env) remplacent le modèle par défaut sans toucher au code."""
+import contextlib
 import os
 
 # "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde,
@@ -66,13 +67,24 @@ def resoudre(nom: str) -> dict:
         for champ, variable in REGLAGES_ENV.get(nom, {}).items():
             if os.getenv(variable):
                 f[champ] = int(os.environ[variable]) if champ == "contexte" else os.environ[variable]
-        return f
+        return _debit_mistral(f)
     plateforme, _, modele = nom.partition(":")
     if plateforme in PLATEFORMES and modele:
-        return PLATEFORMES[plateforme] | {"modele": modele}
+        return _debit_mistral(PLATEFORMES[plateforme] | {"modele": modele})
     raise ValueError(f"fournisseur inconnu {nom!r}, choix : faux, {', '.join(FOURNISSEURS)} "
                      f"ou plateforme:modele avec plateforme parmi {', '.join(PLATEFORMES)}")
 
 
 def disponibles() -> list[str]:
     return [n for n, f in FOURNISSEURS.items() if f["cle"] is None or os.getenv(f["cle"])]
+
+
+def _debit_mistral(f: dict) -> dict:
+    """MISTRAL_REQUETES_MINUTE (.env) : limite de requêtes par minute de la clé Mistral, lue dans l'en-tête
+    x-ratelimit-limit-req-minute (sf8.diagnostic --appel codestral). Un compte créé en novembre n'en avait que 2,
+    contre 30 à 60 sur l'ancien : au rythme par défaut, 429 dès le troisième appel d'une analyse."""
+    valeur = os.getenv("MISTRAL_REQUETES_MINUTE", "").strip()
+    if f.get("cle") == "MISTRAL_API_KEY" and valeur:
+        with contextlib.suppress(ValueError):   # valeur illisible : rythme par défaut
+            f = f | {"debit": float(valeur.replace(",", ".")) / 60}
+    return f
