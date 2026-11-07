@@ -538,6 +538,16 @@ def test_ouvrir_une_analyse_depuis_l_historique(tmp_path, monkeypatch):
     assert session.etat_run(en_pause) == "inconnu" and "run_id" not in autre.session_state
     assert _cles(autre, "historique-") == [f"historique-{exporte}"]
 
+    # corbeille de la liste : suppression sans ouvrir l'analyse, toujours après confirmation
+    autre.button(key=f"corbeille-{exporte}").click().run()
+    assert session.etat_run(exporte) == "termine"
+    autre.button(key=f"annuler-{exporte}").click().run()
+    assert session.etat_run(exporte) == "termine"
+    autre.button(key=f"corbeille-{exporte}").click().run()
+    autre.button(key=f"confirmer-{exporte}").click().run()
+    assert not autre.exception and session.etat_run(exporte) == "inconnu"
+    assert not _cles(autre, "historique-")
+
 
 # Finitions relevées au tournage des vidéos (25/10) : rien d'anglais ni de bizarre pour un ingénieur système
 

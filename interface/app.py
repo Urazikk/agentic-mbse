@@ -376,10 +376,17 @@ def historique() -> None:
             # (bouton primary, style.css) avec une icône
             ouverte = r["id"] == courant
             statut = r["libelle"].replace(" ", " ")
-            if st.button(f"{r['titre']} · {statut}", key=f"historique-{r['id']}", width="stretch",
-                         type="primary" if ouverte else "secondary",
-                         icon=":material/chevron_right:" if ouverte else None):
+            titre, corbeille = st.columns([6, 1], gap="small", vertical_alignment="center")
+            if titre.button(f"{r['titre']} · {statut}", key=f"historique-{r['id']}", width="stretch",
+                            type="primary" if ouverte else "secondary",
+                            icon=":material/chevron_right:" if ouverte else None):
                 ouvrir(r["id"])
+            # suppression depuis la liste, sans ouvrir l'analyse ; confirmation juste en dessous
+            if corbeille.button("", key=f"corbeille-{r['id']}", icon=":material/delete:", type="tertiary"):
+                st.session_state.suppression = r["id"]
+                st.rerun()
+            if st.session_state.get("suppression") == r["id"]:
+                confirmer_suppression(r["id"], ouverte)
     ouvert = next((r for r in runs if r["id"] == courant), None)
     if not ouvert:
         return
@@ -390,20 +397,25 @@ def historique() -> None:
         if st.button("Renommer", key=f"renommer-{courant}", icon=":material/edit:"):
             session.renommer(courant, titre)
             st.rerun()
-        if st.session_state.get("suppression") != courant:
-            if st.button("Supprimer", key=f"supprimer-{courant}", icon=":material/delete:"):
-                st.session_state.suppression = courant
-                st.rerun()
-            return
-        st.warning("Supprimer cette analyse ? Sa conversation et ses fichiers dans sorties/ seront effacés "
-                   "(une sauvegarde d'import direct est gardée).")
-        gauche, droite = st.columns(2)
-        if gauche.button("Confirmer", key=f"confirmer-{courant}", type="primary"):
-            session.supprimer(courant)
-            ouvrir(None)
-        if droite.button("Annuler", key=f"annuler-{courant}"):
-            st.session_state.pop("suppression", None)
+        if st.button("Supprimer", key=f"supprimer-{courant}", icon=":material/delete:"):
+            st.session_state.suppression = courant
             st.rerun()
+
+
+def confirmer_suppression(run_id: str, ouverte: bool) -> None:
+    """Confirmation sous l'analyse de l'historique : rien n'est effacé sans un second clic."""
+    st.warning("Supprimer cette analyse ? Sa conversation et ses fichiers dans sorties/ seront effacés "
+               "(une sauvegarde d'import direct est gardée).")
+    gauche, droite = st.columns(2)
+    if gauche.button("Confirmer", key=f"confirmer-{run_id}", type="primary"):
+        session.supprimer(run_id)
+        st.session_state.pop("suppression", None)
+        if ouverte:
+            ouvrir(None)
+        st.rerun()
+    if droite.button("Annuler", key=f"annuler-{run_id}"):
+        st.session_state.pop("suppression", None)
+        st.rerun()
 
 
 def cle_disponible(nom: str) -> bool:
