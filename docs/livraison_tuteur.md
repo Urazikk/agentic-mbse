@@ -66,6 +66,8 @@ Idéalement **avant le 30/11**, pour que nous puissions en tenir compte avant la
   modèle AIDA officiel) ; les liens exigence-fonction sont bons quand la SA est donnée (F1 0,94). Votre relecture
   est indispensable : c'est précisément ce que nous voulons mesurer.
 - L'import et la validation automatiques dans Capella sont testés sous Windows seulement.
+- Un projet lié à une bibliothèque Capella (autre projet du workspace) n'est pas encore pris en charge : l'outil le
+  dit et n'écrit rien.
 - Les diagrammes Capella natifs sont en essai et désactivés par défaut ; des schémas sont fournis en images dans
   la spécification.
 - Le quota de l'offre gratuite Mistral peut bloquer un temps ; l'interface affiche la consommation du mois.
