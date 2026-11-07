@@ -179,22 +179,46 @@ def afficher_schema(etat: dict, cle: str) -> None:
                "flèches : échanges fonctionnels.")
 
 
+def importe_dans_capella(v: dict) -> bool:
+    """Le modèle est déjà dans le workspace Capella de l'ingénieur (import automatique ou import direct)."""
+    return any(ligne.startswith(("SF5 : importé dans Capella", "SF5 : import direct ")) for ligne in v["journal"])
+
+
 def afficher_telechargements(v: dict, cle_bulle: str) -> None:
     """Fichiers de l'export ; la copie Capella en zip (le .aird seul ne s'ouvre pas). Données lues seulement au
-    clic (pas à chaque réaffichage) et clé propre à la bulle (deux exports d'un même projet ne se heurtent pas)."""
-    for f in v["fichiers"]:
-        chemin = pathlib.Path(f)
-        if not chemin.is_file():
-            continue
+    clic (pas à chaque réaffichage) et clé propre à la bulle (deux exports d'un même projet ne se heurtent pas).
+    En avant : la spécification Word, et le zip seulement si le modèle n'est pas déjà dans Capella ; le reste
+    (JSON, Markdown, images, zip après import) dans « Autres fichiers » : utile à l'équipe, pas à l'ingénieur."""
+    fichiers = [pathlib.Path(f) for f in v["fichiers"] if pathlib.Path(f).is_file()]
+    importe = importe_dans_capella(v)
+
+    def bouton(chemin: pathlib.Path) -> None:
         if chemin.suffix == ".aird":
-            st.markdown(f"Copie Capella : dossier **{chemin.parent.name}**")
             st.download_button("Télécharger la copie Capella (.zip)", data=lambda c=chemin: session.archive_copie(c),
                                file_name=f"{chemin.parent.name}.zip", on_click="ignore",
                                key=f"dl-{cle_bulle}-{chemin.parent.name}.zip")
         else:
-            st.download_button(f"Télécharger {chemin.name}", data=lambda c=chemin: c.read_bytes(),
-                               file_name=chemin.name, on_click="ignore", key=f"dl-{cle_bulle}-{chemin.name}")
-    dossiers = sorted({str(pathlib.Path(f).parent) for f in v["fichiers"] if pathlib.Path(f).is_file()})
+            libelle = ("Télécharger la spécification (Word)" if chemin.suffix == ".docx"
+                       else f"Télécharger {chemin.name}")
+            st.download_button(libelle, data=lambda c=chemin: c.read_bytes(), file_name=chemin.name,
+                               on_click="ignore", key=f"dl-{cle_bulle}-{chemin.name}")
+
+    word = [f for f in fichiers if f.suffix == ".docx"]
+    principaux = word or [f for f in fichiers if f.name == "specification.md"]
+    if not importe:
+        principaux = [f for f in fichiers if f.suffix == ".aird"] + principaux
+    for f in fichiers:
+        if f.suffix == ".aird":
+            st.markdown(f"Copie Capella : dossier **{f.parent.name}**"
+                        + (" (déjà ouverte dans Capella)" if importe else ""))
+    for f in principaux:
+        bouton(f)
+    autres = [f for f in fichiers if f not in principaux]
+    if autres:
+        with st.expander("Autres fichiers"):
+            for f in autres:
+                bouton(f)
+    dossiers = sorted({str(f.parent) for f in fichiers})
     if dossiers:   # chemin complet à la demande : utile pour ouvrir la copie dans Capella, encombrant sinon
         with st.expander("Emplacement des fichiers sur ce poste"):
             for d in dossiers:
@@ -254,7 +278,7 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             with onglet:
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
-        copie = any(f.endswith(".aird") for f in v["fichiers"])
+        copie = any(f.endswith(".aird") for f in v["fichiers"]) and not importe_dans_capella(v)
         st.success("Modèle validé et exporté. Téléchargez " + ("la copie Capella et la spécification" if copie
                                                               else "la spécification") + " ci-dessous.")
         for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
@@ -300,7 +324,8 @@ def executer(action, attente: str) -> None:
         st.session_state.run_en_echec = st.session_state.get("run_id")
         conseil = (" ; pour essayer sans clé, choisissez le LLM « faux » dans le panneau de gauche"
                    if "absente" in str(e) else "")
-        dire("assistant", f"Je n'ai pas pu aller au bout : {e}{conseil}")
+        from orchestration.llm import erreur_api
+        dire("assistant", f"Je n'ai pas pu aller au bout : {erreur_api(e) or e}{conseil}")
 
 
 def lancer(cas, texte: str, modele: str | None = None) -> None:
