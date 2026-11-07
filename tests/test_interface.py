@@ -595,3 +595,22 @@ def test_avis_mode_demonstration_quand_le_faux_llm_rejoue_un_autre_sujet(tmp_pat
     run_id = session.lancer("drone_s1_tuteur", "faux", sortie=tmp_path)   # munition téléopérée, réponses IFE
     assert session.avis_demonstration(run_id, tmp_path) == avis
     assert session.avis_demonstration(session.lancer("ife_s1", "faux", sortie=tmp_path), tmp_path) is None
+
+
+def test_limite_du_fournisseur_expliquee(tmp_path, monkeypatch):
+    """Une erreur 429 de Mistral s'affiche avec le message clair de erreur_api, pas le JSON brut."""
+    from streamlit.testing.v1 import AppTest
+
+    class Limite(Exception):
+        status_code = 429
+
+    def lancer(*a, **k):
+        raise Limite("Error code: 429 - {'message': 'Rate limit exceeded'}")
+    monkeypatch.chdir(pathlib.Path(__file__).resolve().parent.parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    monkeypatch.setattr(session, "lancer", lancer)
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    at.selectbox(key="llm").set_value("faux").run()
+    at.chat_input[0].set_value("Un drone qui inspecte les ponts").run()
+    textes = " ".join(m.markdown[0].value for m in at.chat_message if m.markdown)
+    assert "limite de débit ou quota du fournisseur atteint (429)" in textes and "Rate limit" not in textes

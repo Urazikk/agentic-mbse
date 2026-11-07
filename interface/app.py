@@ -300,7 +300,8 @@ def executer(action, attente: str) -> None:
         st.session_state.run_en_echec = st.session_state.get("run_id")
         conseil = (" ; pour essayer sans clé, choisissez le LLM « faux » dans le panneau de gauche"
                    if "absente" in str(e) else "")
-        dire("assistant", f"Je n'ai pas pu aller au bout : {e}{conseil}")
+        from orchestration.llm import erreur_api
+        dire("assistant", f"Je n'ai pas pu aller au bout : {erreur_api(e) or e}{conseil}")
 
 
 def lancer(cas, texte: str, modele: str | None = None) -> None:
