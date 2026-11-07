@@ -335,19 +335,26 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   démos et benchmarks avec un vrai LLM à lancer en local avec `.env` de préférence. `.github/workflows/demo-llm.yml` : lancement manuel (onglet Actions, téléphone compris)
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
-- Tests : `python -m pytest tests -q` (406 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Livraison au tuteur Thales (07/11, version 1.0.0, `sf8.VERSION`, affichée par le diagnostic) : `docs/livraison_tuteur.md`,
+  `docs/questionnaire_tuteur.docx` (généré par `docs/questionnaire_tuteur.py`), `docs/notes_version_1.0.md`. Rapport d'usage anonyme (`sf8/rapport_usage.py`,
+  `python -m sf8.rapport_usage`, encart « Rapport d'usage pour l'équipe » de la barre latérale) : par analyse, durées
+  de travail des agents et de relecture humaine (intervalles de l'historique LangGraph partant de la pause humaine),
+  corrections, refus, réparations, anomalies restantes (codes), taille du modèle, appels et tokens, validation
+  Capella ; aucun contenu (besoin, titre, noms, textes, chemins), commentaires des refus seulement sur option ;
+  synthèse sur les seules analyses à vrai LLM. Avec un LLM distant, la barre latérale rappelle que le texte saisi
+  sort du poste (données Thales : LLM local `ollama-qwen`). Séance de validation sur vrais postes avant livraison :
+  `docs/seance_validation.md` (tiers sous Windows, Mac, régression `capellac`, diagrammes D1-D8, en-têtes de quota,
+  benchmark). Retours du jury de la soutenance 2 et actions : `docs/retours_soutenance2.md`.
+- Tests : `python -m pytest tests -q` (413 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
-Prototype V0 bout en bout sur S2 pour le **21/10**, fonctionnalités gelées le 15/10. S2 avec codestral jusqu'à la
-validation Capella mesuré le 15/10 : 5 runs sur 5, 0 erreur. Reste : répéter la démo à l'écran
-(`docs/demo_soutenance.md`), faire installer le projet par un tiers hors de l'équipe (critère 4). Chiffres à citer :
-`docs/benchmark_2026-10-06/` (5 runs minimum). Chaque nœud doit rester remplaçable par le responsable de son SF.
-
-Retours du mentor du 16/10 (très satisfait) : `docs/retours_mentor_2026-10-16.md`. Priorité suivante : solution
-**clés en main** pour l'ingénieur (lancement sans terminal, clé API saisie dans l'interface, guide illustré, vidéo
-motion design) ; puis commandes `/sa` et `/exigences` dans le chat pour voir et modifier le contexte des agents,
-historique des analyses, et à plus long terme diagrammes générés directement dans Capella.
+Livrer la version 1.0.0 au tuteur Thales pour recueillir des données d'usage réelles (rapport d'usage, questionnaire,
+retours avant le 30/11) et s'en servir à la soutenance finale du **16/12**. Avant la livraison : séance
+`docs/seance_validation.md` (critère 4 par un tiers, régression `capellac` depuis le 15/10, diagrammes natifs, en-têtes
+de quota Mistral, benchmark sur le code actuel), puis tag `v1.0.0` et release GitHub. Ensuite : qualité de la SA
+générée seule (F1 fonctions 0,50, seuil à fixer avec le tuteur), modifications d'éléments importés en S3.
+Soutenance finale : mettre en valeur ce que l'équipe a construit, sans répéter les chiffres (retours du jury du 04/11).
 
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.

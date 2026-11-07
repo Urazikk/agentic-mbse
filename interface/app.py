@@ -480,6 +480,11 @@ with st.sidebar:
                        help="faux : réponses enregistrées, sans réseau ni clé")
     if llm != "faux" and not cle_disponible(llm):
         st.caption(f"Clé {resoudre(llm)['cle']} absente de .env : choisir « faux » pour essayer sans clé.")
+    if llm != "faux" and resoudre(llm).get("type") != "ollama":   # livraison au tuteur Thales : données sortantes
+        st.caption(":material/public: Ce que vous saisissez ou déposez est envoyé à l'API du fournisseur, hors de ce "
+                   "poste : aucune donnée confidentielle. Pour des données internes, LLM local `ollama-qwen`.",
+                   help="Seul appel sortant de l'outil. Ollama tourne sur votre poste : rien ne sort, au prix de la "
+                        "qualité des propositions (README, « Modèles locaux »).")
     utilisation_llm(llm)
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")

@@ -78,3 +78,19 @@ def test_encart_interface(tmp_path, monkeypatch):
     envoye = at.session_state["rapport_usage"]
     assert '"analyses_llm_reel": 0' in envoye and BESOIN not in envoye
     assert at.session_state["rapport_usage_resume"].startswith("# Rapport d'usage Agentic MBSE")
+
+
+def test_avertissement_donnees_sortantes(tmp_path, monkeypatch):
+    """Livraison chez Thales : avec un LLM distant, l'interface dit que les textes sortent du poste ; rien avec le
+    LLM « faux » ni avec Ollama (local)."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    avis = lambda: any("aucune donnée confidentielle" in c.value for c in at.sidebar.caption)   # noqa: E731
+    at.sidebar.selectbox(key="llm").set_value("faux").run()
+    assert not avis()
+    at.sidebar.selectbox(key="llm").set_value("codestral").run()
+    assert avis()
+    at.sidebar.selectbox(key="llm").set_value("ollama-qwen").run()
+    assert not avis() and not at.exception
