@@ -614,3 +614,36 @@ def test_limite_du_fournisseur_expliquee(tmp_path, monkeypatch):
     at.chat_input[0].set_value("Un drone qui inspecte les ponts").run()
     textes = " ".join(m.markdown[0].value for m in at.chat_message if m.markdown)
     assert "limite de débit ou quota du fournisseur atteint (429)" in textes and "Rate limit" not in textes
+
+
+def _boutons_export(tmp_path, journal):
+    """Boutons de téléchargement d'un export : visibles, et rangés dans « Autres fichiers »."""
+    from streamlit.testing.v1 import AppTest
+    copie = tmp_path / "projet_1"
+    copie.mkdir(parents=True)
+    fichiers = [tmp_path / n for n in ("etat_approuve.json", "specification.md", "specification.docx",
+                                       "architecture_sa.png")] + [copie / "projet_1.aird"]
+    for f in fichiers:
+        f.write_bytes(b"x")
+
+    def page(fichiers, journal):
+        import sys
+        sys.path.insert(0, ".")
+        from interface import app
+        app.afficher_telechargements({"fichiers": fichiers, "journal": journal}, "b")
+
+    at = AppTest.from_function(page, args=([str(f) for f in fichiers], journal), default_timeout=60).run()
+    assert not at.exception
+    tous = [b.label for b in at.get("download_button")]
+    ranges = [b.label for b in at.expander[0].get("download_button")]
+    return [b for b in tous if b not in ranges], ranges
+
+
+def test_telechargements_hierarchises(tmp_path, monkeypatch):
+    monkeypatch.chdir(pathlib.Path(__file__).resolve().parent.parent)
+    journal = ["SF5 : importé dans Capella (projet_1), validation Capella : 0 erreur"]
+    visibles, ranges = _boutons_export(tmp_path, journal)
+    assert visibles == ["Télécharger la spécification (Word)"]
+    assert "Télécharger la copie Capella (.zip)" in ranges and "Télécharger etat_approuve.json" in ranges
+    visibles, _ = _boutons_export(tmp_path / "sans_import", [])
+    assert visibles == ["Télécharger la copie Capella (.zip)", "Télécharger la spécification (Word)"]
