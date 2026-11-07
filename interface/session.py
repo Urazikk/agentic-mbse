@@ -864,3 +864,23 @@ def supprimer(run_id: str, sortie: pathlib.Path | None = None) -> list[str]:
             dossier.rmdir()
     _LLMS.pop(run_id, None)
     return gardes
+
+
+def preference(cle: str, sortie: pathlib.Path | None = None) -> bool:
+    """Préférence d'affichage gardée entre deux lancements (sorties/preferences_interface.json)."""
+    fichier = (sortie or SORTIE) / "preferences_interface.json"
+    try:
+        return bool(json.loads(fichier.read_text(encoding="utf-8")).get(cle))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def regler_preference(cle: str, valeur: bool, sortie: pathlib.Path | None = None) -> None:
+    fichier = (sortie or SORTIE) / "preferences_interface.json"
+    try:
+        prefs = json.loads(fichier.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prefs = {}
+    prefs[cle] = valeur
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    fichier.write_text(json.dumps(prefs, ensure_ascii=False, indent=1), encoding="utf-8")

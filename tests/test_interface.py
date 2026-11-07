@@ -543,10 +543,23 @@ def test_ouvrir_une_analyse_depuis_l_historique(tmp_path, monkeypatch):
     assert session.etat_run(exporte) == "termine"
     autre.button(key=f"annuler-{exporte}").click().run()
     assert session.etat_run(exporte) == "termine"
+    assert not session.preference("suppression_sans_confirmation")
     autre.button(key=f"corbeille-{exporte}").click().run()
+    autre.checkbox(key=f"plus-afficher-{exporte}").check().run()
     autre.button(key=f"confirmer-{exporte}").click().run()
     assert not autre.exception and session.etat_run(exporte) == "inconnu"
     assert not _cles(autre, "historique-")
+    assert session.preference("suppression_sans_confirmation")   # « Ne plus afficher ce message » retenu
+
+
+def test_corbeille_sans_confirmation_apres_ne_plus_afficher(tmp_path, monkeypatch):
+    """Préférence « Ne plus afficher ce message » : un clic sur la corbeille supprime directement."""
+    at = _app(tmp_path, monkeypatch)
+    at.chat_input[0].set_value("Drone.\n- Le système doit voler.").run()
+    run_id = at.session_state["run_id"]
+    session.regler_preference("suppression_sans_confirmation", True)
+    at.button(key=f"corbeille-{run_id}").click().run()
+    assert not at.exception and session.etat_run(run_id) == "inconnu" and "run_id" not in at.session_state
 
 
 # Finitions relevées au tournage des vidéos (25/10) : rien d'anglais ni de bizarre pour un ingénieur système

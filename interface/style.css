@@ -139,3 +139,17 @@ h1 { color: var(--marine); font-weight: 600; letter-spacing: -0.4px; }
 
 /* « Press Enter to apply » : aide anglaise de Streamlit sous les champs de saisie, non réglable ; masquée */
 [data-testid="InputInstructions"] { display: none; }
+
+/* Historique : corbeille à droite de chaque analyse, visible au survol de la ligne (toujours visible sur écran
+   tactile, sans survol) */
+[data-testid="stSidebar"] [class*="st-key-ligne-"] { position: relative; gap: 0; }
+[data-testid="stSidebar"] [class*="st-key-ligne-"] [class*="st-key-historique-"] button { padding-right: 2.2rem; }
+[data-testid="stSidebar"] [class*="st-key-corbeille-"] {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: auto; z-index: 2;
+  opacity: 0; transition: opacity 0.15s;
+}
+[data-testid="stSidebar"] [class*="st-key-ligne-"]:hover [class*="st-key-corbeille-"],
+[data-testid="stSidebar"] [class*="st-key-corbeille-"]:focus-within { opacity: 1; }
+[data-testid="stSidebar"] [class*="st-key-corbeille-"] button { min-height: 0; padding: 2px 4px; }
+[data-testid="stSidebar"] [class*="st-key-corbeille-"] button:hover * { color: #B3261E; }
+@media (hover: none) { [data-testid="stSidebar"] [class*="st-key-corbeille-"] { opacity: 1; } }

@@ -376,15 +376,18 @@ def historique() -> None:
             # (bouton primary, style.css) avec une icône
             ouverte = r["id"] == courant
             statut = r["libelle"].replace(" ", " ")
-            titre, corbeille = st.columns([6, 1], gap="small", vertical_alignment="center")
-            if titre.button(f"{r['titre']} · {statut}", key=f"historique-{r['id']}", width="stretch",
-                            type="primary" if ouverte else "secondary",
-                            icon=":material/chevron_right:" if ouverte else None):
-                ouvrir(r["id"])
-            # suppression depuis la liste, sans ouvrir l'analyse ; confirmation juste en dessous
-            if corbeille.button("", key=f"corbeille-{r['id']}", icon=":material/delete:", type="tertiary"):
-                st.session_state.suppression = r["id"]
-                st.rerun()
+            # ligne de l'historique : bouton pleine largeur, corbeille posée à droite et visible au survol
+            # seulement (style.css, st-key-ligne- / st-key-corbeille-)
+            with st.container(key=f"ligne-{r['id']}"):
+                if st.button(f"{r['titre']}\u00a0· {statut}", key=f"historique-{r['id']}", width="stretch",
+                             type="primary" if ouverte else "secondary",
+                             icon=":material/chevron_right:" if ouverte else None):
+                    ouvrir(r["id"])
+                if st.button("", key=f"corbeille-{r['id']}", icon=":material/delete:", type="tertiary"):
+                    if session.preference("suppression_sans_confirmation"):
+                        supprimer_analyse(r["id"], ouverte)
+                    st.session_state.suppression = r["id"]
+                    st.rerun()
             if st.session_state.get("suppression") == r["id"]:
                 confirmer_suppression(r["id"], ouverte)
     ouvert = next((r for r in runs if r["id"] == courant), None)
@@ -402,20 +405,30 @@ def historique() -> None:
             st.rerun()
 
 
+def supprimer_analyse(run_id: str, ouverte: bool) -> None:
+    session.supprimer(run_id)
+    st.session_state.pop("suppression", None)
+    if ouverte:
+        ouvrir(None)
+    st.rerun()
+
+
 def confirmer_suppression(run_id: str, ouverte: bool) -> None:
-    """Confirmation sous l'analyse de l'historique : rien n'est effacé sans un second clic."""
-    st.warning("Supprimer cette analyse ? Sa conversation et ses fichiers dans sorties/ seront effacés "
-               "(une sauvegarde d'import direct est gardée).")
-    gauche, droite = st.columns(2)
-    if gauche.button("Confirmer", key=f"confirmer-{run_id}", type="primary"):
-        session.supprimer(run_id)
-        st.session_state.pop("suppression", None)
-        if ouverte:
-            ouvrir(None)
-        st.rerun()
-    if droite.button("Annuler", key=f"annuler-{run_id}"):
-        st.session_state.pop("suppression", None)
-        st.rerun()
+    """Confirmation sous l'analyse de l'historique ; « Ne plus afficher ce message » : la corbeille supprime
+    ensuite directement (préférence gardée dans sorties/preferences_interface.json)."""
+    with st.container(border=True, key=f"confirmation-{run_id}"):
+        st.markdown("Voulez-vous supprimer cette analyse ?")
+        st.caption("Sa conversation et ses fichiers dans sorties/ seront effacés (une sauvegarde d'import direct "
+                   "est gardée).")
+        plus = st.checkbox("Ne plus afficher ce message", key=f"plus-afficher-{run_id}")
+        gauche, droite = st.columns(2)
+        if gauche.button("Supprimer", key=f"confirmer-{run_id}", type="primary"):
+            if plus:
+                session.regler_preference("suppression_sans_confirmation", True)
+            supprimer_analyse(run_id, ouverte)
+        if droite.button("Annuler", key=f"annuler-{run_id}"):
+            st.session_state.pop("suppression", None)
+            st.rerun()
 
 
 def cle_disponible(nom: str) -> bool:
