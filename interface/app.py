@@ -28,6 +28,7 @@ import streamlit as st
 from dotenv import dotenv_values
 from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT, resoudre
 from interface import cle_api, document, session, voix
+from sf8 import rapport_usage as rapport_usage_module
 
 # Une clé ajoutée à .env est prise en compte sans redémarrer ; une valeur vide de .env (« MISTRAL_API_KEY= » du
 # modèle .env.exemple) n'efface pas une clé exportée dans le terminal
@@ -418,6 +419,27 @@ def configurer_acces() -> None:
                    "La clé peut être changée plus tard depuis le panneau de gauche.")
 
 
+def rapport_usage() -> None:
+    """Livraison au tuteur : rapport d'usage à renvoyer à l'équipe, préparé à la demande (il relit toutes les
+    analyses). Mesures seulement : aucun besoin, nom, texte ou chemin ; commentaires des refus sur option."""
+    with st.expander("Rapport d'usage pour l'équipe", icon=":material/analytics:"):
+        st.caption("Durées, corrections, anomalies et validation Capella de vos analyses, sans leur contenu : "
+                   "ni besoin, ni noms, ni textes. À renvoyer à l'équipe Agentic MBSE.")
+        commentaires = st.checkbox("Inclure mes demandes de correction", key="rapport_commentaires",
+                                   help="Le texte de vos refus aide à améliorer les agents, mais peut citer le "
+                                        "système étudié : à cocher seulement s'il ne contient rien de confidentiel")
+        if st.button("Préparer le rapport", key="rapport_preparer"):
+            r = rapport_usage_module.rapport(commentaires=commentaires)
+            st.session_state.rapport_usage = json.dumps(r, indent=2, ensure_ascii=False)
+            st.session_state.rapport_usage_resume = rapport_usage_module.en_markdown(r)
+        if st.session_state.get("rapport_usage"):
+            st.download_button("Télécharger le rapport (JSON)", st.session_state.rapport_usage,
+                               file_name="rapport_usage_agentic_mbse.json", mime="application/json",
+                               key="rapport_telecharger", icon=":material/download:")
+            with st.popover("Voir ce qui sera envoyé"):
+                st.markdown(st.session_state.rapport_usage_resume)
+
+
 def utilisation_llm(llm: str) -> None:
     """SF7 : encart « Utilisation du LLM » (barre latérale) : tokens du mois sur ce poste et, si une limite est connue
     (donnée par le fournisseur à un appel, ou LIMITE_TOKENS_MOIS de .env), jauge, restant et source ; alerte à 80 %
@@ -450,6 +472,7 @@ with st.sidebar:
     st.html(f'<div class="marque"><img src="data:image/svg+xml;base64,{logo}" alt="" width="32"><div>'
             '<b>Agentic MBSE</b><small>Analyse système ARCADIA</small></div></div>')
     historique()
+    rapport_usage()
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
     defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else "faux"   # sans clé : réponses enregistrées
