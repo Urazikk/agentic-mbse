@@ -12,6 +12,8 @@ import pathlib
 import sys
 import time
 
+from sf8 import VERSION
+
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 PAQUETS = ["pydantic", "langgraph", "langgraph-checkpoint-sqlite", "langchain-core", "langchain-openai",
            "langchain-ollama", "python-dotenv", "capellambse", "requests", "pytest", "streamlit",
@@ -162,6 +164,7 @@ def main() -> None:
     p.add_argument("--appel", metavar="FOURNISSEUR", help="faire un appel réel, ex. codestral")
     p.add_argument("--modeles", metavar="FOURNISSEUR", help="lister les modèles proposés par le fournisseur")
     a = p.parse_args()
+    print(f"Agentic MBSE {VERSION}")
 
     ok_py, msg_py = verifier_python()
     lignes = [(ok_py, msg_py)]

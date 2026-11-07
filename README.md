@@ -272,6 +272,16 @@ nécessaire : par défaut Ollama coupe sans prévenir les prompts longs (un appe
 5 000 tokens et en reçoit près de 3 000). Si un prompt risque malgré tout de dépasser, le journal
 affiche `SF7 : alerte : ... risque de troncature`. Prévoir assez de mémoire pour ce contexte.
 
+## Rapport d'usage
+
+Pour renvoyer à l'équipe des mesures sur vos analyses (durées, corrections, anomalies, validation Capella) sans
+aucun contenu : barre latérale de l'interface, « Rapport d'usage pour l'équipe », ou
+
+```bash
+python -m sf8.rapport_usage            # écrit sorties/rapport_usage_<date>.json (à renvoyer) et .md
+python -m sf8.rapport_usage --commentaires   # ajoute le texte des demandes de correction
+```
+
 ## Valider plus tard
 
 `--differer` (ou la réponse « plus tard » à la question accord / refus) arrête le run à la validation
