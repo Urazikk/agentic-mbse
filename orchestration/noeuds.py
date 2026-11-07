@@ -59,7 +59,7 @@ def qualifier(etat: EtatGraphe) -> dict:
         try:
             srd = importer_modele(cas.get("modele_entree", ""))
         except Exception as e:   # fichier absent, XML cassé (lxml : SyntaxError), JSON invalide, pas un modèle
-            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {type(e).__name__} : {e}"]}
+            return {"statut": "echec", "journal": [f"SF1 : modèle d'entrée S3 illisible : {motif_illisible(e)}"]}
         srd.scenario, srd.besoin = scenario, cas.get("besoin", srd.besoin)
         maj["importe"] = srd.model_dump(mode="json")
         resume = (f"{len(srd.capacites)} capacités, {len(srd.fonctions)} fonctions, "
@@ -70,6 +70,17 @@ def qualifier(etat: EtatGraphe) -> dict:
                   else "consigne seule")
     return maj | {"etat": srd.model_dump(mode="json"),
                   "journal": [f"SF1 : scénario {scenario.value}, {resume}"]}
+
+
+def motif_illisible(e: Exception) -> str:
+    """Raison lisible pour l'ingénieur d'un modèle S3 qui ne s'ouvre pas. Projet lié à une bibliothèque Capella (un
+    autre projet du workspace, absent du dépôt) : pas encore pris en charge (07/11, modèle « Library Project » de
+    capellambse)."""
+    if type(e).__name__ == "MissingResourceLocationError":
+        return (f"ce projet utilise la bibliothèque Capella « {e.args[0] if e.args else '?'} », un projet séparé : "
+                "les projets liés à une bibliothèque ne sont pas encore pris en charge ; déposer un projet sans "
+                "bibliothèque")
+    return f"{type(e).__name__} : {e}"
 
 
 def importer_modele(chemin: str) -> EtatSRD:

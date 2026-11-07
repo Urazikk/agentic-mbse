@@ -176,3 +176,106 @@ def test_application_projet_depose(tmp_path, monkeypatch):
     assert any(s.value.startswith("Modèle validé et exporté. Téléchargez la copie Capella") for s in at.success)
     assert any(e.label == "Emplacement des fichiers sur ce poste" for e in at.expander)
     assert not any(str(tmp_path) in m.value for m in at.markdown)
+
+
+# Vrais projets Capella (modèles de py-capellambse, tests/donnees/capella) : SA déjà remplie, diagrammes, noms avec
+# espaces, projet lié à une bibliothèque. Faux agent qui garde tout l'existant et ajoute une fonction, un échange et
+# une exigence, comme le ferait un LLM qui complète le modèle.
+MODELES_TEST = pathlib.Path(__file__).resolve().parent / "donnees" / "capella"
+
+
+def _completer(etat) -> dict:
+    """Réponses du faux LLM : le modèle importé tel quel (sans uuid, que le code réinjecte), plus un ajout."""
+    d = json.loads(etat.model_dump_json(exclude={"journal", "decisions", "iteration"}))
+    for cle in ("capacites", "fonctions", "echanges", "chaines", "exigences", "contraintes"):
+        for e in d.get(cle, []):
+            e.pop("uuid_capella", None)
+            e.pop("source", None)
+    feuille = next(f["id"] for f in d["fonctions"] if f.get("allouee_a", "Systeme") == "Systeme"
+                   and not any(g.get("parent") == f["id"] for g in d["fonctions"]))
+    d["fonctions"].append({"id": "FCT-901", "nom": "Surveiller l'état du système", "allouee_a": "Systeme"})
+    d["echanges"].append({"id": "EXC-901", "nom": "État surveillé", "source_fct": feuille, "cible_fct": "FCT-901"})
+    sa = {k: d[k] for k in ("capacites", "fonctions", "echanges", "chaines")} | {"titre": "Essai"}
+    exigences = {"exigences": d["exigences"] + [{"id": "REQ-901", "nom": "Surveillance",
+                                                 "texte": "Le système doit surveiller son état."}],
+                 "liens": d["liens"] + [{"exigence": "REQ-901", "fonction": "FCT-901"}],
+                 "contraintes": d["contraintes"]}
+    return {"SA": [sa], "EXIGENCES": [exigences]}
+
+
+def _deposer_reel(tmp_path, nom: str, en_zip: bool):
+    dossier = MODELES_TEST / nom
+    modele = [f for f in sorted(dossier.iterdir()) if f.suffix in (".aird", ".capella", ".afm")]
+    if en_zip:   # zip du dossier tel que l'ingénieur le fait, fichiers .license compris
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w") as z:
+            for f in sorted(dossier.iterdir()):
+                z.write(f, f"{dossier.name}/{f.name}")
+        fichiers = [Fichier(f"{nom}.zip", tampon.getvalue())]
+    else:        # .aird, .capella et .afm déposés un par un : aucun .project
+        fichiers = [Fichier(f.name, f.read_bytes()) for f in modele]
+    projet, erreur = document.lire_projet(deposer(*fichiers), session.dossier_projet(tmp_path))
+    assert erreur is None
+    return projet
+
+
+@pytest.mark.parametrize("en_zip", [True, False], ids=["zip", "trois_fichiers"])
+def test_projet_reel_complete_sans_rien_perdre(tmp_path, monkeypatch, en_zip):
+    """Model Test 7.0 (SA remplie, 34 diagrammes) : l'export reprend l'existant sans doublon ni perte, garde les
+    diagrammes, ajoute le nouvel élément ; la copie passe la vérification (dont un .project de nature Capella, créé
+    si le projet a été déposé sans) ; le projet déposé et le modèle de test sont intacts."""
+    capellambse = pytest.importorskip("capellambse")
+    from orchestration.noeuds import importer_modele
+    from sf5 import verification
+    avant_test = _empreintes(MODELES_TEST)
+    projet = _deposer_reel(tmp_path, "test7_0", en_zip)
+    aird = pathlib.Path(projet["aird"])
+    avant = _empreintes(aird.parent)
+    reponses = tmp_path / "reponses.json"
+    reponses.write_text(json.dumps(_completer(importer_modele(str(aird))), ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(session, "reponses_par_defaut", lambda *a, **k: reponses)
+    run_id = session.lancer(session.cas_depuis_projet(str(aird), projet["projet"]), "faux", modele=str(aird),
+                            sortie=tmp_path)
+    assert session.lire(run_id, tmp_path)["en_pause"]
+    session.decider(run_id, "accord", sortie=tmp_path)
+    r = session.lire(run_id, tmp_path)
+    assert r["statut"] == "exporte", r["journal"]
+    copie = pathlib.Path(next(f for f in r["fichiers"] if f.endswith(".aird")))
+    assert verification.verifier(copie, origine=aird) == []
+    assert "org.polarsys.capella.project.nature" in (copie.parent / ".project").read_text(encoding="utf-8")
+    origine, sortie = capellambse.MelodyModel(str(aird)), capellambse.MelodyModel(str(copie))
+    avant_fct = {f.uuid for f in origine.sa.all_functions}
+    apres_fct = {f.uuid: f.name for f in sortie.sa.all_functions}
+    assert avant_fct <= set(apres_fct) and "Surveiller l'état du système" in apres_fct.values()
+    assert len(apres_fct) == len(avant_fct) + 1   # aucun doublon de l'existant
+    assert len(sortie.diagrams) == len(origine.diagrams) == 34
+    assert _empreintes(aird.parent) == avant and _empreintes(MODELES_TEST) == avant_test
+
+
+def test_projet_lie_a_une_bibliotheque_refuse_clairement(tmp_path):
+    """Projet qui utilise une bibliothèque Capella (autre projet, non déposé) : arrêt avec une raison lisible, rien
+    d'écrit."""
+    pytest.importorskip("capellambse")
+    projet = _deposer_reel(tmp_path, "library_project", en_zip=False)
+    run_id = session.lancer(session.cas_depuis_projet(projet["aird"], projet["projet"]), "faux",
+                            modele=projet["aird"], sortie=tmp_path)
+    r = session.lire(run_id, tmp_path)
+    assert r["statut"] == "echec" and not r["fichiers"]
+    assert "utilise la bibliothèque Capella « Library Test »" in r["journal"][-1]
+    assert "Error" not in r["journal"][-1]
+
+
+def test_project_de_la_copie_toujours_importable(tmp_path):
+    """.project créé s'il manque, nature Capella ajoutée si absente, nom échappé pour le XML."""
+    from sf5.export_capella import renommer_projet
+    renommer_projet(tmp_path, "Essai & co")
+    texte = (tmp_path / ".project").read_text(encoding="utf-8")
+    assert "<name>Essai &amp; co</name>" in texte and "org.polarsys.capella.project.nature" in texte
+    (tmp_path / ".project").write_text("<projectDescription><name>x</name><natures>\n</natures></projectDescription>",
+                                       encoding="utf-8")
+    renommer_projet(tmp_path, "y")
+    texte = (tmp_path / ".project").read_text(encoding="utf-8")
+    assert "<name>y</name>" in texte and texte.count("org.polarsys.capella.project.nature") == 1
+    (tmp_path / ".project").write_text("<projectDescription><name>x</name></projectDescription>", encoding="utf-8")
+    renommer_projet(tmp_path, "z")
+    assert "<natures>" in (tmp_path / ".project").read_text(encoding="utf-8")

@@ -65,10 +65,12 @@ Une ligne = une action et ce qu'on doit voir. Cocher OK, ou noter le problème (
 
 | Poste | B | Action | Attendu | OK |
 |---|---|---|---|---|
-| W | B | Déposer le zip d'un projet Capella public (ex. IFE) avec le trombone | projet reconnu, analyse S3 lancée | |
+| W | B | Zipper le dossier tests/donnees/capella/test7_0 (projet public avec SA et 34 diagrammes) et le déposer avec le trombone | projet reconnu, analyse S3 lancée | |
 | W |  | Déposer .aird, .capella et .afm ensemble | même résultat | |
 | W |  | Déposer un .aird seul | refus lisible : il manque le .capella ou le .afm | |
-| W | B | Valider, puis ouvrir la copie dans Capella | éléments d'origine conservés, ajouts visibles, projet d'origine intact | |
+| W |  | Déposer les 3 fichiers de tests/donnees/capella/library_project | arrêt lisible : projet lié à une bibliothèque Capella, pas encore pris en charge | |
+| W | B | Après un dépôt des 3 fichiers seuls : importer la copie dans Capella (File, Import, Existing Projects) | import accepté (la copie a son .project) | |
+| W | B | Valider, puis ouvrir la copie dans Capella | éléments et diagrammes d'origine conservés, ajouts visibles, validation Capella sans erreur nouvelle, projet d'origine intact | |
 | W |  | Barre latérale « Ou votre projet Capella (.aird) » + « Import direct dans ce projet », sur une copie de test | sauvegarde du projet créée avant écriture ; projet modifié ; F5 dans Capella | |
 
 ## 8. Adapter les agents (commandes du chat)

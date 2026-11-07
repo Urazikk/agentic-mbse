@@ -36,12 +36,13 @@ Version livrée au tuteur Thales (novembre 2026). Elle s'affiche en première li
 | Copies acceptées par les règles de Capella (Drone S2) | 5 / 5, 0 erreur | 15/10 |
 | Durée d'une analyse S2 jusqu'à la validation Capella | 79 à 122 s | 15/10 |
 | F1 des fonctions, SA générée depuis les exigences (AIDA S2) | 0,50 | 06/10 |
-| Tests automatiques sans réseau | 413 | 07/11 |
+| Tests automatiques sans réseau | 417 | 07/11 |
 
 ## Limites connues
 
 - Couche SA seulement ; qualité de la SA générée seule encore éloignée d'une SA d'expert (F1 0,50).
 - Import et validation automatiques dans Capella sous Windows seulement.
+- Projet lié à une bibliothèque Capella : refusé avec un message clair, pas encore pris en charge.
 - Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`).
 - En S3, l'agent modifie parfois des éléments importés : signalé, jamais appliqué à l'export.
 - Offre gratuite Mistral : 1 appel par seconde, quota mensuel ; noms des en-têtes de limite de Mistral à confirmer.

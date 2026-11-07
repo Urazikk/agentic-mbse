@@ -23,6 +23,7 @@ import unicodedata
 import uuid
 import warnings
 from datetime import datetime
+from xml.sax.saxutils import escape
 from urllib.parse import quote
 from itertools import pairwise
 from xml.etree import ElementTree
@@ -119,13 +120,30 @@ def renommer_fichiers(dossier: pathlib.Path, stem: str, nom: str) -> pathlib.Pat
     return aird
 
 
+NATURE_CAPELLA = "org.polarsys.capella.project.nature"
+PROJET_CAPELLA = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<projectDescription>\n\t<name>{nom}</name>\n"
+                  "\t<comment></comment>\n\t<projects>\n\t</projects>\n\t<buildSpec>\n\t</buildSpec>\n\t<natures>\n"
+                  f"\t\t<nature>{NATURE_CAPELLA}</nature>\n\t</natures>\n</projectDescription>\n")
+
+
 def renommer_projet(dossier: pathlib.Path, nom: str) -> None:
     """Nom unique dans le .project de la copie : Capella refuse d'importer deux projets de même nom
-    (toutes les copies du modèle vide s'appelaient « empty »)."""
+    (toutes les copies du modèle vide s'appelaient « empty »). Projet déposé sans .project (fichiers .aird, .capella,
+    .afm déposés un par un) ou sans la nature Capella : la copie en reçoit un, sinon Capella ne peut pas l'importer
+    (File > Import > Existing Projects, 07/11)."""
     projet = dossier / ".project"
-    if projet.is_file():
-        texte = projet.read_text(encoding="utf-8")
-        projet.write_text(re.sub(r"<name>[^<]*</name>", f"<name>{nom}</name>", texte, count=1), encoding="utf-8")
+    nom = escape(nom)
+    if not projet.is_file():
+        projet.write_text(PROJET_CAPELLA.format(nom=nom), encoding="utf-8")
+        return
+    texte = re.sub(r"<name>[^<]*</name>", lambda _: f"<name>{nom}</name>", projet.read_text(encoding="utf-8"),
+                   count=1)
+    if NATURE_CAPELLA not in texte:
+        nature = f"<nature>{NATURE_CAPELLA}</nature>"
+        texte = (texte.replace("<natures>", f"<natures>\n\t\t{nature}", 1) if "<natures>" in texte
+                 else texte.replace("</projectDescription>", f"\t<natures>\n\t\t{nature}\n\t</natures>\n"
+                                    "</projectDescription>", 1))
+    projet.write_text(texte, encoding="utf-8")
 
 
 def retirer_vues_hors_capella(aird: pathlib.Path) -> None:

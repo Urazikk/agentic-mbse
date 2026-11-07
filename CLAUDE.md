@@ -271,7 +271,12 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   projet Capella déposé par le même trombone (16/10, S3) : zip du dossier du projet ou .aird + .capella + .afm
   ensemble (`document.lire_projet`), recopié dans `sorties/projets/<id>/` (`session.dossier_projet`, jamais `cas/`) ;
   zip borné (aucun chemin hors du dossier, 200 Mo décompressés et 5 000 fichiers au plus, taille réelle comptée) ;
-  .capella ou .afm manquant à côté du .aird, plusieurs .aird, projet mêlé à un document : refus lisible ; S3 lancé
+  .capella ou .afm manquant à côté du .aird, plusieurs .aird, projet mêlé à un document : refus lisible ; projet lié à
+  une bibliothèque Capella (autre projet absent, `MissingResourceLocationError`) : arrêt lisible (`noeuds.motif_illisible`),
+  pas encore pris en charge ; copie sans `.project` (trois fichiers déposés seuls) ou sans nature Capella : `.project`
+  créé ou complété sur la copie (`export_capella.renommer_projet`), sinon Capella refusait de l'importer (07/11) ;
+  vrais projets de test dans `tests/donnees/capella/` (Model Test 7.0 : SA remplie, 34 diagrammes, gardés à l'export ;
+  py-capellambse, Apache-2.0) ; S3 lancé
   avec ce .aird en `modele_entree` et en `modele` (l'export en écrit une copie dans le dossier du run), besoin = message
   tapé avec le dépôt, sinon « <nom du projet> : compléter l'analyse système... » (`session.cas_depuis_projet`, nom
   lu dans le `.project`) ; jamais d'import direct pour un projet déposé ; habillage d'après la maquette Claude Design
@@ -345,7 +350,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   sort du poste (données Thales : LLM local `ollama-qwen`). Séance de validation sur vrais postes avant livraison :
   `docs/seance_validation.md` (tiers sous Windows, Mac, régression `capellac`, diagrammes D1-D8, en-têtes de quota,
   benchmark). Retours du jury de la soutenance 2 et actions : `docs/retours_soutenance2.md`.
-- Tests : `python -m pytest tests -q` (413 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (417 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
