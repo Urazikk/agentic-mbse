@@ -205,6 +205,8 @@ def _graphe(meta: dict, sortie: pathlib.Path, run_id: str, agents: bool = True):
 
 
 def _meta(sortie: pathlib.Path, run_id: str) -> dict:
+    if not ID_RUN.fullmatch(run_id or ""):   # identifiant venu de l'adresse (?run=) : jamais de chemin
+        raise ValueError(f"identifiant d'analyse invalide {run_id!r}")
     return json.loads((sortie / "reprise" / f"{run_id}.json").read_text(encoding="utf-8"))
 
 
@@ -216,6 +218,23 @@ def avis_demonstration(run_id: str, sortie: pathlib.Path | None = None) -> str |
         return None
     return avis_demonstration_cas(meta["cas"], meta.get("reponses") or reponses_par_defaut(
         pathlib.Path(meta["cas"]), json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))))
+
+
+ANOMALIES_SF3 = re.compile(r"^SF3 : (\d+) anomalie")
+
+
+def corrections_automatiques(journal: list[str]) -> int:
+    """Nombre de fois où les contrôles SF3 ont relancé les agents (audit du 08/11). Le compteur « corrections » du
+    graphe compte aussi le dernier contrôle de chaque cycle, qui ne relance plus personne, et chaque refus : il
+    affichait « 9 tours de correction » pour 6 relances automatiques et 1 refus. Une relance = un contrôle avec
+    anomalies suivi d'un agent (SF2) avant toute décision (SF4)."""
+    n = 0
+    for i, ligne in enumerate(journal):
+        m = ANOMALIES_SF3.match(ligne)
+        if m and int(m.group(1)):
+            suite = next((s for s in journal[i + 1:] if s.startswith(("SF2", "SF4", "SF5"))), "")
+            n += suite.startswith("SF2")
+    return n
 
 
 def accord(n: int, mot: str, pluriel: str | None = None) -> str:
@@ -570,7 +589,7 @@ def etat_run(run_id: str, sortie: pathlib.Path | None = None) -> str:
     """inconnu, en_pause (attend l'ingénieur), interrompu (agents arrêtés en cours de route : page rechargée,
     message envoyé pendant le travail) ou termine."""
     sortie = sortie or SORTIE
-    if not (sortie / "reprise" / f"{run_id}.json").is_file():
+    if not ID_RUN.fullmatch(run_id or "") or not (sortie / "reprise" / f"{run_id}.json").is_file():
         return "inconnu"
     g, _, config = _graphe(_meta(sortie, run_id), sortie, run_id, agents=False)
     instantane = g.get_state(config)
@@ -843,10 +862,13 @@ def supprimer(run_id: str, sortie: pathlib.Path | None = None) -> list[str]:
     """Supprime une analyse : ses paramètres, le cas écrit dans le chat, sa conversation, son état dans
     reprise.sqlite et son dossier sorties/<id>. Rien hors de sorties/ : une copie déjà importée dans le workspace
     Capella reste. Les sauvegardes d'un import direct (sauvegarde_<projet>_<date>) sont gardées : seule copie du
-    projet de l'ingénieur d'avant l'écriture. Renvoie les chemins gardés."""
+    projet de l'ingénieur d'avant l'écriture. Le projet Capella déposé dans le chat pour cette analyse
+    (sorties/projets/<id>) est effacé aussi, sauf si une autre analyse s'en sert : sinon une copie du modèle de
+    l'ingénieur restait sur le disque après la suppression (audit du 08/11). Renvoie les chemins gardés."""
     sortie = sortie or SORTIE
     if not ID_RUN.fullmatch(run_id) or not (sortie / "reprise" / f"{run_id}.json").is_file():
         raise ValueError(f"aucune analyse {run_id!r}")
+    depose = _projet_depose(sortie, run_id)
     _points(sortie).delete_thread(run_id)
     for suffixe in ("", "_cas", "_conversation"):
         (sortie / "reprise" / f"{run_id}{suffixe}.json").unlink(missing_ok=True)
@@ -862,8 +884,23 @@ def supprimer(run_id: str, sortie: pathlib.Path | None = None) -> list[str]:
                 element.unlink()
         if not gardes:
             dossier.rmdir()
+    if depose and not any(_projet_depose(sortie, m.stem) == depose for m in (sortie / "reprise").glob("*.json")
+                          if ID_RUN.fullmatch(m.stem) and not m.stem.endswith(("_cas", "_conversation"))):
+        shutil.rmtree(depose, ignore_errors=True)
     _LLMS.pop(run_id, None)
     return gardes
+
+
+def _projet_depose(sortie: pathlib.Path, run_id: str) -> pathlib.Path | None:
+    """Dossier sorties/projets/<id> du projet Capella déposé pour une analyse, s'il y en a un."""
+    try:
+        modele = _meta(sortie, run_id).get("modele")
+        if not modele:
+            return None
+        relatif = pathlib.Path(modele).resolve().relative_to((sortie / "projets").resolve())
+    except (OSError, ValueError, AttributeError):
+        return None
+    return (sortie / "projets" / relatif.parts[0]) if len(relatif.parts) > 1 else None
 
 
 def preference(cle: str, sortie: pathlib.Path | None = None) -> bool:
@@ -880,6 +917,8 @@ def regler_preference(cle: str, valeur: bool, sortie: pathlib.Path | None = None
     try:
         prefs = json.loads(fichier.read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        prefs = {}
+    if not isinstance(prefs, dict):   # fichier abîmé ou modifié à la main
         prefs = {}
     prefs[cle] = valeur
     fichier.parent.mkdir(parents=True, exist_ok=True)

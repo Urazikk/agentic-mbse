@@ -670,3 +670,52 @@ def test_telechargements_hierarchises(tmp_path, monkeypatch):
     assert "Télécharger la copie Capella (.zip)" in ranges and "Télécharger etat_approuve.json" in ranges
     visibles, _ = _boutons_export(tmp_path / "sans_import", [])
     assert visibles == ["Télécharger la copie Capella (.zip)", "Télécharger la spécification (Word)"]
+
+
+def test_interface_joignable_depuis_ce_poste_seulement():
+    """Audit du 08/11 : Streamlit écoute par défaut sur toutes les interfaces réseau ; un autre poste aurait pu
+    utiliser la clé API, lire ou supprimer les analyses. Configuration et lanceurs limitent l'écoute au poste."""
+    import tomllib
+    racine = pathlib.Path(__file__).resolve().parent.parent
+    config = tomllib.loads((racine / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
+    assert config["server"]["address"] == "localhost"
+    for lanceur in ("Lancer Agentic MBSE.bat", "Lancer Agentic MBSE.command"):
+        assert "--server.address localhost" in (racine / lanceur).read_text(encoding="utf-8")
+
+
+def test_identifiant_de_l_adresse_jamais_un_chemin(tmp_path):
+    """?run= vient de l'adresse : un identifiant qui sortirait de sorties/reprise est ignoré."""
+    (tmp_path / "secret.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "reprise").mkdir()
+    assert session.etat_run("../secret", tmp_path) == "inconnu"
+    with pytest.raises(ValueError):
+        session.lire("../secret", tmp_path)
+
+
+def test_preferences_abimees_et_confirmation_reactivable(tmp_path, monkeypatch):
+    """Un fichier de préférences abîmé ne bloque rien ; « Ne plus afficher ce message » se défait dans les réglages."""
+    from streamlit.testing.v1 import AppTest
+    (tmp_path / "preferences_interface.json").write_text("[1, 2]", encoding="utf-8")
+    assert not session.preference("suppression_sans_confirmation", tmp_path)
+    session.regler_preference("suppression_sans_confirmation", True, tmp_path)
+    assert session.preference("suppression_sans_confirmation", tmp_path)
+    monkeypatch.chdir(pathlib.Path(__file__).resolve().parent.parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    at.sidebar.button(key="reactiver_confirmation").click().run()
+    assert not at.exception and not session.preference("suppression_sans_confirmation", tmp_path)
+    assert not any(b.key == "reactiver_confirmation" for b in at.sidebar.button)
+
+
+def test_corrections_automatiques_comptees_comme_des_relances():
+    """Audit du 08/11 : « 9 tours de correction » s'affichait pour 6 relances automatiques et 1 refus. Seuls les
+    contrôles suivis d'une relance d'agent comptent ; le dernier contrôle d'un cycle et les refus non."""
+    cycle_epuise = ["SF3 : 2 anomalie(s)", "SF2 : agent SA", "SF2 : agent Exigences",
+                    "SF3 : 1 anomalie(s)", "SF3 : réparé automatiquement : x", "SF2 : agent Exigences",
+                    "SF3 : 1 anomalie(s)", "SF2 : agent Exigences", "SF3 : 1 anomalie(s)"]
+    journal = ["SF1 : scénario S2, 3 exigences", "SF2 : agent SA", "SF2 : agent Exigences", *cycle_epuise,
+               "SF4 : refus Ajoute X", "SF2 : agent SA", "SF2 : agent Exigences", *cycle_epuise]
+    assert session.corrections_automatiques(journal) == 6
+    assert session.corrections_automatiques(["SF2 : agent SA", "SF3 : 0 anomalie(s), 2 préexistante(s)",
+                                             "SF4 : accord"]) == 0
+    assert session.corrections_automatiques(["SF3 : 1 anomalie(s)", "SF4 : accord"]) == 0

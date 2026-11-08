@@ -148,3 +148,11 @@ def test_s3_prompts_sans_uuid(tmp_path):
     llm, _ = lancer_s3(tmp_path)
     assert IMPORTE.fonctions[0].uuid_capella
     assert all("uuid_capella" not in a["messages"][1].content for a in llm.appels)
+
+
+def test_cas_pret_lance_hors_de_la_racine(tmp_path, monkeypatch):
+    """Le modèle d'entrée d'un cas prêt (chemin relatif au dépôt) se trouve même si la commande est lancée
+    ailleurs (audit du 08/11 : « fichier introuvable » hors de la racine)."""
+    from orchestration.noeuds import importer_modele
+    monkeypatch.chdir(tmp_path)
+    assert importer_modele("cas/entrees/ife_s3_troue.json").fonctions

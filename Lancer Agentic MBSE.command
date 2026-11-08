@@ -60,7 +60,7 @@ echo " S'il ne s'ouvre pas : http://localhost:8501"
 echo " Garder cette fenêtre ouverte ; la fermer arrête l'application."
 echo "============================================================"
 echo
-.venv/bin/python -m streamlit run interface/app.py --server.headless false --server.showEmailPrompt false || {
+.venv/bin/python -m streamlit run interface/app.py --server.address localhost --server.headless false --server.showEmailPrompt false || {
     echo
     echo "ERREUR : l'interface s'est arrêtée (message ci-dessus)."
     echo "Si l'erreur parle d'un module absent, supprimer le dossier .venv puis relancer (installation refaite)."

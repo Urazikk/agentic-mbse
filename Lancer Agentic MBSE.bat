@@ -38,7 +38,7 @@ echo  S'il ne s'ouvre pas : http://localhost:8501
 echo  Garder cette fenetre ouverte ; la fermer arrete l'application.
 echo ============================================================
 echo.
-"%VENV_PY%" -m streamlit run interface\app.py --server.headless false --server.showEmailPrompt false
+"%VENV_PY%" -m streamlit run interface\app.py --server.address localhost --server.headless false --server.showEmailPrompt false
 if errorlevel 1 goto echec_lancement
 exit /b 0
 
