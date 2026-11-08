@@ -279,3 +279,19 @@ def test_project_de_la_copie_toujours_importable(tmp_path):
     (tmp_path / ".project").write_text("<projectDescription><name>x</name></projectDescription>", encoding="utf-8")
     renommer_projet(tmp_path, "z")
     assert "<natures>" in (tmp_path / ".project").read_text(encoding="utf-8")
+
+
+def test_supprimer_efface_le_projet_depose(tmp_path):
+    """Audit du 08/11 : supprimer une analyse efface aussi la copie du projet Capella déposé pour elle (modèle de
+    l'ingénieur), sauf tant qu'une autre analyse s'en sert."""
+    projet, _ = document.lire_projet(deposer(Fichier("vide.zip", zip_vide())), session.dossier_projet(tmp_path))
+    depose = pathlib.Path(projet["aird"]).parents[1]
+    cas = session.cas_depuis_projet(projet["aird"], projet["projet"])
+    premier = session.lancer(cas, "faux", modele=projet["aird"], sortie=tmp_path)
+    second = session.lancer(cas, "faux", modele=projet["aird"], sortie=tmp_path)
+    autre = session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path)
+    session.supprimer(premier, tmp_path)
+    assert depose.is_dir()   # encore utilisé par la seconde analyse
+    session.supprimer(second, tmp_path)
+    assert not depose.exists() and (tmp_path / "projets").is_dir()
+    assert session.etat_run(autre, tmp_path) == "en_pause"   # les autres analyses ne sont pas touchées

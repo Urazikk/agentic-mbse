@@ -12,3 +12,9 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+# Interface joignable depuis ce poste seulement (audit du 08/11) : par défaut Streamlit écoute sur toutes les
+# interfaces réseau, et un autre poste du réseau pourrait utiliser la clé API, lire ou supprimer les analyses et
+# lancer un import direct sur un chemin de ce disque.
+[server]
+address = "localhost"

@@ -63,7 +63,7 @@ def resumer(run_id: str, sortie: pathlib.Path | None = None, commentaires: bool 
         "duree_agents_s": machine,
         "duree_relecture_s": humain,
         "decisions": [d.get("verdict") for d in decisions] or nb_decisions,
-        "corrections_auto": valeurs.get("corrections", 0),
+        "corrections_auto": session.corrections_automatiques(journal),   # relances des agents par SF3
         "refus": valeurs.get("refus", 0),
         "reparations": valeurs.get("reparations", 0),
         "anomalies_par_controle": [int(m.group(1)) for m in map(ANOMALIES_SF3.match, journal) if m],

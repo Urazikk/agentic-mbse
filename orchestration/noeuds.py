@@ -37,6 +37,7 @@ class EtatGraphe(TypedDict, total=False):
     reparations: Annotated[int, operator.add]           # SF3 : réparations automatiques cumulées
 
 
+RACINE = pathlib.Path(__file__).resolve().parent.parent   # chemins relatifs des cas prêts
 CHAMPS_SA = ("capacites", "fonctions", "echanges", "chaines")
 CHAMPS_EXIGENCES = ("exigences", "liens", "contraintes")
 
@@ -86,6 +87,8 @@ def motif_illisible(e: Exception) -> str:
 def importer_modele(chemin: str) -> EtatSRD:
     """Entrée S3 : état JSON (EtatSRD) ou modèle Capella (.aird, via l'extracteur)."""
     p = pathlib.Path(chemin)
+    if chemin and not p.is_file() and not p.is_absolute():   # cas prêt lancé hors de la racine du dépôt
+        p = RACINE / p
     if not chemin or not p.is_file():
         raise ValueError(f"fichier introuvable {chemin!r}")
     if p.suffix == ".aird":

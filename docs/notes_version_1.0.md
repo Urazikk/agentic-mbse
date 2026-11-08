@@ -25,6 +25,8 @@ Version livrée au tuteur Thales (novembre 2026). Elle s'affiche en première li
   et de relecture par l'ingénieur, corrections, anomalies restantes, validation Capella, sans aucun contenu.
 - Avertissement dans l'interface : avec un LLM distant, le texte saisi sort du poste ; LLM local conseillé pour
   des données internes.
+- Interface joignable depuis ce poste seulement (audit du 08/11), dépendances à jour des correctifs de sécurité
+  disponibles.
 - Note de livraison (`docs/livraison_tuteur.md`) et questionnaire de retour (`docs/questionnaire_tuteur.docx`).
 
 ## Chiffres de référence (codestral, offre gratuite Mistral)
@@ -36,7 +38,7 @@ Version livrée au tuteur Thales (novembre 2026). Elle s'affiche en première li
 | Copies acceptées par les règles de Capella (Drone S2) | 5 / 5, 0 erreur | 15/10 |
 | Durée d'une analyse S2 jusqu'à la validation Capella | 79 à 122 s | 15/10 |
 | F1 des fonctions, SA générée depuis les exigences (AIDA S2) | 0,50 | 06/10 |
-| Tests automatiques sans réseau | 417 | 07/11 |
+| Tests automatiques sans réseau | 427 | 08/11 |
 
 ## Limites connues
 

@@ -350,7 +350,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   sort du poste (données Thales : LLM local `ollama-qwen`). Séance de validation sur vrais postes avant livraison :
   `docs/seance_validation.md` (tiers sous Windows, Mac, régression `capellac`, diagrammes D1-D8, en-têtes de quota,
   benchmark). Retours du jury de la soutenance 2 et actions : `docs/retours_soutenance2.md`.
-- Tests : `python -m pytest tests -q` (417 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Audit du 08/11 (`docs/audit_2026-11-08.md`) : interface limitée au poste (`server.address = "localhost"` dans
+  `.streamlit/config.toml` et les lanceurs ; avant, joignable depuis tout le réseau) ; `session.supprimer` efface aussi
+  le projet déposé (`sorties/projets/<id>`) s'il ne sert plus ; `session.corrections_automatiques(journal)` = vraies
+  relances des agents par SF3, pour l'affichage et le rapport d'usage (le compteur `corrections` du graphe compte aussi
+  le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
+  suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
+  < 13 par Streamlit : risque accepté).
+- Tests : `python -m pytest tests -q` (427 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

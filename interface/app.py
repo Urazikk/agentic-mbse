@@ -244,8 +244,10 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
     au navigateur un schéma et six tableaux par bulle à chaque interaction."""
     if v["en_pause"]:
         etat, anomalies = v["pause"]["etat"], v["pause"]["anomalies"]
-        st.markdown(f"**Proposition à valider** ({session.accord(v['corrections'], 'tour')} de correction, dont "
-                    f"{v.get('refus', 0)} à votre demande)")
+        auto, refus = session.corrections_automatiques(v["journal"]), v.get("refus", 0)
+        st.markdown(f"**Proposition à valider** ({session.accord(auto, 'correction')} "
+                    f"{'automatique' if auto < 2 else 'automatiques'}"
+                    + (f", {refus} à votre demande)" if refus else ")"))
         with st.container(key=f"chiffres-{cle_bulle}"):   # clé : mise en page téléphone (style.css)
             cols = st.columns(6)
             for col, (titre, cle) in zip(cols, [("Capacités", "capacites"), ("Fonctions", "fonctions"),
@@ -547,6 +549,12 @@ with st.sidebar:
              "ou rouvrir le projet")
     chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
+    if session.preference("suppression_sans_confirmation") and st.button(
+            "Redemander confirmation avant de supprimer", key="reactiver_confirmation", icon=":material/undo:",
+            help="Vous aviez coché « Ne plus afficher ce message » : la corbeille de l'historique supprime "
+                 "directement une analyse et ses fichiers"):
+        session.regler_preference("suppression_sans_confirmation", False)
+        st.rerun()
     if st.button("Changer de clé" if cle_api.configuree() else "Configurer la clé API", key="changer_cle",
                  icon=":material/key:"):
         st.session_state.config_ouverte = True
