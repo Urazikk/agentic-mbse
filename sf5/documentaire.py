@@ -18,6 +18,13 @@ from sf3.etat import EtatSRD
 
 ID = re.compile(r"\b(?:CAP|FCT|EXC|CHN|REQ|CTR)-\d{3,}\b")
 LONGUEUR_MAX = 2500   # caractères par paragraphe rédigé : au-delà, le LLM s'égare
+# Caractères interdits en XML 1.0 : python-docx lève ValueError dessus, et la spécification Word n'était pas écrite.
+# Ils peuvent venir d'un document déposé (texte extrait d'un PDF) ou du LLM ; le Markdown les garde.
+INTERDITS_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _xml(texte: str) -> str:
+    return INTERDITS_XML.sub("", texte)
 
 
 def entree_llm(srd: EtatSRD) -> dict:
@@ -196,7 +203,7 @@ def specification(srd: EtatSRD, anomalies: list[dict] | None = None, redaction: 
 
 def _texte_riche(paragraphe, texte: str, gras: bool = False, italique: bool = False, couleur=None) -> None:
     """Ajoute texte au paragraphe Word, « **x** » en gras."""
-    for i, morceau in enumerate(re.split(r"\*\*(.+?)\*\*", texte)):
+    for i, morceau in enumerate(re.split(r"\*\*(.+?)\*\*", _xml(texte))):
         if morceau:
             run = paragraphe.add_run(morceau)
             run.bold = gras or i % 2 == 1 or None
@@ -230,13 +237,13 @@ def word(contenu: list[tuple], chemin, titre: str = "") -> None:
     for section in doc.sections:
         section.page_width, section.page_height = Cm(21), Cm(29.7)
         section.left_margin = section.right_margin = Cm(2.5)
-    doc.core_properties.title = titre
+    doc.core_properties.title = _xml(titre)
     doc.core_properties.author = "Agentic MBSE"
     doc.styles["Normal"].font.name = "Calibri"
     doc.styles["Normal"].font.size = Pt(10)
     for b in contenu:
         if b[0] == "titre":
-            doc.add_heading(b[2], level=b[1] - 1)
+            doc.add_heading(_xml(b[2]), level=b[1] - 1)
         elif b[0] == "para":
             _texte_riche(doc.add_paragraph(), b[1])
         elif b[0] == "note":

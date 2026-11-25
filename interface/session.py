@@ -12,6 +12,7 @@ import json
 import pathlib
 import re
 import shutil
+import unicodedata
 import uuid
 import zipfile
 from collections.abc import Callable
@@ -284,7 +285,9 @@ def est_document(lignes: list[str]) -> bool:
 def cas_depuis_message(texte: str) -> dict:
     """Premier message du chat -> cas. Des exigences (puces, numéros ou « ... doit ... ») donnent S2 ;
     sinon le texte est une consigne seule (S1). Un document collé (07/10 : cahier des charges SHORAD, dont les
-    titres numérotés devenaient des exigences) est lu comme un document déposé."""
+    titres numérotés devenaient des exigences) est lu comme un document déposé. Une ligne qui commence par un
+    pronom (« Il doit transporter 2 kg. ») reprend la phrase précédente : c'est du besoin rédigé, pas une exigence
+    (recette du 24/11 : un besoin de trois phrases, tapé ou dicté une phrase par ligne, partait en S2)."""
     exigences, besoin, puces = [], [], 0
     lignes = [l.strip() for l in texte.splitlines() if l.strip()]
     if est_document(lignes):
@@ -293,7 +296,7 @@ def cas_depuis_message(texte: str) -> dict:
         # puce suivie d'un espace : « -40 °C » ou « **Contexte** » ne sont pas des puces
         puce = re.match(r"^(?:[-*•]\s+|\d+[.)]\s+|REQ-\d+\s*:?\s*)(.+)$", ligne)
         puces += bool(puce)
-        if puce or re.search(r"\bdoit\b|\bdoivent\b|\bshall\b", ligne, re.I):
+        if puce or (MODAL.search(ligne) and not PRONOM.match(ligne)):
             exigences.append(puce.group(1) if puce else ligne)
         else:
             besoin.append(ligne)
@@ -306,6 +309,7 @@ def cas_depuis_message(texte: str) -> dict:
 
 
 MODAL = re.compile(r"\b(?:doit|doivent|devra|devront|shall|must)\b", re.I)
+PRONOM = re.compile(r"^(?:il|elle|ils|elles|on|celui-ci|celle-ci|ce dernier|cette dernière)\b", re.I)
 IDENTIFIANT = re.compile(r"^[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*[-_]\d+\b")   # « EX-12 », « REQ_3 », « SYS-FUN-04 »
 NUMERO_LISTE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+|[a-z][.)]\s+)")
 # Dernière cellule d'une rangée de tableau d'exigences (« Portée : 1,5 km à 12 km : Impératif ») : niveau ou priorité
@@ -358,6 +362,13 @@ def cas_depuis_document(texte: str) -> dict:
         if len(cellules) >= 3 and NIVEAU.match(cellules[-1].strip()):
             exigences.append(ligne)
         elif IDENTIFIANT.match(corps) and len(corps.split()) >= 4:
+            # exigence énumérée (« ... pour assister la visite pré-vol : » puis « photos ... ; ») : document.py ouvre
+            # un paragraphe après « : » ou « ; » (ou sur une ligne de PDF plus courte), la suite en minuscule d'une
+            # phrase pas finie appartient à la même exigence (recette du 24/11 : 3 exigences sur 27 du cahier AIDA
+            # en PDF coupées, leur suite partait dans le besoin)
+            while not re.search(r"[.!?]$", corps) and i < len(lignes) and lignes[i][:1].islower():
+                corps += " " + lignes[i]
+                i += 1
             exigences.append(corps)
         elif MODAL.search(corps) and corps.endswith(":") and i < len(lignes) and lignes[i].startswith("- "):
             introduction = corps.rstrip(" :")
@@ -413,10 +424,24 @@ def _mots(message: str) -> list[str]:
 def est_accord(message: str) -> bool:
     """Une question (« oui ? », « c'est bon ? ») n'est jamais un accord : dans le doute, rien n'est écrit. Une
     commande (« /sa ») non plus."""
-    if "?" in message or est_commande(message):
+    if est_question(message) or est_commande(message):
         return False
     mots = _mots(message)
     return bool(mots) and set(mots) <= MOTS_ACCORD and bool(set(mots) & MOTS_CLES_ACCORD)
+
+
+def est_question(message: str) -> bool:
+    """Point d'interrogation, y compris pleine chasse (« oui ？ », clavier asiatique ou correcteur) et « ¿ »."""
+    return any(c in unicodedata.normalize("NFKC", message) for c in "?¿")
+
+
+def question_d_accord(message: str) -> bool:
+    """« oui ? », « c'est bon ? » pendant une pause : ni un accord (rien n'est écrit) ni une demande de correction
+    (recette du 24/11 : la question relançait les deux agents et comptait un refus). L'interface redemande la
+    décision sans rien relancer. Une question qui demande un changement (« tu peux ajouter X ? ») reste un refus
+    commenté."""
+    mots = _mots(message)
+    return est_question(message) and bool(mots) and set(mots) <= MOTS_ACCORD
 
 
 def est_politesse(message: str) -> bool:

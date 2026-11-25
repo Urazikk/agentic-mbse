@@ -156,6 +156,8 @@ def test_graphe_import_direct(tmp_path):
     assert res["statut"] == "exporte"
     assert len(list((tmp_path / "sortie").glob("sauvegarde_vide_*"))) == 1
     assert any("import direct" in l for l in res["journal"])
+    # marche à suivre dans Capella, aussi affichée par run.py (recette du 22/11 : rien ne la donnait)
+    assert any("F5" in l and "sans enregistrer l'ancienne session" in l for l in res["journal"])
 
 
 # Étape 3 : la copie exportée peut-elle se rouvrir dans Capella ? (sf5/verification.py)

@@ -93,6 +93,34 @@ def test_llm_indisponible_specification_quand_meme(tmp_path):
     assert "## 5. Exigences système" in spec and "Rédigé par l'agent documentaire" not in spec
 
 
+def test_caracteres_interdits_en_xml_retires_du_word(tmp_path):
+    """Un caractère de contrôle (saut de page d'un PDF déposé, sortie du LLM) faisait lever python-docx : pas de
+    spécification Word. Il est retiré du Word seulement (titre, paragraphes, cellules, propriétés)."""
+    from docx import Document
+    srd = etat_drone()
+    srd.exigences[0].texte = "Le système doit\x0c déterminer sa position\x00."
+    redaction = {"introduction": "Intro\x0b rédigée.", "contexte": "", "capacites": {}}
+    contenu = documentaire.blocs(srd, [], redaction, "faux")
+    documentaire.word(contenu, tmp_path / "spec.docx", titre="Drone\x1f")
+    doc = Document(str(tmp_path / "spec.docx"))
+    exigences = next(t for t in doc.tables if t.rows[0].cells[0].text == "Exigence")
+    assert exigences.rows[1].cells[1].text == "Le système doit déterminer sa position."
+    assert "Intro rédigée." in [p.text for p in doc.paragraphs] and doc.core_properties.title == "Drone"
+
+
+def test_echec_du_word_sans_perdre_l_export(tmp_path, monkeypatch):
+    """Recette du 24/11 (« Valider et exporter » KO sur la spécification Word) : une erreur pendant l'écriture du
+    Word arrêtait le run après l'export. Elle est journalisée, l'export et specification.md restent."""
+    def word_en_panne(*a, **kw):
+        raise ValueError("All strings must be XML compatible")
+    monkeypatch.setattr(documentaire, "word", word_en_panne)
+    res = exporter(depuis_fichier(REPONSES / "drone_s2.json"), tmp_path)
+    assert res["statut"] == "exporte"
+    assert any(l.startswith("SF5 : spécification Word non écrite (ValueError") for l in res["journal"])
+    assert not (tmp_path / "specification.docx").exists() and (tmp_path / "specification.md").is_file()
+    assert not any(f.endswith(".docx") for f in res["fichiers"])
+
+
 def test_largeurs_colonnes_word():
     """Identifiants sur une ligne (« REQ-001 » coupé en deux le 07/10), le reste de la page pour le texte."""
     lignes = [["Exigence", "Texte", "Fonctions sources"],

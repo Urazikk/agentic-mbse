@@ -362,13 +362,21 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
     contenu = documentaire.blocs(srd, etat.get("anomalies", []), redaction, str(redacteur), vues)
     spec.write_text(documentaire.markdown(contenu), encoding="utf-8")
     word = spec.with_suffix(".docx")   # même contenu, au format que l'ingénieur relit et diffuse
-    documentaire.word(contenu, word, titre=contenu[0][2])
-    maj["fichiers"] = [*etat.get("fichiers", []), str(word)]
+    try:
+        documentaire.word(contenu, word, titre=contenu[0][2])
+    except Exception as e:   # mise en forme : son échec ne fait perdre ni l'export ni specification.md
+        word.unlink(missing_ok=True)
+        echec_word = [f"SF5 : spécification Word non écrite ({type(e).__name__} : {str(e)[:200]}) ; "
+                      "specification.md est à jour"]
+    else:
+        maj["fichiers"] = [*etat.get("fichiers", []), str(word)]
+        echec_word = []
     n = bool(redaction["introduction"]) + bool(redaction["contexte"]) + len(redaction["capacites"])
     if not journal:
         journal = [f"SF5 : agent documentaire : spécification rédigée ({n} paragraphe(s) sur "
                    f"{2 + len(srd.capacites)})"]
-    journal += [f"SF5 : agent documentaire : {x}" for x in notes] + _consignes_appliquees("documentaire", consignes)
+    journal += ([f"SF5 : agent documentaire : {x}" for x in notes] + echec_word
+                + _consignes_appliquees("documentaire", consignes))
     return maj | {"journal": journal}
 
 
@@ -408,6 +416,11 @@ def importer_dans_capella(copie_aird: pathlib.Path, origine: pathlib.Path | None
     return journal, ri.ok
 
 
+APRES_IMPORT_DIRECT = ("SF5 : import direct : votre projet est modifié sur le disque. Dans Capella : sélectionner le "
+                       "projet puis F5 (File > Refresh), fermer et rouvrir le .aird ; si Capella propose de recharger, "
+                       "accepter, sans enregistrer l'ancienne session (elle écraserait l'import) ; puis Validate Model")
+
+
 def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None,
            en_place: bool = False) -> dict:
     """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>).
@@ -441,6 +454,8 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
                 journal.append(f"SF5 : sauvegarde du projet avant import direct : {rap.sauvegarde}")
             journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, "
                            f"{rap.repris} repris, relecture {'OK' if rap.ok else 'KO'}")
+            if en_place:   # recette du 22/11 : rien ne disait quoi faire dans Capella après l'écriture
+                journal.append(APRES_IMPORT_DIRECT)
             journal += [f"SF5 : {err}" for err in rap.erreurs] + [f"SF5 : {n}" for n in rap.notes]
             if not rap.ok:
                 statut = "export_incomplet"

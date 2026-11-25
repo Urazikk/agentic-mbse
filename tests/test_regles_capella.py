@@ -53,6 +53,37 @@ def test_echanges_homonymes_ports_distincts(tmp_path):
     assert ports == ["out Position", "out Position (EXC-002)"]
 
 
+def test_elements_homonymes_suffixes_de_leur_identifiant(tmp_path):
+    """Règle Capella I_19, recette du 22/11 (S3 sur IFE) : sept échanges homonymes (« Audio Signal » x3...) ajoutés
+    sous la fonction racine. Un élément ajouté qui porte le nom d'un frère, nouveau ou déjà dans le modèle (S3), est
+    suffixé de son identifiant : fonctions, échanges, capacités et chaînes."""
+    pytest.importorskip("capellambse")
+    import capellambse
+    from sf3.etat import Capacite, Chaine
+    from sf5.export_capella import exporter
+    etat = ETAT.model_copy(update={
+        "fonctions": [*ETAT.fonctions, Fonction(id="FCT-005", nom="Traiter les données")],
+        "echanges": [Echange(id="EXC-001", nom="Mesures", source_fct="FCT-002", cible_fct="FCT-003"),
+                     Echange(id="EXC-002", nom="Mesures", source_fct="FCT-003", cible_fct="FCT-004")],
+        "capacites": [Capacite(id="CAP-001", nom="Surveiller", fonctions=["FCT-003"])],
+        "chaines": [Chaine(id="CHN-001", nom="Mesurer et consulter", fonctions=["FCT-002", "FCT-003"],
+                           echanges=["EXC-001"], capacite="CAP-001")]})
+    rap = exporter(etat, "cas/modeles/vide/empty.aird", tmp_path / "1")
+    m = capellambse.MelodyModel(rap.modele)
+    assert m.by_uuid(rap.uuids["EXC-002"]).name == "Mesures (EXC-002)"
+    assert m.by_uuid(rap.uuids["FCT-005"]).name == "Traiter les données (FCT-005)"
+    # même état écrit une seconde fois dans cette copie : les éléments déjà présents comptent comme frères
+    rap2 = exporter(etat, rap.modele, tmp_path / "2")
+    m2 = capellambse.MelodyModel(rap2.modele)
+    assert m2.by_uuid(rap2.uuids["EXC-001"]).name == "Mesures (EXC-001)"
+    assert m2.by_uuid(rap2.uuids["CAP-001"]).name == "Surveiller (CAP-001)"
+    assert m2.by_uuid(rap2.uuids["CHN-001"]).name == "Mesurer et consulter (CHN-001)"
+    for freres in (m2.sa.root_function.exchanges, m2.sa.root_function.functions,
+                   m2.sa.capability_pkg.capabilities, m2.sa.root_function.functional_chains):
+        noms = [e.name for e in freres]
+        assert len(noms) == len(set(noms)), noms
+
+
 def test_nom_projet_tire_de_la_demande():
     from sf5.export_capella import nom_projet
     assert nom_projet("Drone de surveillance autonome pour l'inspection de lignes électriques", "6122dfdb") \

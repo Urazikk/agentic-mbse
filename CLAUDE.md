@@ -91,7 +91,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   qui réalisent une capacité (allocation de ses fonctions et de celles de ses chaînes) y sont impliqués
   (`CapabilityInvolvement`, DCOV_07 et DWF_CA_08) ; `relire()` contrôle les deux.
   Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
-  l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet.
+  l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet (25/11 : marche
+  à suivre dans le journal, `noeuds.APRES_IMPORT_DIRECT`, aussi affichée par `run.py` ; bulle « Votre projet modifié »
+  et sauvegarde, plus « copie (déjà ouverte dans Capella) » ; consigne de fermer le projet dans Capella avant l'accord).
   `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
   Validé sur le modèle vide et sur IFE. Limites : par défaut `.aird` non mis à jour
   (aucun diagramme), réouverture dans Capella encore à vérifier à la main (procédure : `docs/verification_capella.md`).
@@ -122,7 +124,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   sinon la 1re capacité (`noeuds.sujet_projet`, `nom_projet` : `parking_intelligent_<run>` pour le dossier, le
   `.project`, les fichiers et la racine du modèle, sauf racine en S3). Règles relevées par la validation du vrai
   Capella (29/09) : liens exigence-fonction typés « Fonction source » (REQ_Relation_01), seules les fonctions
-  feuilles allouées (DWF_DC_09/15), ports suffixés de l'ID d'échange si deux échanges homonymes (I_19), échange
+  feuilles allouées (DWF_DC_09/15), nom suffixé de l'ID quand un frère porte déjà ce nom, importé compris (I_19 ;
+  `_nom_libre` : ports, fonctions, échanges, capacités, chaînes ; 22/11, S3 sur IFE : 7 échanges homonymes), échange
   relié à une fonction décomposée signalé par SF3 (`ECHANGE_FONCTION_MERE`, DCOM_20 ; le message nomme le champ à
   changer et les sous-fonctions feuilles candidates : 15/10, Drone S2 codestral jusqu'à capellac, 0/3 runs sans
   erreur Capella avant, 5/5 après, 0 ou 1 correction, 1 min 20 à 2 min par run).
@@ -133,6 +136,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   acceptées). Paragraphe citant un ID inexistant ou trop long écarté ; LLM en échec : même document sans prose
   (`specification.md` toujours produite). Même contenu en Word, `specification.docx` (A4, tableaux à en-tête
   répété, colonnes d'identifiants sur une ligne) : `documentaire.blocs` rendu par `markdown` et `word`.
+  Word (25/11) : caractères interdits en XML retirés (`INTERDITS_XML`) ; un échec du Word est journalisé
+  (« spécification Word non écrite », avertissement dans l'interface), l'export et `specification.md` restent.
   Faux LLM : clé `DOCUMENTAIRE` (absente : document sans prose).
   L'orchestration LangGraph (SF6) est l'« agent SRD » du sujet : graphe déterministe, pas un LLM, pour qu'aucun
   agent ne puisse contourner la validation humaine.
@@ -244,7 +249,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   hors offre (403), ministral-8b trop faible (référence inconnue jamais corrigée). Gemini : 5 requêtes par minute, 503.
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces (suivies
-  d'un espace) ou lignes avec « doit » -> S2, sauf une phrase unique, sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
+  d'un espace) ou lignes avec « doit », « devra », « shall », « must » (`MODAL`) -> S2, sauf une phrase unique ou une
+  ligne qui commence par un pronom (« Il doit... » : besoin rédigé, 25/11), sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
   message = refus commenté ; document collé dans le chat (8 lignes et plus, au moins 2 titres numérotés courts
   sans « doit », `session.est_document`) lu comme un document déposé, tableau collé une cellule par ligne
   recollé en rangées (`rangees_collees`) et liste sans puces après « ... doit ... : » reconnue (07/10, cahier
@@ -264,7 +270,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   paragraphes (`en_paragraphes`), listes et tableaux Word une ligne chacun ; l'analyse part aussitôt, choix de
   l'équipe du 30/09 ; `session.cas_depuis_document`, plus strict que le chat : exigence = phrase avec
   doit/devra/shall (le reste du paragraphe au besoin), une par puce après « ... doit ... : », rangée de tableau
-  finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé ; titres
+  finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé (suite en
+  minuscule d'une phrase pas finie recollée : 25/11, 3 exigences sur 27 du cahier AIDA en PDF coupées) ; titres
   numérotés et listes descriptives dans le besoin, que l'agent Exigences reçoit aussi (30/09 : il y ajoute
   les points sans « doit » non couverts, numérotés après les exigences fournies) ; texte extrait dans un dépliant sous
   la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ;
@@ -287,7 +294,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   au-delà de 15 fonctions, vue repliée sur les fonctions principales (`session.replier`). Tests : `tests/test_interface.py` (AppTest).
   Audit du 29/09 : run courant dans l'adresse (`?run=`) et repris après rechargement, run interrompu poursuivi
   (`session.etat_run`, `poursuivre`), un message envoyé pendant le travail des agents n'est jamais une décision ;
-  une question (« oui ? ») n'est jamais un accord ; « merci » après l'export ne relance rien ; LLM « faux » par
+  une question (« oui ? », « oui ？ ») n'est jamais un accord, ni un refus quand elle n'est faite que de mots d'accord
+  (`session.question_d_accord` : décision redemandée, rien relancé, 25/11) ; « merci » après l'export ne relance rien ; LLM « faux » par
   défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;
   propositions précédentes en résumé ; copie Capella téléchargée en zip ; aucune police téléchargée (Google Fonts
   retiré : seul appel sortant, le LLM) ; sélecteurs CSS react-aria de Streamlit 1.64.
@@ -357,7 +365,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (427 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (440 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

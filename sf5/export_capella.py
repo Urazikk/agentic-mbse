@@ -203,11 +203,23 @@ def _type_relation(m):
     return dossier.types.create("RelationType", long_name=NOM_RELATION)
 
 
+def _nom_libre(freres, nom: str, id_: str) -> str:
+    """nom, suffixé de l'identifiant si un élément frère porte déjà ce nom (règle Capella I_19 : deux éléments de
+    même nom dans un même conteneur). Les frères comptent les éléments importés (S3) comme ceux déjà écrits ici.
+    Recette du 22/11 : sept échanges homonymes (« Audio Signal » x3...) ajoutés sous la fonction racine d'IFE. Nom
+    suffixé déjà pris (S3 sur un modèle que l'outil a lui-même complété) : numéro en plus."""
+    pris = {e.name for e in freres}
+    candidat, n = nom, 1
+    while candidat in pris:
+        candidat = f"{nom} ({id_})" if n == 1 else f"{nom} ({id_}, {n})"
+        n += 1
+    return candidat
+
+
 def _nom_port(ports, sens: str, x) -> str:
-    """« out <échange> », suffixé de l'identifiant si la fonction a déjà un port de ce nom (règle Capella I_19 :
-    deux éléments de même nom dans une fonction, cas de deux échanges homonymes)."""
-    nom = f"{sens} {x.nom}"
-    return nom if nom not in {p.name for p in ports} else f"{nom} ({x.id})"
+    """« out <échange> », suffixé de l'identifiant si la fonction a déjà un port de ce nom (deux échanges
+    homonymes)."""
+    return _nom_libre(ports, f"{sens} {x.nom}", x.id)
 
 
 def _allouer(m, fonction, allouee_a: str) -> None:
@@ -280,7 +292,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         for f in pretes:
             if not reprendre(f):
                 parent = obj[f.parent] if f.parent else m.sa.root_function
-                obj[f.id] = parent.functions.create("SystemFunction", name=f.nom)
+                obj[f.id] = parent.functions.create("SystemFunction", name=_nom_libre(parent.functions, f.nom, f.id))
                 if f.id not in meres:
                     _allouer(m, obj[f.id], f.allouee_a)
             restantes.remove(f)
@@ -296,7 +308,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         src, cib = obj[x.source_fct], obj[x.cible_fct]
         if not reprendre(x):
             obj[x.id] = m.sa.root_function.exchanges.create(
-                "FunctionalExchange", name=x.nom,
+                "FunctionalExchange", name=_nom_libre(m.sa.root_function.exchanges, x.nom, x.id),
                 source=src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x)),
                 target=cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x)))
             continue
@@ -309,7 +321,8 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
 
     for c in srd.capacites:
         if not reprendre(c):
-            obj[c.id] = m.sa.capability_pkg.capabilities.create("Capability", name=c.nom)
+            obj[c.id] = m.sa.capability_pkg.capabilities.create(
+                "Capability", name=_nom_libre(m.sa.capability_pkg.capabilities, c.nom, c.id))
         # capacité reprise (S3) : on ajoute seulement les fonctions qu'elle n'implique pas encore
         deja = {f.uuid for f in obj[c.id].involved_functions}
         for f in c.fonctions:   # involved_functions.append produit un xsi:type invalide (ns0:)
@@ -347,7 +360,8 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
                 obj[ch.capacite].chain_involvements.create("FunctionalChainAbstractCapabilityInvolvement",
                                                            involved=obj[ch.id])
             continue
-        chaine = m.sa.root_function.functional_chains.create("FunctionalChain", name=ch.nom)
+        chaine = m.sa.root_function.functional_chains.create(
+            "FunctionalChain", name=_nom_libre(m.sa.root_function.functional_chains, ch.nom, ch.id))
         for f in ch.fonctions:
             chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
         relier(chaine, ch)
