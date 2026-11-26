@@ -286,9 +286,11 @@ def cas_depuis_message(texte: str) -> dict:
     """Premier message du chat -> cas. Des exigences (puces, numéros ou « ... doit ... ») donnent S2 ;
     sinon le texte est une consigne seule (S1). Un document collé (07/10 : cahier des charges SHORAD, dont les
     titres numérotés devenaient des exigences) est lu comme un document déposé. Une ligne qui commence par un
-    pronom (« Il doit transporter 2 kg. ») reprend la phrase précédente : c'est du besoin rédigé, pas une exigence
-    (recette du 24/11 : un besoin de trois phrases, tapé ou dicté une phrase par ligne, partait en S2)."""
+    pronom (« Il doit transporter 2 kg. ») reprend la phrase précédente : après une phrase de besoin, c'est du besoin
+    rédigé (recette du 24/11 : un besoin de trois phrases, tapé ou dicté une phrase par ligne, partait en S2) ; après
+    une exigence, c'est une exigence de plus (« Le drone doit voler 30 min. » puis « Il doit porter 2 kg. »)."""
     exigences, besoin, puces = [], [], 0
+    apres_exigence = False
     lignes = [l.strip() for l in texte.splitlines() if l.strip()]
     if est_document(lignes):
         return cas_depuis_document(texte)
@@ -296,7 +298,8 @@ def cas_depuis_message(texte: str) -> dict:
         # puce suivie d'un espace : « -40 °C » ou « **Contexte** » ne sont pas des puces
         puce = re.match(r"^(?:[-*•]\s+|\d+[.)]\s+|REQ-\d+\s*:?\s*)(.+)$", ligne)
         puces += bool(puce)
-        if puce or (MODAL.search(ligne) and not PRONOM.match(ligne)):
+        apres_exigence = bool(puce or (MODAL.search(ligne) and (apres_exigence or not PRONOM.match(ligne))))
+        if apres_exigence:
             exigences.append(puce.group(1) if puce else ligne)
         else:
             besoin.append(ligne)
@@ -309,7 +312,8 @@ def cas_depuis_message(texte: str) -> dict:
 
 
 MODAL = re.compile(r"\b(?:doit|doivent|devra|devront|shall|must)\b", re.I)
-PRONOM = re.compile(r"^(?:il|elle|ils|elles|on|celui-ci|celle-ci|ce dernier|cette dernière)\b", re.I)
+# pronom suivi d'un espace : « On-board software shall... » n'en commence pas par un
+PRONOM = re.compile(r"^(?:il|elle|ils|elles|on|celui-ci|celle-ci|ce dernier|cette dernière|it|they)\s", re.I)
 IDENTIFIANT = re.compile(r"^[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*[-_]\d+\b")   # « EX-12 », « REQ_3 », « SYS-FUN-04 »
 NUMERO_LISTE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+|[a-z][.)]\s+)")
 # Dernière cellule d'une rangée de tableau d'exigences (« Portée : 1,5 km à 12 km : Impératif ») : niveau ou priorité
@@ -365,8 +369,10 @@ def cas_depuis_document(texte: str) -> dict:
             # exigence énumérée (« ... pour assister la visite pré-vol : » puis « photos ... ; ») : document.py ouvre
             # un paragraphe après « : » ou « ; » (ou sur une ligne de PDF plus courte), la suite en minuscule d'une
             # phrase pas finie appartient à la même exigence (recette du 24/11 : 3 exigences sur 27 du cahier AIDA
-            # en PDF coupées, leur suite partait dans le besoin)
-            while not re.search(r"[.!?]$", corps) and i < len(lignes) and lignes[i][:1].islower():
+            # en PDF coupées, leur suite partait dans le besoin). Seulement après « : », « ; » ou « , » : une exigence
+            # sans point final (fréquent dans un tableau) ne prend pas la ligne suivante
+            recoller = bool(re.search(r"[:;,]$", corps))
+            while recoller and not re.search(r"[.!?]$", corps) and i < len(lignes) and lignes[i][:1].islower():
                 corps += " " + lignes[i]
                 i += 1
             exigences.append(corps)

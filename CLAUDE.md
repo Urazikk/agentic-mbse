@@ -92,7 +92,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (`CapabilityInvolvement`, DCOV_07 et DWF_CA_08) ; `relire()` contrôle les deux.
   Import direct : `exporter_en_place()` sauvegarde le projet (`sortie/sauvegarde_<projet>_<date>`) puis
   l'écrit ; refusé sur les modèles de `cas/` ; dans Capella, rafraîchir (F5) ou rouvrir le projet (25/11 : marche
-  à suivre dans le journal, `noeuds.APRES_IMPORT_DIRECT`, aussi affichée par `run.py` ; bulle « Votre projet modifié »
+  à suivre dans le journal, `noeuds.APRES_IMPORT_DIRECT`, aussi affichée par `run.py`, remplacée par la sauvegarde à
+  recopier si la relecture est KO ; bulle « Votre projet modifié »
   et sauvegarde, plus « copie (déjà ouverte dans Capella) » ; consigne de fermer le projet dans Capella avant l'accord).
   `run.py --modele projet.aird --en-place`, et dans l'interface « Import direct dans ce projet ».
   Validé sur le modèle vide et sur IFE. Limites : par défaut `.aird` non mis à jour
@@ -125,7 +126,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `.project`, les fichiers et la racine du modèle, sauf racine en S3). Règles relevées par la validation du vrai
   Capella (29/09) : liens exigence-fonction typés « Fonction source » (REQ_Relation_01), seules les fonctions
   feuilles allouées (DWF_DC_09/15), nom suffixé de l'ID quand un frère porte déjà ce nom, importé compris (I_19 ;
-  `_nom_libre` : ports, fonctions, échanges, capacités, chaînes ; 22/11, S3 sur IFE : 7 échanges homonymes), échange
+  `_nom_libre` : ports, fonctions, échanges, capacités, chaînes ; 22/11, S3 sur IFE : 7 échanges homonymes ; nom
+  suffixé repris dans `etat_approuve.json` et la spécification, `RapportExport.noms`, pas dans l'état du graphe), échange
   relié à une fonction décomposée signalé par SF3 (`ECHANGE_FONCTION_MERE`, DCOM_20 ; le message nomme le champ à
   changer et les sous-fonctions feuilles candidates : 15/10, Drone S2 codestral jusqu'à capellac, 0/3 runs sans
   erreur Capella avant, 5/5 après, 0 ou 1 correction, 1 min 20 à 2 min par run).
@@ -250,7 +252,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces (suivies
   d'un espace) ou lignes avec « doit », « devra », « shall », « must » (`MODAL`) -> S2, sauf une phrase unique ou une
-  ligne qui commence par un pronom (« Il doit... » : besoin rédigé, 25/11), sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
+  ligne qui commence par un pronom après une phrase de besoin (« Il doit... » : besoin rédigé, 25/11 ; après une
+  exigence, c'en est une autre), sinon S1 ; message fait seulement de mots d'accord (« ok », « Ok, c'est bon. », « Oui, je valide. ») = accord, tout autre
   message = refus commenté ; document collé dans le chat (8 lignes et plus, au moins 2 titres numérotés courts
   sans « doit », `session.est_document`) lu comme un document déposé, tableau collé une cellule par ligne
   recollé en rangées (`rangees_collees`) et liste sans puces après « ... doit ... : » reconnue (07/10, cahier
@@ -271,7 +274,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   l'équipe du 30/09 ; `session.cas_depuis_document`, plus strict que le chat : exigence = phrase avec
   doit/devra/shall (le reste du paragraphe au besoin), une par puce après « ... doit ... : », rangée de tableau
   finie par un niveau (Impératif, Critique, Souhaité...), ou identifiant client suivi d'un texte, gardé (suite en
-  minuscule d'une phrase pas finie recollée : 25/11, 3 exigences sur 27 du cahier AIDA en PDF coupées) ; titres
+  minuscule recollée après « : », « ; » ou « , » : 25/11, 3 exigences sur 27 du cahier AIDA en PDF coupées) ; titres
   numérotés et listes descriptives dans le besoin, que l'agent Exigences reçoit aussi (30/09 : il y ajoute
   les points sans « doit » non couverts, numérotés après les exigences fournies) ; texte extrait dans un dépliant sous
   la bulle ; document pendant une pause = nouvelle analyse ; PDF scanné, .doc, plus de 60 000 caractères refusés) ;
@@ -365,7 +368,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (440 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (447 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

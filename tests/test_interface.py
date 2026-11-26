@@ -257,6 +257,21 @@ def test_exigences_sans_puces_restent_des_exigences():
     assert cas["scenario"] == "S2" and len(cas["exigences_fournies"]) == 2
 
 
+@pytest.mark.parametrize("texte, n", [
+    ("Le drone doit voler 30 min.\nIl doit résister à la pluie.\nIl doit porter 2 kg.", 3),
+    ("- Le drone doit voler 30 min.\nIl doit résister à la pluie.", 2),
+    ("On-board software shall log faults.\nThe drone shall fly 30 min.", 2)])
+def test_pronom_apres_une_exigence_reste_une_exigence(texte, n):
+    """Après une exigence, « Il doit... » en est une autre (sinon elle échappait aux contrôles des exigences
+    fournies) ; « On-board » ne commence pas par le pronom « on »."""
+    cas = session.cas_depuis_message(texte)
+    assert cas["scenario"] == "S2" and len(cas["exigences_fournies"]) == n and not cas["besoin"]
+
+
+def test_pronom_anglais_apres_un_besoin():
+    assert session.cas_depuis_message("I want a delivery drone.\nIt must fly 30 min.")["scenario"] == "S1"
+
+
 def test_run_interrompu_puis_poursuivi_et_lecture_sans_cle(tmp_path, monkeypatch):
     """Page rechargée ou message envoyé pendant le travail des agents : le run s'arrête entre deux étapes, puis
     est poursuivi là où il s'était arrêté. lire() et etat_run() n'appellent aucun agent : pas de clé nécessaire."""

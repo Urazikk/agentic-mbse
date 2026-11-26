@@ -58,6 +58,7 @@ class RapportExport:
     sauvegarde: str | None = None                        # import direct : copie du projet avant écriture
     diagrammes: list[str] = field(default_factory=list)  # diagrammes natifs écrits dans la copie (essai)
     notes: list[str] = field(default_factory=list)       # informations sans effet sur la relecture
+    noms: dict[str, str] = field(default_factory=dict)   # ID EtatSRD -> nom écrit, s'il a dû être suffixé (I_19)
 
     @property
     def ok(self) -> bool:
@@ -281,6 +282,12 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         rap.crees += 1
         return False
 
+    def nommer(freres, e) -> str:   # nom libre parmi les frères ; un nom suffixé est repris par l'état exporté
+        nom = _nom_libre(freres, e.nom, e.id)
+        if nom != e.nom:
+            rap.noms[e.id] = nom
+        return nom
+
     # fonctions : parents d'abord, pour que la décomposition existe au moment de créer les enfants ; seules les
     # fonctions feuilles sont allouées (règles Capella DWF_DC_09 et DWF_DC_15 : pas d'allocation d'une fonction mère)
     meres = {f.parent for f in srd.fonctions if f.parent}
@@ -292,7 +299,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         for f in pretes:
             if not reprendre(f):
                 parent = obj[f.parent] if f.parent else m.sa.root_function
-                obj[f.id] = parent.functions.create("SystemFunction", name=_nom_libre(parent.functions, f.nom, f.id))
+                obj[f.id] = parent.functions.create("SystemFunction", name=nommer(parent.functions, f))
                 if f.id not in meres:
                     _allouer(m, obj[f.id], f.allouee_a)
             restantes.remove(f)
@@ -308,7 +315,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
         src, cib = obj[x.source_fct], obj[x.cible_fct]
         if not reprendre(x):
             obj[x.id] = m.sa.root_function.exchanges.create(
-                "FunctionalExchange", name=_nom_libre(m.sa.root_function.exchanges, x.nom, x.id),
+                "FunctionalExchange", name=nommer(m.sa.root_function.exchanges, x),
                 source=src.outputs.create("FunctionOutputPort", name=_nom_port(src.outputs, "out", x)),
                 target=cib.inputs.create("FunctionInputPort", name=_nom_port(cib.inputs, "in", x)))
             continue
@@ -322,7 +329,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
     for c in srd.capacites:
         if not reprendre(c):
             obj[c.id] = m.sa.capability_pkg.capabilities.create(
-                "Capability", name=_nom_libre(m.sa.capability_pkg.capabilities, c.nom, c.id))
+                "Capability", name=nommer(m.sa.capability_pkg.capabilities, c))
         # capacité reprise (S3) : on ajoute seulement les fonctions qu'elle n'implique pas encore
         deja = {f.uuid for f in obj[c.id].involved_functions}
         for f in c.fonctions:   # involved_functions.append produit un xsi:type invalide (ns0:)
@@ -361,7 +368,7 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
                                                            involved=obj[ch.id])
             continue
         chaine = m.sa.root_function.functional_chains.create(
-            "FunctionalChain", name=_nom_libre(m.sa.root_function.functional_chains, ch.nom, ch.id))
+            "FunctionalChain", name=nommer(m.sa.root_function.functional_chains, ch))
         for f in ch.fonctions:
             chaine.involvements.create("FunctionalChainInvolvementFunction", involved=obj[f])
         relier(chaine, ch)
@@ -409,6 +416,9 @@ def ecrire(srd: EtatSRD, aird_copie: pathlib.Path, titre: str | None = None) -> 
     m.save()
     rap.uuids = {k: v.uuid for k, v in obj.items()}
     rap.erreurs = relire(srd, aird_copie, rap.uuids)
+    if rap.noms:
+        rap.notes.append("nom suffixé de l'identifiant (un élément voisin porte déjà ce nom, règle Capella I_19) : "
+                         + ", ".join(f"{i} « {n} »" for i, n in rap.noms.items()))
     return rap
 
 

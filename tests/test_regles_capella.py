@@ -82,6 +82,30 @@ def test_elements_homonymes_suffixes_de_leur_identifiant(tmp_path):
                    m2.sa.capability_pkg.capabilities, m2.sa.root_function.functional_chains):
         noms = [e.name for e in freres]
         assert len(noms) == len(set(noms)), noms
+    assert rap.noms == {"EXC-002": "Mesures (EXC-002)", "FCT-005": "Traiter les données (FCT-005)"}
+    assert any("I_19" in n and "EXC-002 « Mesures (EXC-002) »" in n for n in rap.notes)
+
+
+def test_nom_suffixe_repris_dans_l_etat_et_la_specification(tmp_path):
+    """Le nom écrit dans Capella (« Mesures (EXC-002) ») est aussi celui de etat_approuve.json et de la
+    spécification, réécrite par l'agent documentaire : l'ingénieur retrouve l'élément par son nom."""
+    pytest.importorskip("capellambse")
+    import json
+    from orchestration import noeuds
+    from orchestration.faux_llm import FauxLLM
+    from sf3.etat import Decision
+    etat = ETAT.model_copy(update={
+        "echanges": [Echange(id="EXC-001", nom="Mesures", source_fct="FCT-002", cible_fct="FCT-003"),
+                     Echange(id="EXC-002", nom="Mesures", source_fct="FCT-003", cible_fct="FCT-004")],
+        "decisions": [Decision(iteration=1, verdict="accord")]})
+    graphe = {"etat": etat.model_dump(mode="json"), "anomalies": [], "journal": []}
+    res = noeuds.export(graphe, tmp_path, modele=pathlib.Path("cas/modeles/vide/empty.aird"))
+    assert res["statut"] == "exporte", res["journal"]
+    approuve = json.loads((tmp_path / "etat_approuve.json").read_text(encoding="utf-8"))
+    assert [x["nom"] for x in approuve["echanges"]] == ["Mesures", "Mesures (EXC-002)"]
+    noeuds.agent_documentaire(graphe, FauxLLM(reponses={}), tmp_path)
+    assert "Mesures (EXC-002)" in (tmp_path / "specification.md").read_text(encoding="utf-8")
+    assert graphe["etat"]["echanges"][1]["nom"] == "Mesures"   # état du graphe (évaluation, benchmark) inchangé
 
 
 def test_nom_projet_tire_de_la_demande():

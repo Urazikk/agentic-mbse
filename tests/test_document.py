@@ -256,6 +256,14 @@ def test_cahier_aida_de_la_demo_lu_mot_pour_mot(nom):
     assert "des différents points d'inspection" not in cas["besoin"] and "commandes de lacet" not in cas["besoin"]
 
 
+def test_exigence_sans_point_final_ne_prend_pas_la_ligne_suivante():
+    """Recollage seulement après « : », « ; » ou « , » : une rangée sans point final reste seule."""
+    cas = session.cas_depuis_document("SYS-01 Le drone doit voler 30 minutes\n"
+                                      "le système devra aussi résister à la pluie.")
+    assert cas["exigences_fournies"] == ["SYS-01 Le drone doit voler 30 minutes",
+                                         "le système devra aussi résister à la pluie."]
+
+
 def test_liste_numerotee_d_exigences_reste_un_message():
     """Une liste numérotée courte, sans titres, garde les règles du chat (chaque numéro est une exigence)."""
     cas = session.cas_depuis_message("Drone.\n1. voler\n2. filmer\n3. revenir à la base")
