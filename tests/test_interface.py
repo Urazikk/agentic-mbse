@@ -295,6 +295,47 @@ def test_run_interrompu_puis_poursuivi_et_lecture_sans_cle(tmp_path, monkeypatch
     assert session.etat_run("inexistant", tmp_path) == "inconnu"
 
 
+def test_rechargement_pendant_le_travail_des_agents_une_seule_execution(tmp_path, monkeypatch):
+    """Audit du 25/11 (recette, point 9) : page rechargée pendant un appel au LLM. L'ancienne exécution va au bout de
+    son étape, puis Streamlit l'arrête (StopException, une BaseException) ; la nouvelle page voyait le run
+    « interrompu » et le poursuivait aussitôt : deux exécutions du même run. Tant qu'un déroulé tourne, le run est
+    « en_cours », tout second déroulé est refusé, et la page attend sans rappeler les agents."""
+    class ArretStreamlit(BaseException):   # comme StopException
+        pass
+
+    runs, vu_pendant = [], []
+
+    def couper(ligne):
+        vu_pendant.append(session.etat_run(runs[0], tmp_path))
+        with pytest.raises(session.RunEnCours):   # nouvelle page, autre onglet : pas de second déroulé
+            session.poursuivre(runs[0], tmp_path)
+        raise ArretStreamlit
+    with pytest.raises(ArretStreamlit):
+        session.lancer("drone_s2_provisoire", "faux", sortie=tmp_path, suivi=couper, au_depart=runs.append)
+    run_id = runs[0]
+    assert vu_pendant == ["en_cours"]
+    assert session.etat_run(run_id, tmp_path) == "interrompu"   # libéré même après l'arrêt de Streamlit
+    session.poursuivre(run_id, tmp_path)
+    assert session.etat_run(run_id, tmp_path) == "en_pause"
+
+    # page rouverte pendant que les agents travaillent encore ailleurs : attente, aucun agent rappelé
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).resolve().parent.parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    poursuites = []
+    monkeypatch.setattr(session, "poursuivre", lambda *a, **kw: poursuites.append(a))
+    session._ACTIFS.add(run_id)
+    try:
+        at = AppTest.from_file("../interface/app.py", default_timeout=60)
+        at.query_params["run"] = run_id
+        at.run()
+        assert not at.exception and not poursuites
+        assert any("Les agents terminent leur étape en cours" in i.value for i in at.info)
+        assert not _cles(at, "valider-")   # aucune décision possible pendant ce temps
+    finally:
+        session._ACTIFS.discard(run_id)
+
+
 def test_archive_de_la_copie_capella(tmp_path):
     pytest.importorskip("capellambse")
     import io

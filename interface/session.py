@@ -12,6 +12,7 @@ import json
 import pathlib
 import re
 import shutil
+import threading
 import unicodedata
 import uuid
 import zipfile
@@ -53,12 +54,34 @@ def etape_lisible(noeud: str, maj: dict) -> str:
     return libelles.get(noeud, noeud) + (f" ({tokens} tokens)" if tokens else "")
 
 
+# Runs dont les agents travaillent dans ce processus. Page rechargée pendant un appel au LLM : Streamlit n'arrête
+# l'ancienne exécution qu'au prochain affichage, après la fin de l'appel ; la nouvelle page voyait le run
+# « interrompu » et le poursuivait aussitôt : deux exécutions du même run (agent SA appelé deux fois, historique du
+# graphe scindé en deux branches ; audit du 25/11). Même cas avec deux onglets ouverts sur la même analyse.
+_ACTIFS: set[str] = set()
+_VERROU_ACTIFS = threading.Lock()
+
+
+class RunEnCours(RuntimeError):
+    """Un déroulé du run tourne déjà (autre onglet, ou page rechargée pendant le travail des agents)."""
+
+
 def _derouler(g, entree, config: dict, suivi: Callable[[str], None] | None) -> None:
-    """Exécute le graphe jusqu'à la pause ou la fin, en signalant chaque étape terminée."""
-    for maj in g.stream(entree, config, stream_mode="updates"):
-        for noeud, valeurs in maj.items():
-            if suivi and noeud != "__interrupt__" and isinstance(valeurs, dict):
-                suivi(etape_lisible(noeud, valeurs))
+    """Exécute le graphe jusqu'à la pause ou la fin, en signalant chaque étape terminée. Un seul déroulé par run."""
+    run_id = config["configurable"]["thread_id"]
+    with _VERROU_ACTIFS:
+        if run_id in _ACTIFS:
+            raise RunEnCours("les agents travaillent déjà sur cette analyse (autre onglet, ou page rechargée "
+                             "pendant leur travail) : attendez la fin de leur étape en cours")
+        _ACTIFS.add(run_id)
+    try:
+        for maj in g.stream(entree, config, stream_mode="updates"):
+            for noeud, valeurs in maj.items():
+                if suivi and noeud != "__interrupt__" and isinstance(valeurs, dict):
+                    suivi(etape_lisible(noeud, valeurs))
+    finally:   # y compris l'arrêt de Streamlit (StopException, une BaseException) après un rechargement
+        with _VERROU_ACTIFS:
+            _ACTIFS.discard(run_id)
 
 
 SEUIL_DETAIL = 15   # au-delà, le schéma montre par défaut les seules fonctions principales
@@ -617,11 +640,14 @@ def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_correct
 
 
 def etat_run(run_id: str, sortie: pathlib.Path | None = None) -> str:
-    """inconnu, en_pause (attend l'ingénieur), interrompu (agents arrêtés en cours de route : page rechargée,
-    message envoyé pendant le travail) ou termine."""
+    """inconnu, en_cours (les agents travaillent, dans un autre onglet ou une page d'avant le rechargement),
+    en_pause (attend l'ingénieur), interrompu (agents arrêtés en cours de route : page rechargée, message envoyé
+    pendant le travail, erreur) ou termine."""
     sortie = sortie or SORTIE
     if not ID_RUN.fullmatch(run_id or "") or not (sortie / "reprise" / f"{run_id}.json").is_file():
         return "inconnu"
+    if run_id in _ACTIFS:
+        return "en_cours"
     g, _, config = _graphe(_meta(sortie, run_id), sortie, run_id, agents=False)
     instantane = g.get_state(config)
     if any(t.interrupts for t in instantane.tasks):

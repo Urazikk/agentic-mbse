@@ -298,7 +298,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `st.graphviz_chart`, Système et acteurs, sous-fonctions dans leur fonction principale, chaîne mise en évidence) ;
   au-delà de 15 fonctions, vue repliée sur les fonctions principales (`session.replier`). Tests : `tests/test_interface.py` (AppTest).
   Audit du 29/09 : run courant dans l'adresse (`?run=`) et repris après rechargement, run interrompu poursuivi
-  (`session.etat_run`, `poursuivre`), un message envoyé pendant le travail des agents n'est jamais une décision ;
+  (`session.etat_run`, `poursuivre`) ; un seul déroulé par run (28/11, `session._ACTIFS` sous verrou, `RunEnCours` :
+  page rechargée pendant un appel au LLM ou second onglet, état `en_cours`, la page attend la fin de l'étape sans
+  boutons de décision, `app.attendre_les_agents` ; avant, le run était exécuté deux fois et son historique scindé) ;
+  un message envoyé pendant le travail des agents n'est jamais une décision ;
   une question (« oui ? », « oui ？ ») n'est jamais un accord, ni un refus quand elle n'est faite que de mots d'accord
   (`session.question_d_accord` : décision redemandée, rien relancé, 25/11) ; « merci » après l'export ne relance rien ; LLM « faux » par
   défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;

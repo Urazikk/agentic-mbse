@@ -54,6 +54,8 @@ SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je d
                                            ".afm) ; cas prêts aida_s3 et ife_s3 à gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle analyse » repart de zéro.")
+EN_COURS = ("Les agents travaillent encore sur cette analyse : votre message n'est pas pris en compte. Renvoyez-le "
+            "quand la proposition sera affichée.")
 QUESTION_EN_PAUSE = ("La proposition attend votre décision : « ok » ou « Valider et exporter » pour l'exporter, ou "
                      "« Demander une correction » en disant ce qu'il faut changer. Rien n'a été relancé.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
@@ -344,6 +346,15 @@ def executer(action, attente: str) -> None:
                    if "absente" in str(e) else "")
         from orchestration.llm import erreur_api
         dire("assistant", f"Je n'ai pas pu aller au bout : {erreur_api(e) or e}{conseil}")
+
+
+@st.fragment(run_every=3)
+def attendre_les_agents(run_id: str) -> None:
+    """Agents encore au travail ailleurs : la page se met à jour toute seule dès qu'ils ont fini leur étape."""
+    if session.etat_run(run_id) != "en_cours":
+        st.rerun(scope="app")
+    st.info(":material/hourglass_top: Les agents terminent leur étape en cours (page rechargée pendant leur travail, "
+            "ou analyse ouverte dans un autre onglet). La page se met à jour toute seule.")
 
 
 def lancer(cas, texte: str, modele: str | None = None) -> None:
@@ -698,6 +709,8 @@ run_courant = st.session_state.get("run_id")
 # Boutons seulement sous la bulle la plus récente du run courant, et si elle montre une pause ; les propositions
 # précédentes sont affichées en résumé
 dernier = max((i for i, m in enumerate(messages) if m.get("vue") and m.get("run_id") == run_courant), default=None)
+# agents au travail sur ce run ailleurs (autre onglet, page d'avant un rechargement) : aucune décision possible ici
+agents_ailleurs = bool(run_courant) and session.etat_run(run_courant) == "en_cours"
 decision = None
 for i, m in enumerate(messages):
     with st.chat_message(m["role"]):
@@ -714,7 +727,7 @@ for i, m in enumerate(messages):
             afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier, run_id=m["run_id"])
             if conso := session.ligne_consommation(m["vue"]):
                 st.caption(conso)
-            if i == dernier and m["vue"]["en_pause"]:
+            if i == dernier and m["vue"]["en_pause"] and not agents_ailleurs:
                 decision = boutons_decision(run_courant, i)
 
 # Commande « / » (/aide, /sa, /exigences, /documentaire) : traitée avant tout le reste, sans lancer le graphe ; jamais
@@ -724,6 +737,17 @@ if message and session.est_commande(message):
     reponse = session.commande(message, llm, max_corr)
     dire("assistant", reponse["texte"], depliants=reponse["depliants"])
     st.rerun()
+
+# Agents encore au travail sur ce run, dans l'exécution d'avant le rechargement de la page ou dans un autre onglet :
+# on attend la fin de leur étape au lieu de le relancer une seconde fois (audit du 25/11 : deux exécutions du même
+# run). Ensuite, s'il s'est arrêté entre deux étapes, il est poursuivi ci-dessous, une seule fois.
+if agents_ailleurs:
+    if message or doc:   # jamais une décision : l'ingénieur n'a pas encore vu la proposition
+        dire("user", message or doc["tape"], dicte=dicte, fichiers=doc["noms"] if doc else None)
+        dire("assistant", EN_COURS)
+        st.rerun()
+    attendre_les_agents(run_courant)
+    st.stop()
 
 # Run interrompu (page rechargée ou message envoyé pendant le travail des agents) : il est poursuivi. Un message
 # arrivé pendant ce travail n'est jamais pris pour une décision : l'ingénieur n'a pas encore vu la proposition.
