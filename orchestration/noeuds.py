@@ -343,6 +343,11 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
     if not etat.get("etat") or not spec.exists():
         return {}
     srd = EtatSRD.model_validate(etat["etat"])
+    approuve = dossier / "etat_approuve.json"   # écrit par export : noms suffixés dans Capella (I_19) repris
+    if approuve.exists():
+        noms = noms_elements(EtatSRD.model_validate_json(approuve.read_text(encoding="utf-8")))
+        for el in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences, *srd.contraintes]:
+            el.nom = noms.get(el.id, el.nom)
     msg = [SystemMessage(prompts.systeme("documentaire", consignes)),
            HumanMessage(documentaire.message_utilisateur(srd))]
     redacteur = getattr(llm, "model_name", None) or getattr(llm, "model", None) or llm._llm_type
@@ -362,13 +367,21 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
     contenu = documentaire.blocs(srd, etat.get("anomalies", []), redaction, str(redacteur), vues)
     spec.write_text(documentaire.markdown(contenu), encoding="utf-8")
     word = spec.with_suffix(".docx")   # même contenu, au format que l'ingénieur relit et diffuse
-    documentaire.word(contenu, word, titre=contenu[0][2])
-    maj["fichiers"] = [*etat.get("fichiers", []), str(word)]
+    try:
+        documentaire.word(contenu, word, titre=contenu[0][2])
+    except Exception as e:   # mise en forme : son échec ne fait perdre ni l'export ni specification.md
+        word.unlink(missing_ok=True)
+        echec_word = [f"SF5 : spécification Word non écrite ({type(e).__name__} : {str(e)[:200]}) ; "
+                      "specification.md est à jour"]
+    else:
+        maj["fichiers"] = [*etat.get("fichiers", []), str(word)]
+        echec_word = []
     n = bool(redaction["introduction"]) + bool(redaction["contexte"]) + len(redaction["capacites"])
     if not journal:
         journal = [f"SF5 : agent documentaire : spécification rédigée ({n} paragraphe(s) sur "
                    f"{2 + len(srd.capacites)})"]
-    journal += [f"SF5 : agent documentaire : {x}" for x in notes] + _consignes_appliquees("documentaire", consignes)
+    journal += ([f"SF5 : agent documentaire : {x}" for x in notes] + echec_word
+                + _consignes_appliquees("documentaire", consignes))
     return maj | {"journal": journal}
 
 
@@ -408,6 +421,11 @@ def importer_dans_capella(copie_aird: pathlib.Path, origine: pathlib.Path | None
     return journal, ri.ok
 
 
+APRES_IMPORT_DIRECT = ("SF5 : import direct : votre projet est modifié sur le disque. Dans Capella : sélectionner le "
+                       "projet puis F5 (File > Refresh), fermer et rouvrir le .aird ; si Capella propose de recharger, "
+                       "accepter, sans enregistrer l'ancienne session (elle écraserait l'import) ; puis Validate Model")
+
+
 def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None = None,
            en_place: bool = False) -> dict:
     """modele : .aird d'origine ; s'il est donné, l'état est écrit dans une copie (dossier/<projet>).
@@ -436,11 +454,17 @@ def export(etat: EtatGraphe, dossier: pathlib.Path, modele: pathlib.Path | None 
             for el in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences,
                        *srd.contraintes]:
                 el.uuid_capella = rap.uuids.get(el.id, el.uuid_capella)
+                el.nom = rap.noms.get(el.id, el.nom)   # nom suffixé dans Capella (I_19), repris par la spécification
             fichiers.append(rap.modele)
             if rap.sauvegarde:
                 journal.append(f"SF5 : sauvegarde du projet avant import direct : {rap.sauvegarde}")
             journal.append(f"SF5 : {'import direct' if en_place else 'copie Capella'} {rap.crees} créés, "
                            f"{rap.repris} repris, relecture {'OK' if rap.ok else 'KO'}")
+            if en_place and rap.ok:   # recette du 22/11 : rien ne disait quoi faire dans Capella après l'écriture
+                journal.append(APRES_IMPORT_DIRECT)
+            elif en_place:   # projet écrit mais relecture KO : pas de marche à suivre noyée parmi les échecs
+                journal.append(f"SF5 : import direct : relecture KO, votre projet est modifié sur le disque ; pour "
+                               f"revenir en arrière, recopier la sauvegarde {rap.sauvegarde}")
             journal += [f"SF5 : {err}" for err in rap.erreurs] + [f"SF5 : {n}" for n in rap.notes]
             if not rap.ok:
                 statut = "export_incomplet"

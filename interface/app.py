@@ -54,6 +54,8 @@ SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je d
                                            ".afm) ; cas prêts aida_s3 et ife_s3 à gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle analyse » repart de zéro.")
+QUESTION_EN_PAUSE = ("La proposition attend votre décision : « ok » ou « Valider et exporter » pour l'exporter, ou "
+                     "« Demander une correction » en disant ce qu'il faut changer. Rien n'a été relancé.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
 # Textes anglais de la zone de saisie que Streamlit 1.64 ne permet pas de régler (info-bulle du trombone, zone de
 # dépôt, libellés lus par les lecteurs d'écran) : traduits dans la page, sans appel réseau. Le script observe la page
@@ -184,6 +186,11 @@ def importe_dans_capella(v: dict) -> bool:
     return any(ligne.startswith(("SF5 : importé dans Capella", "SF5 : import direct ")) for ligne in v["journal"])
 
 
+def import_direct(v: dict) -> bool:
+    """Le projet de l'ingénieur lui-même a été modifié (pas une copie) : ligne du journal de noeuds.export."""
+    return any(ligne.startswith("SF5 : import direct ") for ligne in v["journal"])
+
+
 def afficher_telechargements(v: dict, cle_bulle: str) -> None:
     """Fichiers de l'export ; la copie Capella en zip (le .aird seul ne s'ouvre pas). Données lues seulement au
     clic (pas à chaque réaffichage) et clé propre à la bulle (deux exports d'un même projet ne se heurtent pas).
@@ -208,9 +215,11 @@ def afficher_telechargements(v: dict, cle_bulle: str) -> None:
     if not importe:
         principaux = [f for f in fichiers if f.suffix == ".aird"] + principaux
     for f in fichiers:
-        if f.suffix == ".aird":
+        if f.suffix == ".aird" and import_direct(v):   # ni une copie, ni encore rechargé dans Capella
+            st.markdown(f"Votre projet modifié : dossier **{f.parent.name}**")
+        elif f.suffix == ".aird":
             st.markdown(f"Copie Capella : dossier **{f.parent.name}**"
-                        + (" (déjà ouverte dans Capella)" if importe else ""))
+                        + (" (importée dans votre workspace Capella)" if importe else ""))
     for f in principaux:
         bouton(f)
     autres = [f for f in fichiers if f not in principaux]
@@ -281,12 +290,19 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
                 st.dataframe(lignes, hide_index=True)
     elif v["statut"] == "exporte":
         copie = any(f.endswith(".aird") for f in v["fichiers"]) and not importe_dans_capella(v)
-        st.success("Modèle validé et exporté. Téléchargez " + ("la copie Capella et la spécification" if copie
-                                                              else "la spécification") + " ci-dessous.")
+        if import_direct(v):
+            st.success("Modèle validé et écrit directement dans votre projet. Téléchargez la spécification "
+                       "ci-dessous.")
+        else:
+            st.success("Modèle validé et exporté. Téléchargez " + ("la copie Capella et la spécification" if copie
+                                                                  else "la spécification") + " ci-dessous.")
         for ligne in v["journal"]:   # import automatique dans Capella (sf5.import_capella), si configuré
-            if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert")) \
+            if ligne.startswith(("SF5 : importé dans Capella", "SF5 : Capella ouvert", "SF5 : Capella non ouvert",
+                                 "SF5 : sauvegarde du projet avant import direct", "SF5 : import direct : ")) \
                     or ACCEPTEES in ligne:
                 st.info(ligne.removeprefix("SF5 : "))
+            elif ligne.startswith("SF5 : spécification Word non écrite"):   # noeuds.agent_documentaire
+                st.warning(ligne.removeprefix("SF5 : "))
         afficher_telechargements(v, cle_bulle)
     elif v["statut"] == "export_incomplet":
         # l'état approuvé, la spécification et, le plus souvent, la copie Capella sont écrits : seule une étape de
@@ -547,6 +563,8 @@ with st.sidebar:
         "Import direct dans ce projet", key="en_place",
         help="Après votre accord, le projet est sauvegardé puis modifié directement ; dans Capella, rafraîchir (F5) "
              "ou rouvrir le projet")
+    if en_place:   # Capella garde sa session en mémoire : l'enregistrer après l'import écraserait l'import
+        st.caption(":material/warning: Avant de valider : enregistrez et fermez ce projet dans Capella.")
     chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
     if session.preference("suppression_sans_confirmation") and st.button(
@@ -762,7 +780,9 @@ if message:
     dire("user", message, dicte=dicte)
     montrer_tout_de_suite(message, dicte)
     etat = session.etat_run(run_courant) if run_courant else "inconnu"
-    if etat == "en_pause":
+    if etat == "en_pause" and session.question_d_accord(message):   # « oui ? » : ni accord, ni refus
+        dire("assistant", QUESTION_EN_PAUSE)
+    elif etat == "en_pause":
         repondre(run_courant, "accord" if session.est_accord(message) else "refus", message)
     elif etat == "termine" and session.est_politesse(message):   # « merci » : pas de nouvelle analyse
         dire("assistant", TERMINE)

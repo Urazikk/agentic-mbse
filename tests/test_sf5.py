@@ -156,6 +156,24 @@ def test_graphe_import_direct(tmp_path):
     assert res["statut"] == "exporte"
     assert len(list((tmp_path / "sortie").glob("sauvegarde_vide_*"))) == 1
     assert any("import direct" in l for l in res["journal"])
+    # marche à suivre dans Capella, aussi affichée par run.py (recette du 22/11 : rien ne la donnait)
+    assert any("F5" in l and "sans enregistrer l'ancienne session" in l for l in res["journal"])
+
+
+def test_import_direct_relecture_ko_sans_marche_a_suivre(tmp_path, monkeypatch):
+    """Relecture KO après un import direct : pas de « F5 ... puis Validate Model » parmi les étapes ratées, mais le
+    projet modifié et la sauvegarde à recopier."""
+    from orchestration import noeuds
+    from sf3.etat import Decision
+    from sf5 import export_capella
+    rap = export_capella.RapportExport(modele=str(tmp_path / "p.aird"), erreurs=["FCT-001 absente"],
+                                       sauvegarde=str(tmp_path / "sauvegarde_p"))
+    monkeypatch.setattr(export_capella, "exporter_en_place", lambda *a, **kw: rap)
+    srd = etat_drone().model_copy(update={"decisions": [Decision(iteration=1, verdict="accord")]})
+    res = noeuds.export({"etat": srd.model_dump(mode="json"), "journal": []}, tmp_path, modele=VIDE, en_place=True)
+    assert res["statut"] == "export_incomplet"
+    assert noeuds.APRES_IMPORT_DIRECT not in res["journal"]
+    assert any("relecture KO" in l and str(tmp_path / "sauvegarde_p") in l for l in res["journal"])
 
 
 # Étape 3 : la copie exportée peut-elle se rouvrir dans Capella ? (sf5/verification.py)

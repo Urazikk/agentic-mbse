@@ -92,6 +92,34 @@ def test_bouton_valider_et_exporter(tmp_path, monkeypatch):
     assert not _cles(at, "valider-")   # plus rien à valider
 
 
+def test_import_direct_dit_ce_qui_a_ete_modifie_et_quoi_faire(tmp_path, monkeypatch):
+    """Recette du 22/11 : après un import direct, la bulle disait « Copie Capella : dossier ... (déjà ouverte dans
+    Capella) », faux deux fois (ce n'est pas une copie, et Capella ne l'a pas rechargée), et ne donnait ni la
+    sauvegarde ni la marche à suivre. Avant l'accord, une consigne demande de fermer le projet dans Capella."""
+    import shutil
+    from streamlit.testing.v1 import AppTest
+    racine = pathlib.Path(__file__).resolve().parent.parent
+    projet = tmp_path / "ingenieur" / "vide"
+    shutil.copytree(racine / "cas" / "modeles" / "vide", projet)
+    monkeypatch.chdir(racine)
+    monkeypatch.setattr(session, "SORTIE", tmp_path / "sorties")
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    at.selectbox(key="llm").set_value("faux").run()
+    at.text_input(key="projet").set_value(str(projet / "empty.aird")).run()
+    at.checkbox(key="en_place").check().run()
+    assert any("enregistrez et fermez ce projet dans Capella" in c.value for c in at.caption)
+    at.selectbox(key="cas_pret").set_value("drone_s2_provisoire").run()
+    at.button(key="lancer_cas").click().run()
+    run_id = at.session_state["run_id"]
+    at.button(key=_cles(at, "valider-")[0]).click().run()
+    assert not at.exception and session.lire(run_id)["statut"] == "exporte"
+    assert any("écrit directement dans votre projet" in s.value for s in at.success)
+    infos = " ".join(i.value for i in at.info)
+    assert "sauvegarde du projet avant import direct" in infos and "F5" in infos
+    textes = " ".join(m.value for m in at.markdown)
+    assert "Votre projet modifié : dossier **vide**" in textes and "Copie Capella" not in textes
+
+
 def test_bouton_demander_une_correction(tmp_path, monkeypatch):
     at, run_id = _app_cas_pret(tmp_path, monkeypatch)
     avant = _cles(at, "valider-")
@@ -179,9 +207,28 @@ def test_accord_formule_librement_dans_le_chat(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("message, accord", [("oui ?", False), ("C'est bon ?", False), ("ok ?", False),
+                                             ("oui ？", False), ("¿ ok", False),
                                              ("Super !", True), ("Très bien.", True), ("pas bien", False)])
 def test_une_question_n_est_jamais_un_accord(message, accord):
+    """« oui ？ » (point d'interrogation pleine chasse) valait accord avant le 25/11."""
     assert session.est_accord(message) is accord
+
+
+def test_question_pendant_la_pause_ne_relance_rien(tmp_path, monkeypatch):
+    """Recette du 24/11 : « oui ? » pendant une pause relançait les deux agents et comptait un refus (au troisième,
+    le run s'arrêtait). La question n'est ni un accord ni un refus : la décision est redemandée, rien n'est relancé.
+    Une question qui demande un changement reste un refus commenté."""
+    assert session.question_d_accord("oui ?") and session.question_d_accord("C'est bon ?")
+    assert not session.question_d_accord("ok") and not session.question_d_accord("tu peux ajouter une alerte ?")
+    at, run_id = _app_cas_pret(tmp_path, monkeypatch)
+    avant = session.lire(run_id)
+    at.chat_input[0].set_value("oui ?").run()
+    assert not at.exception
+    apres = session.lire(run_id)
+    assert apres["en_pause"] and apres["refus"] == avant["refus"] == 0
+    assert apres["consommation"] == avant["consommation"]   # aucun agent rappelé
+    assert any("Rien n'a été relancé" in m.markdown[0].value for m in at.chat_message if m.markdown)
+    assert _cles(at, "valider-")   # les boutons de décision restent sous la proposition
 
 
 def test_politesse_et_heuristique_du_premier_message():
@@ -192,6 +239,37 @@ def test_politesse_et_heuristique_du_premier_message():
     cas = session.cas_depuis_message("**Contexte**\n- Le système doit voler.\n-40 °C à +60 °C en opération")
     assert cas["exigences_fournies"] == ["Le système doit voler."]
     assert "-40 °C" in cas["besoin"] and "**Contexte**" in cas["besoin"]
+
+
+@pytest.mark.parametrize("texte", [
+    "Je veux un drone de livraison de colis.\nIl doit transporter 2 kg sur 10 km.\nIl doit éviter les obstacles.",
+    "Je souhaite un drone de livraison.\nIl devra voler par vent fort.\nOn doit pouvoir le piloter à distance.",
+    "Je veux un drone de livraison de colis en ville. Il doit transporter 2 kg. Il doit éviter les obstacles."])
+def test_besoin_redige_sur_plusieurs_lignes_reste_une_consigne(texte):
+    """Recette du 24/11 : trois phrases de besoin, une par ligne (tapées ou dictées : la dictée met une phrase par
+    ligne), donnaient S2 à cause de « Il doit ». Une ligne qui commence par un pronom reprend la phrase précédente."""
+    assert session.cas_depuis_message(texte) == {"scenario": "S1", "besoin": " ".join(texte.split("\n"))}
+
+
+def test_exigences_sans_puces_restent_des_exigences():
+    """« doit », « devra », « shall », « must » (même liste que pour un document déposé) ; sujet nommé : exigence."""
+    cas = session.cas_depuis_message("Le drone doit voler 30 min.\nLe drone devra résister à la pluie.")
+    assert cas["scenario"] == "S2" and len(cas["exigences_fournies"]) == 2
+
+
+@pytest.mark.parametrize("texte, n", [
+    ("Le drone doit voler 30 min.\nIl doit résister à la pluie.\nIl doit porter 2 kg.", 3),
+    ("- Le drone doit voler 30 min.\nIl doit résister à la pluie.", 2),
+    ("On-board software shall log faults.\nThe drone shall fly 30 min.", 2)])
+def test_pronom_apres_une_exigence_reste_une_exigence(texte, n):
+    """Après une exigence, « Il doit... » en est une autre (sinon elle échappait aux contrôles des exigences
+    fournies) ; « On-board » ne commence pas par le pronom « on »."""
+    cas = session.cas_depuis_message(texte)
+    assert cas["scenario"] == "S2" and len(cas["exigences_fournies"]) == n and not cas["besoin"]
+
+
+def test_pronom_anglais_apres_un_besoin():
+    assert session.cas_depuis_message("I want a delivery drone.\nIt must fly 30 min.")["scenario"] == "S1"
 
 
 def test_run_interrompu_puis_poursuivi_et_lecture_sans_cle(tmp_path, monkeypatch):
