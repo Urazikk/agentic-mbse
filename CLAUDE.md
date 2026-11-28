@@ -70,6 +70,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Structure aussi : `DECOMPOSITION_CYCLIQUE` (parent en boucle), `SA_VIDE` (aucune fonction du Système). S2 :
   `EXIGENCE_FOURNIE_MODIFIEE` (texte d'une exigence fournie réécrit). S3 : `ELEMENT_IMPORTE_MODIFIE` (nom, texte,
   parent ou allocation d'un élément importé changés : l'export ne les applique pas), `LIEN_IMPORTE_SUPPRIME`.
+  S1 : `DECOMPOSITION_ABSENTE` (traçabilité, aucune sous-fonction du Système ; recette du 24/11, SA sur un niveau).
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
@@ -176,7 +177,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   ajoute une exigence ou une contrainte pour chaque point du besoin qu'aucune exigence fournie ne couvre (numérotée
   après la dernière fournie ; liens notés sur les seules exigences de la référence, F1 non faussé).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
-  `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
+  `prompts.CONSIGNE_NIVEAUX` ; en S1, `CONSIGNE_S1` demande la décomposition, que le besoin détaille faute d'exigence,
+  28/11, S2 inchangé ; sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
   SF3 le fait respecter, anomalie de traçabilité `FONCTION_ECHANGE` sur une fonction système « Échanger ... ») ;
   une référence sans décomposition (AIDA) est comparée aux seules fonctions principales ; fonctions appariées
   parmi celles du Système seulement (`comparateur.fonctions_comparees`). Exigence d'interface reliée aux fonctions
