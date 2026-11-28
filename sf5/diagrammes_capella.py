@@ -27,7 +27,7 @@ from urllib.parse import unquote
 from xml.sax.saxutils import quoteattr
 from lxml import etree
 from sf3.etat import EtatSRD
-from sf5.disposition import TAILLE_PORT, Disposition, vue_architecture
+from sf5.disposition import TAILLE_PORT, Disposition, etiquettes, mi_trajet, vue_architecture
 
 ACTIVATION = "CAPELLA_DIAGRAMMES"
 NOM_SAB = "[SAB] Architecture SA (Agentic MBSE)"
@@ -64,6 +64,11 @@ SDFB_PORT = f"{SDFB_FONCTION}/@borderedNodeMappings[name='SDFB_Pin']"
 SDFB_ECHANGE = f"{SDFB}/@defaultLayer/@edgeMappings[name='SDFB_Exchange']"
 IMAGES = "/org.polarsys.capella.core.sirius.analysis/description/images/"
 VERT, VERT_CLAIR = "9,92,46", "197,255,166"
+# 28/11, recette du 21/11 (D4, D5) : libellés en vert foncé. Le vert de Capella (VERT) n'a que 3,7:1 sur le bas du
+# dégradé du Système (150,177,218), sous le 4,5:1 demandé pour un texte de 8 pt ; 0,60,30 y a 5,8:1. Déclaré dans
+# customFeatures, sinon un rafraîchissement Sirius remet la couleur du mapping. Traits et bords restent en VERT.
+LIBELLE = "0,60,30"
+PERSONNALISE = "<customFeatures>labelColor</customFeatures>"
 POLICE = 'fontName="Segoe UI" fontHeight="8"'
 
 
@@ -97,6 +102,27 @@ def _xtype_capella(classe: str) -> str:
     paquet = {"SystemFunction": "ctx", "SystemComponent": "ctx", "SystemComponentPkg": "ctx", "Part": "cs",
               "FunctionInputPort": "fa", "FunctionOutputPort": "fa", "FunctionalExchange": "fa"}[classe]
     return f"org.polarsys.capella.core.data.{paquet}:{classe}"
+
+
+def _couleur_gmf(rvb: str) -> int:
+    """Couleur GMF : entier rouge + vert * 256 + bleu * 65536 (3038217 pour 9,92,46)."""
+    r, v, b = (int(c) for c in rvb.split(","))
+    return r + (v << 8) + (b << 16)
+
+
+def taille_etiquette(nom: str) -> tuple[float, float]:
+    """Taille estimée du nom d'un échange dans Capella : icône (16 pixels et un espace) puis texte en Segoe UI
+    8 pt, environ 5,6 pixels par caractère, sur une ligne."""
+    return 20 + 5.6 * len(nom), 16
+
+
+def decalage_etiquette(points: list[tuple[float, float]], centre: tuple[float, float]) -> tuple[int, int]:
+    """Position GMF du nom d'un échange (Location x, y du nœud 6001) : écart entre le centre voulu et le point à
+    mi-longueur du trajet, dans le repère du segment qui le porte (x le long du trait, y à sa perpendiculaire),
+    comme GMF le place et capellambse le relit. Sans position, Capella posait le nom sur le trait (D4)."""
+    (rx, ry), (ux, uy) = mi_trajet(points)
+    dx, dy = centre[0] - rx, centre[1] - ry
+    return round(dx * ux + dy * uy), round(dy * ux - dx * uy)
 
 
 def _gmf_bornes(x: float, y: float, l: float | None = None, h: float | None = None) -> str:
@@ -139,7 +165,8 @@ def _port_gmf(port: dict, type_noeud: str, type_etiquette: str, x: float, y: flo
             + _gmf_bornes(x, y, TAILLE_PORT, TAILLE_PORT) + "</children>")
 
 
-def _arete(e: _Ecrivain, x: dict, mapping: str, points: list[tuple[float, float]]) -> tuple[str, str]:
+def _arete(e: _Ecrivain, x: dict, mapping: str, points: list[tuple[float, float]],
+           centre: tuple[float, float] | None) -> tuple[str, str]:
     sirius = (f'<ownedDiagramElements xmi:type="diagram:DEdge" uid="{x["dedge"]}" name={_a(x["nom"])} '
               f'sourceNode="{x["source"]["dnode"]}" targetNode="{x["cible"]["dnode"]}">'
               + e.ref("target", _xtype_capella("FunctionalExchange"), x["uuid"])
@@ -147,17 +174,21 @@ def _arete(e: _Ecrivain, x: dict, mapping: str, points: list[tuple[float, float]
               + f'<ownedStyle xmi:type="diagram:EdgeStyle" uid="{nouvel_id()}" targetArrow="NoDecoration" '
               f'centered="Both" strokeColor="{VERT}">'
               f'<description xmi:type="style:EdgeStyleDescription" href={_a(mapping + "/@style")}/>'
-              f'<centerLabelStyle xmi:type="diagram:CenterLabelStyle" uid="{nouvel_id()}" labelColor="{VERT}"/>'
+              f'<centerLabelStyle xmi:type="diagram:CenterLabelStyle" uid="{nouvel_id()}" labelColor="{LIBELLE}">'
+              f'{PERSONNALISE}</centerLabelStyle>'
               f'</ownedStyle><actualMapping xmi:type="description_1:EdgeMapping" href={_a(mapping)}/>'
               '</ownedDiagramElements>')
-    etiquettes = "".join(f'<children xmi:type="notation:Node" xmi:id="{nouvel_id()}" type="{t}">'
-                         f'<layoutConstraint xmi:type="notation:Bounds" xmi:id="{nouvel_id()}"/></children>'
-                         for t in ("6001", "6002", "6003"))
+    lx, ly = decalage_etiquette(points, centre) if centre and points else (0, 0)
+    position = {"6001": (f' x="{lx}"' if lx else "") + (f' y="{ly}"' if ly else "")}   # 6001 : nom au centre
+    noms = "".join(f'<children xmi:type="notation:Node" xmi:id="{nouvel_id()}" type="{t}">'
+                   f'<layoutConstraint xmi:type="notation:Bounds" xmi:id="{nouvel_id()}"{position.get(t, "")}/>'
+                   '</children>' for t in ("6001", "6002", "6003"))
     gmf = (f'<edges xmi:type="notation:Edge" xmi:id="{nouvel_id()}" type="4001" element="{x["dedge"]}" '
-           f'source="{x["source"]["gmf"]}" target="{x["cible"]["gmf"]}">{etiquettes}'
+           f'source="{x["source"]["gmf"]}" target="{x["cible"]["gmf"]}">{noms}'
            f'<styles xmi:type="notation:ConnectorStyle" xmi:id="{nouvel_id()}" jumpLinkStatus="Above" '
            f'jumpLinkType="Tunnel"/>'
-           f'<styles xmi:type="notation:FontStyle" xmi:id="{nouvel_id()}" fontColor="3038217" {POLICE}/>'
+           f'<styles xmi:type="notation:FontStyle" xmi:id="{nouvel_id()}" fontColor="{_couleur_gmf(LIBELLE)}" '
+           f'{POLICE}/>'
            f'<bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="{nouvel_id()}" '
            f'points="{_bendpoints(points)}"/>'
            f'<sourceAnchor xmi:type="notation:IdentityAnchor" xmi:id="{nouvel_id()}" id="(0.5,0.5)"/>'
@@ -217,9 +248,11 @@ def contenu(srd: EtatSRD, m, uuids: dict[str, str]) -> dict:
                                     "fonction": x.source},
                          "cible": {"uuid": e.target.uuid, "nom": e.target.name, "classe": "FunctionInputPort",
                                    "fonction": x.cible}})
+    noms = {x["lien"].id: x["nom"] for x in echanges}   # nom du modèle (suffixé de l'ID s'il a un homonyme)
     return {"disposition": d, "cadres": cadres, "echanges": echanges,
             "paquet": m.sa.component_pkg.uuid, "racine": m.sa.root_function.uuid,
-            "noms": {f.id: f.nom for f in srd.fonctions}}
+            "noms": {f.id: f.nom for f in srd.fonctions},
+            "etiquettes": etiquettes(d, lambda x: taille_etiquette(noms.get(x.id, x.nom)), sur_le_trait=False)}
 
 
 def _ports(c: dict) -> dict[tuple[str, str], dict]:
@@ -263,9 +296,9 @@ def sab(c: dict, capella: str) -> tuple[str, str]:
                 + e.ref("target", _xtype_capella("SystemFunction"), c["uuids"][fid])
                 + e.ref("semanticElements", _xtype_capella("SystemFunction"), c["uuids"][fid])
                 + "".join(_port_sirius(e, p, SAB_PORT, p["sortants"], p["entrants"]) for p in mes_ports)
-                + f'<ownedStyle xmi:type="diagram:Square" uid="{style}" labelColor="{VERT}" borderSize="1" '
+                + f'<ownedStyle xmi:type="diagram:Square" uid="{style}" labelColor="{LIBELLE}" borderSize="1" '
                 f'borderSizeComputationExpression="1" borderColor="{VERT}" labelPosition="node" width="-1" '
-                f'height="-1" color="{VERT_CLAIR}">'
+                f'height="-1" color="{VERT_CLAIR}">{PERSONNALISE}'
                 f'<description xmi:type="style:SquareDescription" href={_a(SAB_FONCTION + "/@style")}/></ownedStyle>'
                 f'<actualMapping xmi:type="description_1:NodeMapping" href={_a(SAB_FONCTION)}/>'
                 "</ownedDiagramElements>")
@@ -278,7 +311,8 @@ def sab(c: dict, capella: str) -> tuple[str, str]:
                 f'<layoutConstraint xmi:type="notation:Bounds" xmi:id="{nouvel_id()}"/></children>'
                 + "".join(_port_gmf(p, "3001", "5001", p["position"].x - b.x, p["position"].y - b.y)
                           for p in mes_ports)
-                + f'<styles xmi:type="notation:ShapeStyle" xmi:id="{nouvel_id()}" fontColor="3038217" {POLICE}/>'
+                + f'<styles xmi:type="notation:ShapeStyle" xmi:id="{nouvel_id()}" '
+                f'fontColor="{_couleur_gmf(LIBELLE)}" {POLICE}/>'
                 + _gmf_bornes(b.x - g.x, b.y - g.y - DECALAGE_COMPARTIMENT, b.l, b.h) + "</children>")
         e.sirius.append(
             f'<ownedDiagramElements xmi:type="diagram:DNodeContainer" uid="{dnode}" name={_a(cad["nom"])}>'
@@ -327,7 +361,7 @@ def sdfb(c: dict, capella: str) -> tuple[str, str]:
             + "".join(_port_sirius(e, p, SDFB_PORT, p["sortants"], p["entrants"]) for p in mes_ports)
             + f'<ownedStyle xmi:type="diagram:FlatContainerStyle" uid="{nouvel_id()}" borderSize="1" '
             f'borderSizeComputationExpression="1" borderColor="77,137,20" backgroundStyle="GradientTopToBottom" '
-            f'backgroundColor="244,255,224" foregroundColor="{VERT_CLAIR}">'
+            f'backgroundColor="244,255,224" foregroundColor="{VERT_CLAIR}" labelColor="{LIBELLE}">{PERSONNALISE}'
             f'<description xmi:type="style:FlatContainerStyleDescription" href={_a(SDFB_FONCTION + "/@style")}/>'
             f'</ownedStyle><actualMapping xmi:type="description_1:ContainerMapping" href={_a(SDFB_FONCTION)}/>'
             "</ownedDiagramElements>")
@@ -338,8 +372,8 @@ def sdfb(c: dict, capella: str) -> tuple[str, str]:
             f'<children xmi:type="notation:Node" xmi:id="{nouvel_id()}" type="7001">'
             f'<styles xmi:type="notation:SortingStyle" xmi:id="{nouvel_id()}"/>'
             f'<styles xmi:type="notation:FilteringStyle" xmi:id="{nouvel_id()}"/></children>'
-            f'<styles xmi:type="notation:ShapeStyle" xmi:id="{nouvel_id()}" {POLICE}/>'
-            + _gmf_bornes(b.x, b.y, b.l, b.h) + "</children>")
+            f'<styles xmi:type="notation:ShapeStyle" xmi:id="{nouvel_id()}" fontColor="{_couleur_gmf(LIBELLE)}" '
+            f'{POLICE}/>' + _gmf_bornes(b.x, b.y, b.l, b.h) + "</children>")
     _aretes(e, c, SDFB_ECHANGE)
     return _diagramme(uid, e, SDFB, ("SystemFunction", c["racine"]), nouvel_id()), uid
 
@@ -347,7 +381,7 @@ def sdfb(c: dict, capella: str) -> tuple[str, str]:
 def _aretes(e: _Ecrivain, c: dict, mapping: str) -> None:
     d: Disposition = c["disposition"]
     for x in c["echanges"]:
-        sirius, gmf = _arete(e, x, mapping, d.trajets.get(x["lien"].id) or [])
+        sirius, gmf = _arete(e, x, mapping, d.trajets.get(x["lien"].id) or [], c["etiquettes"].get(x["lien"].id))
         e.sirius.append(sirius)
         e.aretes.append(gmf)
 

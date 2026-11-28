@@ -79,7 +79,7 @@ Workspace : un chemin court (`C:\Users\<nom>\capella-workspace-70`). Avec un che
 Faire une capture de l'écran après l'étape 4 et des points 2, 7 et 8, les ranger dans `docs/captures/capella/`,
 et noter le résultat de chaque ligne de la grille dans la PR ou le compte rendu d'étape.
 
-## 6. Diagrammes écrits par l'export (essai `CAPELLA_DIAGRAMMES=1`, jamais vérifiés dans Capella à ce jour)
+## 6. Diagrammes écrits par l'export (essai `CAPELLA_DIAGRAMMES=1`, recette du 21/11 : 6 points OK, D4 et D5 corrigés le 28/11, à revérifier)
 
 Contexte et choix techniques : `docs/diagrammes_capella.md`. Tant que ces 8 points ne sont pas OK, l'essai reste
 désactivé par défaut (critère 1 : le modèle doit se rouvrir sans erreur). Compter 15 minutes, sous Windows.
@@ -94,18 +94,36 @@ désactivé par défaut (critère 1 : le modèle doit se rouvrir sans erreur). C
 
 | # | Vérification dans Capella | Attendu | OK ? |
 |---|---|---|---|
-| D1 | Ouvrir `<copie>.aird` | aucune fenêtre d'erreur, **Error Log** sans exception Sirius / GMF / « unresolved proxy » | |
-| D2 | Project Explorer : le [SAB] sous System Analysis > Structure, le [SDFB] sous Root System Function | les deux diagrammes listés avec leur nom | |
-| D3 | Double-clic sur « [SAB] Architecture SA (Agentic MBSE) » | s'ouvre sans erreur ; Système au centre, acteurs à gauche (ceux qui alimentent le Système) et à droite, fonctions feuilles dans leur cadre, sans chevauchement | |
-| D4 | Échanges du [SAB] | chaque échange relie un port de sortie à un port d'entrée, tracés en équerre qui contournent les fonctions ; aucun échange en double après **F5** (Refresh) | |
-| D5 | Double-clic sur « [SDFB] Fonctions et échanges (Agentic MBSE) » | mêmes fonctions aux mêmes places, sans cadres, échanges reliés | |
-| D6 | Déplacer une fonction, enregistrer (Ctrl+S), fermer et rouvrir le diagramme | la modification est gardée, aucune erreur | |
-| D7 | Sélectionner un élément du diagramme, **Show in Project Explorer** | c'est le bon élément du modèle | |
-| D8 | Validation du modèle (Validate Model) | pas d'erreur de plus qu'avec la même copie produite sans `CAPELLA_DIAGRAMMES` | |
+| D1 | Ouvrir `<copie>.aird` | aucune fenêtre d'erreur, **Error Log** sans exception Sirius / GMF / « unresolved proxy » | OK (21/11) |
+| D2 | Project Explorer : le [SAB] sous System Analysis > Structure, le [SDFB] sous Root System Function | les deux diagrammes listés avec leur nom | OK (21/11) |
+| D3 | Double-clic sur « [SAB] Architecture SA (Agentic MBSE) » | s'ouvre sans erreur ; Système au centre, acteurs à gauche (ceux qui alimentent le Système) et à droite, fonctions feuilles dans leur cadre, sans chevauchement | OK (21/11) |
+| D4 | Échanges du [SAB] | chaque échange relie un port de sortie à un port d'entrée, tracés en équerre qui contournent les fonctions ; noms d'échanges à côté de leur trait, sans se chevaucher ni couvrir une fonction ; aucun échange en double après **F5** (Refresh) | réserve du 21/11, corrigée le 28/11 : à revérifier |
+| D5 | Double-clic sur « [SDFB] Fonctions et échanges (Agentic MBSE) » | mêmes fonctions aux mêmes places, sans cadres, échanges reliés ; libellés lisibles (vert foncé) | réserve du 21/11, corrigée le 28/11 : à revérifier |
+| D6 | Déplacer une fonction, enregistrer (Ctrl+S), fermer et rouvrir le diagramme | la modification est gardée, aucune erreur | OK (21/11) |
+| D7 | Sélectionner un élément du diagramme, **Show in Project Explorer** | c'est le bon élément du modèle | OK (21/11) |
+| D8 | Validation du modèle (Validate Model) | pas d'erreur de plus qu'avec la même copie produite sans `CAPELLA_DIAGRAMMES` | OK (21/11) |
 
 À noter si D3 à D5 montrent des écarts de quelques pixels (fonctions décalées vers le bas dans leur cadre) : c'est
 l'en-tête du cadre, estimé à 20 pixels (`DECALAGE_COMPARTIMENT` de `sf5/diagrammes_capella.py`), à ajuster.
-Noms d'échanges qui se chevauchent : Capella place lui-même les étiquettes au milieu du trait.
+
+Résultat du 21/11 (recette Windows, Capella 7.0.1) : D1, D2, D3, D6, D7 et D8 OK. Deux réserves, corrigées le 28/11 :
+- D4 : noms d'échanges qui se chevauchent. L'export n'écrivait aucune position de nom : Capella posait chaque nom
+  sur le trait, au milieu du trajet (estimation sur la géométrie calculée : drone S2 1 paire de noms superposés et 1
+  nom sur une fonction, IFE 19 paires et 8 noms sur une fonction). Désormais chaque nom est posé à côté de son trait,
+  à une place libre, et sa position est écrite dans le nœud GMF 6001 de l'échange (écart au milieu du trajet dans le
+  repère du segment, relu par capellambse à 2 pixels près ; 0 paire et 0 nom sur une fonction pour le drone et IFE).
+- D5 : contraste insuffisant. Les libellés (noms d'échanges et de fonctions) passent du vert de Capella 9,92,46
+  (3,7:1 sur le bas du dégradé du Système) au vert foncé 0,60,30 (5,8:1 au pire, 10,9:1 sur une fonction), déclaré
+  dans les `customFeatures` du style pour qu'un rafraîchissement Sirius ne remette pas la couleur du mapping. Traits
+  et bords gardent le vert de Capella.
+
+À revérifier dans Capella (D4, D5), avec la copie du drone et, si possible, une copie IFE (`cas/references/ife_sa.json`
+exporté vers le modèle vide) : noms à côté de leur trait et non superposés à l'ouverture, puis après **F5** (Refresh)
+et après déplacement d'une fonction (D6) ; libellés en vert foncé, gardés après **F5**. La position des noms suppose
+que Capella place le nom comme capellambse le relit (point à mi-longueur du trajet, écart tourné avec le segment) :
+un nom décalé ou retourné de l'autre côté du trait est à noter avec une capture. La taille des noms est estimée
+(Segoe UI 8 pt, icône comprise) : un nom à peine plus long que prévu peut toucher son voisin.
+
 Si tout est OK : passer la valeur par défaut de `actif()` à activé, mettre à jour CLAUDE.md et ranger les captures
 dans `docs/captures/capella/` (`diagramme_sab.png`, `diagramme_sdfb.png`). Sinon : copier l'Error Log et le `.aird`
 de la copie dans le compte rendu, l'essai reste désactivé.

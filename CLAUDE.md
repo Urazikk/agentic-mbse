@@ -108,9 +108,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   défaut (`CAPELLA_DIAGRAMMES=1`) : `sf5/diagrammes_capella.py` écrit dans la **copie** seulement un « [SAB]
   Architecture SA (Agentic MBSE) » et un « [SDFB] Fonctions et échanges (Agentic MBSE) » natifs (XML Sirius/GMF
   calqué sur le modèle test7_0 de capellambse, mappings de `context.odesign`), remplacés à chaque export ; défaut
-  détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Relus et dessinés par capellambse,
-  **jamais ouverts dans le vrai Capella** : 8 points à vérifier sous Windows (`docs/verification_capella.md`
-  section 6) avant de l'activer par défaut.
+  détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Recette Windows du 21/11 dans Capella
+  7.0.1 (`docs/verification_capella.md` section 6) : 6 points sur 8 OK, réserves D4 (noms d'échanges superposés) et
+  D5 (contraste) corrigées le 28/11, à revérifier dans Capella avant de l'activer par défaut. 28/11 : nom de chaque
+  échange posé à une place libre (`disposition.etiquettes`, partagée avec les images : candidats le long du trajet,
+  retenu celui qui recouvre le moins fonctions, ports, autres noms et son propre trait, puis le moins traversé) et
+  écrit en position GMF du nœud 6001 (`decalage_etiquette` : écart au point à mi-longueur du trajet, dans le repère
+  du segment, comme capellambse le relit ; avant, aucune position : nom sur le trait, IFE 19 paires superposées et 8
+  noms sur une fonction, drone 1 et 1) ; écart entre colonnes d'après le nom d'échange le plus long (110 à 240) ;
+  libellés en vert foncé 0,60,30 (`LIBELLE` : 5,8:1 sur le bas du dégradé du Système contre 3,7:1 pour le vert de
+  Capella) déclarés dans `<customFeatures>labelColor</customFeatures>` pour qu'un rafraîchissement Sirius les garde.
   Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
   Noms de fichiers encodés en URL dans le `.aird` (« In-Flight%20Entertainment%20System.capella ») gérés à la copie.
   Reprise S3 : fonction importée devenue mère désallouée, échange importé rebranché (nouveau port, l'ancien reste
@@ -380,7 +387,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (447 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (454 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

@@ -7,20 +7,23 @@ Sans dépendance (ni Graphviz ni ELK : aucun outil externe à installer, aucun a
 - les acteurs qui fournissent surtout des entrées au Système sont à gauche, les autres à droite ; leurs
   fonctions sont empilées dans leur cadre, ordonnées comme les fonctions du Système qu'elles touchent ;
 - chaque échange part d'un port de sortie sur le côté de la fonction source tourné vers la cible et arrive sur
-  un port d'entrée de la cible ; les ports d'un même côté sont répartis le long du côté, sans se chevaucher.
+  un port d'entrée de la cible ; les ports d'un même côté sont répartis le long du côté, sans se chevaucher ;
+- le nom de chaque échange est posé le long de son trajet, à une place libre (etiquettes()).
 Coordonnées en pixels, origine en haut à gauche (comme GMF dans le .aird et SVG).
 """
 from __future__ import annotations
 import itertools
 import math
 import textwrap
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from sf3.etat import SYSTEME
 
 LARGEUR_BOITE = 170
 LIGNES_MAX = 3            # lignes du nom d'une fonction ; au-delà, nom tronqué (« … »)
 CARACTERES_LIGNE = 24
-ECART_X = 110             # entre deux colonnes de fonctions : place pour le nom des échanges
+ECART_X = 110             # entre deux colonnes de fonctions, au moins : place pour le nom des échanges
+ECART_X_MAX = 240         # 28/11 : écart élargi d'après le nom d'échange le plus long, jusqu'à ce plafond
 ECART_Y = 36
 MARGE = 30                # entre le bord d'un cadre et ses fonctions
 ENTETE = 30               # bandeau du nom du cadre (Système, acteur)
@@ -92,6 +95,11 @@ class Disposition:
     trajets: dict[str, list[tuple[float, float]]] = field(default_factory=dict)   # lien -> points (absolus)
     largeur: float = 0
     hauteur: float = 0
+
+
+def largeur_nom(nom: str) -> float:
+    """Largeur estimée du nom d'un échange dans les images (11 pixels, une ligne)."""
+    return 6.8 * len(nom) + 10
 
 
 def lignes_nom(nom: str) -> list[str]:
@@ -178,6 +186,8 @@ def disposer(groupes: list[tuple[str, bool, list[tuple[str, str]]]], liens: list
         voisins[x.cible].add(x.source)
 
     systeme = next((g for g in groupes if g[1]), None)
+    # 28/11 : avec 110 pixels, un nom de plus de 14 caractères débordait sur les fonctions voisines
+    ecart_x = min(ECART_X_MAX, max(ECART_X, 20 + max((largeur_nom(x.nom) for x in d.liens), default=0)))
     # Système : colonnes par couches
     if systeme:
         ids = [f for f, _ in systeme[2]]
@@ -192,7 +202,7 @@ def disposer(groupes: list[tuple[str, bool, list[tuple[str, str]]]], liens: list
         h_col = [len(c) * hb + (len(c) - 1) * ECART_Y for c in colonnes]
         interieur_h = max(h_col, default=0)
         cadre = Cadre(systeme[0], True, ids)
-        cadre.l = 2 * MARGE + len(colonnes) * LARGEUR_BOITE + (len(colonnes) - 1) * ECART_X
+        cadre.l = 2 * MARGE + len(colonnes) * LARGEUR_BOITE + (len(colonnes) - 1) * ecart_x
         cadre.h = ENTETE + 2 * MARGE + interieur_h
         cadre.l = max(cadre.l, 2 * MARGE + LARGEUR_BOITE)
         cadre.h = max(cadre.h, ENTETE + 2 * MARGE + 50)
@@ -200,7 +210,7 @@ def disposer(groupes: list[tuple[str, bool, list[tuple[str, str]]]], liens: list
             y0 = ENTETE + MARGE + (interieur_h - hc) / 2
             for i, f in enumerate(col):
                 b = d.boites[f]
-                b.x = MARGE + c * (LARGEUR_BOITE + ECART_X)    # relatif au cadre, rendu absolu plus bas
+                b.x = MARGE + c * (LARGEUR_BOITE + ecart_x)    # relatif au cadre, rendu absolu plus bas
                 b.y = y0 + i * (hb + ECART_Y)
         systeme_cadre = cadre
     else:
@@ -375,6 +385,95 @@ def _tracer(d: Disposition) -> None:
                 trajet = [a, (xa, a[1]), (xa, y), (xb, y), (xb, b[1]), b]
                 break
         d.trajets[x.id] = trajet or [a, b]
+
+
+def trajet(d: Disposition, x: Lien) -> list[tuple[float, float]]:
+    return d.trajets.get(x.id) or [d.ports[(x.id, "out")].centre, d.ports[(x.id, "in")].centre]
+
+
+def _recouvrement(r: tuple[float, float, float, float], o: tuple[float, float, float, float]) -> float:
+    return max(0, min(r[2], o[2]) - max(r[0], o[0])) * max(0, min(r[3], o[3]) - max(r[1], o[1]))
+
+
+def _traversee(p: tuple[float, float], q: tuple[float, float], r: tuple[float, float, float, float]) -> float:
+    """Longueur du segment pq à l'intérieur du rectangle r (découpage de Liang et Barsky)."""
+    if max(p[0], q[0]) <= r[0] or min(p[0], q[0]) >= r[2] or max(p[1], q[1]) <= r[1] or min(p[1], q[1]) >= r[3]:
+        return 0
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    t0, t1 = 0.0, 1.0
+    for a, b in ((-dx, p[0] - r[0]), (dx, r[2] - p[0]), (-dy, p[1] - r[1]), (dy, r[3] - p[1])):
+        if a:
+            t0, t1 = (max(t0, b / a), t1) if a < 0 else (t0, min(t1, b / a))
+    return max(0.0, t1 - t0) * math.hypot(dx, dy)
+
+
+def etiquettes(d: Disposition, taille: Callable[[Lien], tuple[float, float]], sur_le_trait: bool = True
+               ) -> dict[str, tuple[float, float]]:
+    """Centre du nom de chaque échange (taille : largeur et hauteur du nom), les trajets courts d'abord (moins de
+    places). Candidats le long du trajet (segments horizontaux d'abord, du plus long au plus court ; milieu, tiers,
+    bouts, nom aligné sur le début ou la fin du segment), sur le trait si sur_le_trait (images : nom sur fond blanc),
+    puis de part et d'autre (diagrammes Capella : nom sans fond, jamais sur le trait), en dernier recours une ligne
+    plus loin. Retenu : celui qui recouvre le moins (fonctions, ports, en-têtes des cadres, noms déjà placés, son
+    propre trajet, hors de la vue), puis le plus près du trait, puis que les traits des autres échanges traversent le
+    moins ; à égalité, le premier. 28/11 : avant, le nom retombait sur le premier candidat, posé sur une fonction, et
+    Capella le posait sur le trait (recette du 21/11, D4)."""
+    occupees = [(b.x - 2, b.y - 2, b.x + b.l + 2, b.y + b.h + 2) for b in d.boites.values()]
+    occupees += [(p.x, p.y, p.x + TAILLE_PORT, p.y + TAILLE_PORT) for p in d.ports.values()]
+    occupees += [(c.x, c.y, c.x + c.l, c.y + ENTETE) for c in d.cadres]
+    traits = [(x.id, s) for x in d.liens for s in itertools.pairwise(trajet(d, x))]
+    places: dict[str, tuple[float, float]] = {}
+    for x in sorted(d.liens, key=lambda x: sum(math.dist(*s) for s in itertools.pairwise(trajet(d, x)))):
+        demi_l, demi_h = (v / 2 for v in taille(x))
+        points = trajet(d, x)
+        segments = sorted((s for s in itertools.pairwise(points) if math.dist(*s) >= 1),
+                          key=lambda s: (abs(s[0][1] - s[1][1]) >= 1, -math.dist(*s)))
+        candidats = []
+        for a, b in segments:
+            n = math.dist(a, b)
+            ux, uy = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+            demi_n = demi_l * abs(uy) + demi_h * abs(ux)   # demi-épaisseur du nom, perpendiculairement au trait
+            pres = demi_n + 3                               # nom à 3 pixels du trait
+            rangs = (-pres, pres)                           # puis, sur un trait horizontal, une ligne plus loin
+            rangs += (-pres - 2 * demi_h - 2, pres + 2 * demi_h + 2) if uy == 0 else ()
+            # nom aligné sur le début ou la fin du segment, sans toucher le port d'une extrémité du trajet
+            bout = (demi_l * abs(ux) + demi_h * abs(uy) + TAILLE_PORT / 2 + 4) / n
+            for t in (0.5, 0.3, 0.7, 0.15, 0.85, bout, 1 - bout):
+                cx, cy = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                for ecart in ((0,) if sur_le_trait else ()) + rangs:
+                    candidats.append(((cx - ecart * uy, cy + ecart * ux), (a, b), abs(ecart) > pres))
+        meilleur, cout_min = points[0], (math.inf, True, math.inf)
+        for c, porteur, eloigne in candidats:
+            r = (c[0] - demi_l, c[1] - demi_h, c[0] + demi_l, c[1] + demi_h)
+            recouvre = (max(0, -r[0]) + max(0, r[2] - d.largeur)) * demi_h + \
+                (max(0, -r[1]) + max(0, r[3] - d.hauteur)) * demi_l   # hors de la vue
+            recouvre += sum(_recouvrement(r, o) for o in occupees)
+            # nom barré par son propre trajet (ailleurs que le segment qui le porte) : compté comme un recouvrement
+            recouvre += 2 * demi_h * sum(_traversee(*s, r) for s in itertools.pairwise(points) if s != porteur)
+            recouvre = round(recouvre, 1)   # sans le bruit des calculs en virgule flottante
+            if recouvre > cout_min[0]:
+                continue
+            cout = (recouvre, eloigne, round(sum(_traversee(*s, r) for i, s in traits if i != x.id), 1))
+            if cout < cout_min:
+                meilleur, cout_min = c, cout
+                if cout == (0, False, 0):
+                    break
+        places[x.id] = meilleur
+        occupees.append((meilleur[0] - demi_l - 2, meilleur[1] - demi_h - 2, meilleur[0] + demi_l + 2,
+                         meilleur[1] + demi_h + 2))
+    return places
+
+
+def mi_trajet(points: list[tuple[float, float]]) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Point à mi-longueur d'un trajet et direction (unitaire) du segment qui le porte : point de référence du nom
+    d'un échange dans GMF (comme capellambse le relit)."""
+    reste = sum(math.dist(p, q) for p, q in itertools.pairwise(points)) / 2
+    for p, q in itertools.pairwise(points):
+        n = math.dist(p, q)
+        if n > 0 and reste <= n:
+            u = ((q[0] - p[0]) / n, (q[1] - p[1]) / n)
+            return (p[0] + u[0] * reste, p[1] + u[1] * reste), u
+        reste -= n
+    return points[0], (1.0, 0.0)
 
 
 def _groupes(srd, ids: list[str]) -> list[tuple[str, bool, list[tuple[str, str]]]]:
