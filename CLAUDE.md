@@ -358,7 +358,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   artefact `sorties`.
 - Livraison au tuteur Thales (07/11, version 1.0.0, `sf8.VERSION`, affichée par le diagnostic) : `docs/livraison_tuteur.md`,
   `docs/questionnaire_tuteur.docx` (généré par `docs/questionnaire_tuteur.py`), `docs/notes_version_1.0.md`. Rapport d'usage anonyme (`sf8/rapport_usage.py`,
-  `python -m sf8.rapport_usage`, encart « Rapport d'usage pour l'équipe » de la barre latérale) : par analyse, durées
+  `python -m sf8.rapport_usage`, encart « Rapport d'usage pour l'équipe » de la barre latérale ; 28/11 : téléchargement
+  sans réexécution de la page, fichier daté, heure de préparation affichée, statut `en_pause`/`interrompu` au lieu
+  du « en_cours » du graphe, `rapport_usage.FINAUX`) : par analyse, durées
   de travail des agents et de relecture humaine (intervalles de l'historique LangGraph partant de la pause humaine),
   corrections, refus, réparations, anomalies restantes (codes), taille du modèle, appels et tokens, validation
   Capella ; aucun contenu (besoin, titre, noms, textes, chemins), commentaires des refus seulement sur option ;

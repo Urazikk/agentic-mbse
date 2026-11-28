@@ -16,6 +16,7 @@ sa conversation enregistrée (sorties/reprise/<id>_conversation.json), sans rapp
 """
 from __future__ import annotations
 import base64
+import datetime
 import json
 import os
 import pathlib
@@ -511,10 +512,17 @@ def rapport_usage() -> None:
             r = rapport_usage_module.rapport(commentaires=commentaires)
             st.session_state.rapport_usage = json.dumps(r, indent=2, ensure_ascii=False)
             st.session_state.rapport_usage_resume = rapport_usage_module.en_markdown(r)
+            st.session_state.rapport_usage_date = datetime.datetime.now()
         if st.session_state.get("rapport_usage"):
-            st.download_button("Télécharger le rapport (JSON)", st.session_state.rapport_usage,
-                               file_name="rapport_usage_agentic_mbse.json", mime="application/json",
-                               key="rapport_telecharger", icon=":material/download:")
+            prepare = st.session_state.get("rapport_usage_date") or datetime.datetime.now()
+            st.caption(f"Préparé le {prepare:%d/%m à %H:%M} ; « Préparer le rapport » de nouveau après d'autres "
+                       "analyses.")
+            # recette du 24/11 : téléchargement non confirmé. Clic sans réexécution de la page (comme les autres
+            # téléchargements : sinon un run interrompu pouvait repartir), nom daté (pas de « (1) » sous Windows)
+            st.download_button("Télécharger le rapport (JSON)", st.session_state.rapport_usage.encode("utf-8"),
+                               file_name=f"rapport_usage_agentic_mbse_{prepare:%Y%m%d_%H%M}.json",
+                               mime="application/json", on_click="ignore", key="rapport_telecharger",
+                               icon=":material/download:")
             with st.popover("Voir ce qui sera envoyé"):
                 st.markdown(st.session_state.rapport_usage_resume)
 

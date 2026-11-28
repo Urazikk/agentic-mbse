@@ -78,6 +78,21 @@ def test_encart_interface(tmp_path, monkeypatch):
     envoye = at.session_state["rapport_usage"]
     assert '"analyses_llm_reel": 0' in envoye and BESOIN not in envoye
     assert at.session_state["rapport_usage_resume"].startswith("# Rapport d'usage Agentic MBSE")
+    # recette du 24/11 (téléchargement non confirmé) : clic sans réexécution de la page, nom daté, JSON lisible
+    bouton = at.sidebar.get("download_button")[0].proto
+    assert bouton.label == "Télécharger le rapport (JSON)" and bouton.ignore_rerun
+    assert json.loads(envoye)["synthese"]["analyses"] == 2
+    assert any("Préparé le" in c.value for c in at.sidebar.caption)
+
+
+def test_analyse_en_pause_dite_en_pause(tmp_path):
+    """Le graphe dit « en_cours » tant qu'une analyse n'est pas finie : le rapport disait « en_cours » pour une
+    analyse qui attend la décision de l'ingénieur."""
+    cas = {"scenario": "S2", "besoin": BESOIN, "exigences_fournies": [EXIGENCE]}
+    en_pause = session.lancer(cas, "faux", sortie=tmp_path)
+    assert rapport_usage.rapport(tmp_path)["analyses"][0]["statut"] == "en_pause"
+    session.decider(en_pause, "accord", sortie=tmp_path)
+    assert rapport_usage.rapport(tmp_path)["analyses"][0]["statut"] == "exporte"
 
 
 def test_avertissement_donnees_sortantes(tmp_path, monkeypatch):
