@@ -5,8 +5,8 @@ système ARCADIA (capacités, fonctions, échanges, chaînes) et relient chaque 
 relisez et validez : vous obtenez une spécification Word et une copie de modèle Capella. Rien n'est écrit sans
 votre accord.
 
-**Ce qu'il faut.** Un PC Windows 10 ou 11, ou un Mac récent ; une connexion Internet ; environ 15 minutes la
-première fois ; aucun droit administrateur. **Python 3.12** s'il n'est pas déjà installé :
+**Ce qu'il faut.** Un PC Windows 10 ou 11, ou un Mac récent (lanceur Mac pas encore essayé sur un vrai Mac) ; une
+connexion Internet ; environ 15 minutes la première fois. **Python 3.12** s'il n'est pas déjà installé :
 Windows https://www.python.org/downloads/windows/ (cocher **« Add python.exe to PATH »** au début de
 l'installation), Mac https://www.python.org/downloads/macos/ (installateur officiel).
 
@@ -36,8 +36,8 @@ Mistral**, connectez-vous (compte gratuit), choisissez l'offre gratuite « Exper
 **API Keys** > **Create new key**. Copiez la clé (Mistral ne la montre qu'une fois), collez-la dans le champ, puis
 **Tester et enregistrer**. Un petit appel de test est fait ; si Mistral répond, la clé est enregistrée sur votre
 poste (fichier `.env` du dossier) et n'est envoyée qu'à Mistral. Sans clé, **Continuer sans clé (faux LLM)** fait
-découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus tard : panneau de gauche,
-**Changer de clé**.
+découvrir l'outil avec des réponses enregistrées. Pour saisir la clé plus tard : panneau de gauche,
+**Configurer la clé API** (**Changer de clé** une fois une clé enregistrée).
 
 ![Capture : encart Configurer l'accès au LLM, puis message Clé testée et enregistrée](fiche_prise_en_main/etape3_cle.png)
 
@@ -57,9 +57,11 @@ découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus t
 
 3. L'outil répond « J'ai compris : 5 exigences, scénario S2. » ; les agents travaillent 1 à 3 minutes. Relisez
    la proposition : chiffres clés, anomalies détectées, onglets **Schéma**, **Fonctions**, **Exigences**...
-4. **Valider et exporter**, ou **Demander une correction** en décrivant ce qui ne va pas (les agents reprennent).
-5. Après l'export : **Télécharger specification.docx** (la spécification Word) et **Télécharger la copie Capella
-   (.zip)** (à ouvrir dans Capella 7.0 avec l'add-on Requirements).
+4. **Valider et exporter**, ou **Demander une correction** : décrire ce qui ne va pas dans **Ce qu'il faut
+   corriger**, puis **Envoyer la correction** (les agents reprennent).
+5. Après l'export : **Télécharger la spécification (Word)** et **Télécharger la copie Capella (.zip)** (le reste
+   dans **Autres fichiers**). Dans Capella 7.0.1 avec l'add-on Requirements Viewpoint 0.14.0 : **File** >
+   **Import** > **General** > **Existing Projects into Workspace** > **Select archive file**, choisir le zip.
 
 ![Capture : proposition à valider, boutons Valider et exporter et Demander une correction](fiche_prise_en_main/etape4_proposition.png)
 ![Capture : export réussi et boutons de téléchargement](fiche_prise_en_main/etape4_export.png)
@@ -73,10 +75,14 @@ découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus t
   Vidéo `capsule_projet_capella.mp4`.
 - **Commandes du chat** : `/aide` liste les commandes ; `/sa` montre le rôle et les consignes de l'agent SA ;
   `/sa ajoute : <consigne>` lui ajoute une consigne. Vidéo `capsule_commandes.mp4`.
-- **Historique** : panneau de gauche, vos analyses récentes ; un clic en rouvre une, **Nouvelle analyse** en
-  commence une autre ; renommer ou supprimer dans **Cette analyse**. Vidéo `capsule_historique.mp4`.
-- Vidéos (dossier `docs/videos/`) : `agentic_mbse_presentation.mp4` (présentation et démarrage, 1 min 30) et
-  `capsule_cle_api.mp4` (clé API).
+- **Import direct dans votre projet** : chemin du `.aird` dans **Ou votre projet Capella (.aird)**, case **Import
+  direct dans ce projet** ; enregistrez et fermez d'abord le projet dans Capella. Après votre accord, il est
+  sauvegardé puis modifié ; suivez la marche à suivre affichée (F5, rouvrir le `.aird`, Validate Model).
+- **Historique** : panneau de gauche ; un clic rouvre une analyse, **Nouvelle analyse** en commence une autre ;
+  renommer ou supprimer dans **Cette analyse**, ou corbeille au survol. Vidéo `capsule_historique.mp4`.
+- **Dictée** (micro) : l'audio part chez Mistral quel que soit le LLM choisi, même local : rien de confidentiel.
+- Vidéos (`docs/videos/`, tournées le 16/10, quelques boutons ont changé) : `agentic_mbse_presentation_musique.mp4`
+  (présentation et démarrage, 1 min 42, avec musique), `capsule_cle_api.mp4` (clé API).
 
 ## En cas de problème
 

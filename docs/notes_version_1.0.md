@@ -1,11 +1,14 @@
 # Agentic MBSE 1.0.0 : notes de version
 
-Version livrée au tuteur Thales (novembre 2026). Elle s'affiche en première ligne de `python -m sf8.diagnostic`.
+Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 ; pas encore remise. Le tag
+`v1.0.0` sera créé à la remise. La version s'affiche en première ligne du diagnostic
+(`.venv\Scripts\python -m sf8.diagnostic`, Mac : `.venv/bin/python -m sf8.diagnostic`).
 
-## Ce que fait la version 1.0
+## Ce que fait la version 1.0.0
 
 - **Trois entrées** : un besoin seul (S1), des exigences tapées, collées ou dans un document PDF ou Word (S2), un
-  modèle SA Capella à compléter, déposé dans le chat (S3).
+  modèle SA Capella à compléter, déposé dans le chat (S3). En S1, la SA reste parfois sur un seul niveau de
+  fonctions (limite connue, ci-dessous).
 - **Trois agents** sous un graphe LangGraph déterministe : agent SA (capacités, fonctions sur deux niveaux,
   échanges, chaînes, allocation), agent Exigences (liens vers la fonction source, contraintes), agent documentaire
   (spécification).
@@ -14,22 +17,50 @@ Version livrée au tuteur Thales (novembre 2026). Elle s'affiche en première li
 - **Export par le code** (capellambse) dans une copie du modèle, validée par les règles de Capella (`capellac`,
   Windows) ; import direct dans le projet de l'ingénieur seulement sur demande, après sauvegarde.
 - **Spécification système** en Markdown et Word, avec matrice de traçabilité et schémas de la SA en images.
-- **Clés en main** : lanceurs double-clic (Windows, macOS), clé API saisie et testée dans l'interface, fiche de
-  prise en main, vidéo.
-- **Dans le chat** : commandes `/aide`, `/sa`, `/exigences`, `/documentaire` ; historique des analyses ; dictée.
+- **Clés en main** : lanceurs double-clic (Windows ; le lanceur macOS n'a pas encore été essayé sur un vrai Mac),
+  clé API saisie et testée dans l'interface, fiche de prise en main, vidéo.
+- **Dans le chat** : commandes `/aide`, `/sa`, `/exigences`, `/documentaire` ; historique des analyses ; dictée
+  (transcrite chez Mistral).
 - **Suivi** : consommation et limite de l'offre du LLM ; rapport d'usage anonyme à renvoyer à l'équipe.
 
 ## Nouveautés de la livraison au tuteur
 
-- Rapport d'usage (`python -m sf8.rapport_usage`, ou barre latérale de l'interface) : durées de travail des agents
-  et de relecture par l'ingénieur, corrections, anomalies restantes, validation Capella, sans aucun contenu.
+- Rapport d'usage (barre latérale de l'interface, « Télécharger le rapport (JSON) » ; en secours
+  `python -m sf8.rapport_usage`) : durées de travail des agents et de relecture par l'ingénieur, corrections,
+  anomalies restantes, validation Capella, sans aucun contenu.
 - Avertissement dans l'interface : avec un LLM distant, le texte saisi sort du poste ; LLM local conseillé pour
   des données internes.
 - Interface joignable depuis ce poste seulement (audit du 08/11), dépendances à jour des correctifs de sécurité
   disponibles.
 - Note de livraison (`docs/livraison_tuteur.md`) et questionnaire de retour (`docs/questionnaire_tuteur.docx`).
 
+## Corrigé pendant la recette Windows (17 au 28/11)
+
+- Cahier AIDA déposé en PDF ou en Word : les 27 exigences sont reconnues en entier (3 étaient coupées en PDF).
+- « oui ? » pendant une pause : ni accord ni refus ; la décision est redemandée sans relancer les agents.
+- Besoin rédigé une phrase par ligne (« Il doit ... ») : reconnu comme un besoin (S1), plus comme des exigences.
+- S3 : un nom déjà porté par un élément voisin est suffixé de l'identifiant (règle Capella I_19 : 7 échanges
+  homonymes sur IFE) ; repris dans la spécification.
+- Spécification Word : caractères interdits retirés ; un échec du Word est signalé, l'export et le Markdown restent.
+- Import direct : consigne d'enregistrer et fermer le projet dans Capella avant l'accord ; réponse « Votre projet
+  modifié » avec la sauvegarde et la marche à suivre dans Capella (F5, fermer et rouvrir le `.aird`, recharger sans
+  enregistrer l'ancienne session, Validate Model).
+
+## Constaté en recette Windows
+
+| Essai | Résultat | Date |
+|---|---|---|
+| Installation par double-clic (SmartScreen : « Exécuter quand même ») | OK | 17-28/11 |
+| Clé API saisie et testée dans l'interface | OK | 17-28/11 |
+| S2, cahier AIDA déposé en PDF puis en Word | 27 exigences sur 27 | après le 25/11 |
+| Validation par les règles de Capella 7.0.1, avec et sans diagrammes | 0 erreur, 38 avertissements | 24/11 |
+| Diagrammes natifs (essai) : points de vérification D1 à D8 | 6 sur 8 (D4 libellés superposés, D5 contraste) | 17-28/11 |
+| S3, projet IFE déposé | aucun doublon de nom, aucune erreur Capella nouvelle | 28/11 |
+| Import direct dans un projet | sauvegarde créée, messages et marche à suivre corrects | 17-28/11 |
+
 ## Chiffres de référence (codestral, offre gratuite Mistral)
+
+Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refaits sur cette version.
 
 | Mesure | Résultat | Date |
 |---|---|---|
@@ -38,13 +69,21 @@ Version livrée au tuteur Thales (novembre 2026). Elle s'affiche en première li
 | Copies acceptées par les règles de Capella (Drone S2) | 5 / 5, 0 erreur | 15/10 |
 | Durée d'une analyse S2 jusqu'à la validation Capella | 79 à 122 s | 15/10 |
 | F1 des fonctions, SA générée depuis les exigences (AIDA S2) | 0,50 | 06/10 |
-| Tests automatiques sans réseau | 427 | 08/11 |
+| F1 des fonctions, SA générée depuis le besoin seul (AIDA S1) | 0,32 | 06/10 |
+| Tests automatiques sans réseau | 447 | 28/11 |
 
 ## Limites connues
 
-- Couche SA seulement ; qualité de la SA générée seule encore éloignée d'une SA d'expert (F1 0,50).
-- Import et validation automatiques dans Capella sous Windows seulement.
+- Couche SA seulement ; qualité de la SA générée seule encore éloignée d'une SA d'expert (F1 0,50 depuis les
+  exigences, 0,32 depuis le besoin seul).
+- S1 : SA parfois sur un seul niveau de fonctions au dernier essai ; correction en cours, pas dans la 1.0.0.
+- Import et validation automatiques dans Capella sous Windows seulement ; lanceur macOS pas encore essayé sur un
+  vrai Mac.
+- Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main.
 - Projet lié à une bibliothèque Capella : refusé avec un message clair, pas encore pris en charge.
-- Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`).
+- Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`) : D4 et D5 en cours de
+  correction.
 - En S3, l'agent modifie parfois des éléments importés : signalé, jamais appliqué à l'export.
+- Dictée : l'audio part chez Mistral (transcription Voxtral) même avec le LLM local `ollama-qwen` ; l'interface ne le
+  signale pas encore.
 - Offre gratuite Mistral : 1 appel par seconde, quota mensuel ; noms des en-têtes de limite de Mistral à confirmer.

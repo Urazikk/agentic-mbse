@@ -357,7 +357,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
 - Livraison au tuteur Thales (07/11, version 1.0.0, `sf8.VERSION`, affichée par le diagnostic) : `docs/livraison_tuteur.md`,
-  `docs/questionnaire_tuteur.docx` (généré par `docs/questionnaire_tuteur.py`), `docs/notes_version_1.0.md`. Rapport d'usage anonyme (`sf8/rapport_usage.py`,
+  `docs/questionnaire_tuteur.docx` (généré par `docs/questionnaire_tuteur.py` : A4, case « non essayé », confiance,
+  relecture et corrections par analyse, rapport d'usage joint), `docs/notes_version_1.0.md`. Documents remis mis à jour
+  après la recette Windows (28/11 : import direct, dictée qui part chez Mistral même avec `ollama-qwen`, S1 sur deux
+  niveaux demandé et contrôlé, chiffres datés ; captures `docs/fiche_prise_en_main/etape4_*.png` refaites ; PDF de la
+  note par pandoc (docx) puis LibreOffice, PDF de la fiche par Chromium). Rapport d'usage anonyme (`sf8/rapport_usage.py`,
   `python -m sf8.rapport_usage`, encart « Rapport d'usage pour l'équipe » de la barre latérale ; 28/11 : téléchargement
   sans réexécution de la page, fichier daté, heure de préparation affichée, statut `en_pause`/`interrompu` au lieu
   du « en_cours » du graphe, `rapport_usage.FINAUX`) : par analyse, durées
@@ -380,7 +384,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 
 ## Prochaine étape (chemin critique)
 Livrer la version 1.0.0 au tuteur Thales pour recueillir des données d'usage réelles (rapport d'usage, questionnaire,
-retours avant le 30/11) et s'en servir à la soutenance finale du **16/12**. Avant la livraison : séance
+retours demandés avant le 07/12) et s'en servir à la soutenance finale du **16/12**. Avant la livraison : séance
 `docs/seance_validation.md` (critère 4 par un tiers, régression `capellac` depuis le 15/10, diagrammes natifs, en-têtes
 de quota Mistral, benchmark sur le code actuel), puis tag `v1.0.0` et release GitHub. Ensuite : qualité de la SA
 générée seule (F1 fonctions 0,50, seuil à fixer avec le tuteur), modifications d'éléments importés en S3.
