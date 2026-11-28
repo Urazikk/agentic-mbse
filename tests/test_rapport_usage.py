@@ -109,3 +109,21 @@ def test_avertissement_donnees_sortantes(tmp_path, monkeypatch):
     assert avis()
     at.sidebar.selectbox(key="llm").set_value("ollama-qwen").run()
     assert not avis() and not at.exception
+
+
+def test_dictee_signalee_avec_un_llm_local(tmp_path, monkeypatch):
+    """Recette du 28/11 (point 12) : avec `ollama-qwen`, la note disait « rien ne sort du poste », mais la dictée part
+    chez Mistral (Voxtral) quel que soit le LLM. L'interface le dit quand la dictée est disponible ; avec un LLM
+    Mistral, l'avis général sur les données sortantes suffit."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-de-test")
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    dictee = lambda: any("La dictée est transcrite par Mistral" in c.value for c in at.sidebar.caption)   # noqa: E731
+    at.sidebar.selectbox(key="llm").set_value("ollama-qwen").run()
+    assert dictee() and not at.exception
+    at.sidebar.selectbox(key="llm").set_value("faux").run()
+    assert dictee()
+    at.sidebar.selectbox(key="llm").set_value("codestral").run()
+    assert not dictee()

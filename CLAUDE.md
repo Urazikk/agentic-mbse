@@ -265,7 +265,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (`session.anomalies_groupees`, 30/09) ;
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; dictée vocale (`interface/voix.py` : micro de `st.chat_input(accept_audio=True)`, transcription Voxtral de
-  Mistral avec la même clé, une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
+  Mistral avec la même clé, quel que soit le LLM choisi (avec un LLM non Mistral ou « faux », la barre latérale le
+  rappelle, 28/11), une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
   jamais envoyée directement : la transcription revient dans la zone de saisie (`voix.depouiller`, clé `saisie`)
   pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; dépôt d'un document
   (`interface/document.py` : trombone de `st.chat_input(accept_file="multiple")`, PDF via pypdf, Word .docx via

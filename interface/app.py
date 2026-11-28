@@ -570,8 +570,12 @@ with st.sidebar:
     if llm != "faux" and resoudre(llm).get("type") != "ollama":   # livraison au tuteur Thales : données sortantes
         st.caption(":material/public: Ce que vous saisissez ou déposez est envoyé à l'API du fournisseur, hors de ce "
                    "poste : aucune donnée confidentielle. Pour des données internes, LLM local `ollama-qwen`.",
-                   help="Seul appel sortant de l'outil. Ollama tourne sur votre poste : rien ne sort, au prix de la "
-                        "qualité des propositions (README, « Modèles locaux »).")
+                   help="Ollama tourne sur votre poste : le texte saisi ne sort pas (qualité des propositions non "
+                        "mesurée ; README, « Modèles locaux »). La dictée, elle, passe toujours par Mistral.")
+    if voix.disponible() and (llm == "faux" or resoudre(llm).get("cle") != voix.CLE):   # recette du 28/11, point 12
+        # la transcription (Voxtral) part chez Mistral quel que soit le LLM choisi : à dire avec un LLM local
+        st.caption(":material/mic: La dictée est transcrite par Mistral (Voxtral) : le son quitte ce poste, même "
+                   "avec ce LLM. Pour des données internes, tapez plutôt que de dicter.")
     utilisation_llm(llm)
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")

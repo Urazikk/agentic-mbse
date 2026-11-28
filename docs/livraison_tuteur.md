@@ -26,7 +26,7 @@ Ce que nous vous demandons :
   système réel décrit en termes génériques.
 - Pour un cas interne, choisissez le LLM local **`ollama-qwen`** (Ollama installé sur votre poste, README section
   « Modèles locaux (Ollama) ») : le texte saisi ou déposé reste alors sur le poste, mais **ne dictez pas** : la
-  dictée part chez Mistral même dans ce cas, et l'interface ne le signale pas encore. Nous n'avons pas mesuré la
+  dictée part chez Mistral même dans ce cas (l'interface le rappelle sous le choix du LLM). Nous n'avons pas mesuré la
   qualité des propositions avec ce modèle local.
 - Le rapport d'usage que nous vous demandons (section 4) ne contient aucun contenu : seulement des durées, des
   compteurs et des codes d'anomalie.
@@ -63,8 +63,8 @@ Trois essais d'une vingtaine de minutes chacun suffisent ; davantage nous aide e
 1. **Des exigences** (scénario S2) : collez une liste d'exigences système, ou déposez un PDF ou un Word avec le
    **+** de la zone de saisie. Exemple prêt : `docs/demo/cahier_des_charges_aida.pdf` (ou `.docx`), drone AIDA,
    public : l'outil y reconnaît les 27 exigences.
-2. **Un besoin seul** (S1) : décrivez le système en quelques phrases. Limite connue de la 1.0.0 : la SA proposée
-   reste parfois sur un seul niveau de fonctions (correction en cours).
+2. **Un besoin seul** (S1) : décrivez le système en quelques phrases. La SA sur deux niveaux de fonctions est
+   demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral (un seul niveau au dernier essai).
 3. **Un modèle à compléter** (S3) : déposez un projet Capella non confidentiel (zip du dossier, ou `.aird` +
    `.capella` + `.afm` ensemble) avec le **+**. L'outil complète une copie ; votre projet n'est pas modifié.
 
@@ -77,7 +77,7 @@ consignes des agents ; `/aide` les liste.
 ## 4. Ce que nous vous demandons en retour
 
 - **Le rapport d'usage** : barre latérale, « Rapport d'usage pour l'équipe », « Préparer le rapport », puis
-  « Télécharger le rapport (JSON) » (fichier `rapport_usage_agentic_mbse.json`). « Voir ce qui sera envoyé » en
+  « Télécharger le rapport (JSON) » (fichier `rapport_usage_agentic_mbse_<date>.json`). « Voir ce qui sera envoyé » en
   montre le contenu avant envoi. La case « Inclure mes demandes de correction » ajoute le texte de vos refus : à
   cocher seulement s'il ne cite rien de confidentiel. Secours, dans le dossier du projet :
   `.venv\Scripts\python -m sf8.rapport_usage` (Mac : `.venv/bin/python -m sf8.rapport_usage`), qui écrit
@@ -95,7 +95,8 @@ Idéalement **avant le 07/12**, pour que nous puissions en tenir compte avant la
   à partir des 27 exigences (S2) et 0,32 à partir du seul besoin (S1). Les liens exigence-fonction sont bons quand
   la SA est donnée (F1 0,94). Mesures du 06/10 avec `codestral` (5 analyses par cas), non refaites sur la 1.0.0.
   Votre relecture est indispensable : c'est précisément ce que nous voulons mesurer.
-- S1 : SA parfois sur un seul niveau de fonctions (correction en cours).
+- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
+  (un seul niveau au dernier essai).
 - Import et validation automatiques dans Capella testés sous Windows seulement. Dernière validation par les règles
   de Capella (24/11) : 0 erreur, 38 avertissements.
 - Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main (section 2).

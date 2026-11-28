@@ -7,8 +7,8 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 ## Ce que fait la version 1.0.0
 
 - **Trois entrées** : un besoin seul (S1), des exigences tapées, collées ou dans un document PDF ou Word (S2), un
-  modèle SA Capella à compléter, déposé dans le chat (S3). En S1, la SA reste parfois sur un seul niveau de
-  fonctions (limite connue, ci-dessous).
+  modèle SA Capella à compléter, déposé dans le chat (S3). En S1, la SA sur deux niveaux de fonctions est
+  demandée et contrôlée depuis le 28/11 (ci-dessous).
 - **Trois agents** sous un graphe LangGraph déterministe : agent SA (capacités, fonctions sur deux niveaux,
   échanges, chaînes, allocation), agent Exigences (liens vers la fonction source, contraintes), agent documentaire
   (spécification).
@@ -45,6 +45,13 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 - Import direct : consigne d'enregistrer et fermer le projet dans Capella avant l'accord ; réponse « Votre projet
   modifié » avec la sauvegarde et la marche à suivre dans Capella (F5, fermer et rouvrir le `.aird`, recharger sans
   enregistrer l'ancienne session, Validate Model).
+- S1 : la consigne demande deux niveaux de fonctions même sans exigence, et une SA sans sous-fonction est renvoyée
+  à l'agent SA pour correction (à revérifier avec Mistral).
+- Page rechargée pendant le travail des agents : l'analyse ne tourne plus deux fois ; la page attend la fin de
+  l'étape en cours, puis reprend.
+- Rapport d'usage : téléchargement sans rechargement de la page, fichier daté ; une analyse en pause est dite « en
+  pause ».
+- Dictée : avec un LLM local (ou le LLM « faux »), l'interface rappelle que l'audio part chez Mistral.
 
 ## Constaté en recette Windows
 
@@ -76,7 +83,8 @@ Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refa
 
 - Couche SA seulement ; qualité de la SA générée seule encore éloignée d'une SA d'expert (F1 0,50 depuis les
   exigences, 0,32 depuis le besoin seul).
-- S1 : SA parfois sur un seul niveau de fonctions au dernier essai ; correction en cours, pas dans la 1.0.0.
+- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
+  (un seul niveau au dernier essai).
 - Import et validation automatiques dans Capella sous Windows seulement ; lanceur macOS pas encore essayé sur un
   vrai Mac.
 - Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main.

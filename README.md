@@ -28,7 +28,8 @@ ci-dessous.
 
 - Couche SA seulement ; la SA générée seule reste éloignée d'une SA d'expert (F1 des fonctions 0,50 depuis les
   exigences, 0,32 depuis le besoin seul, mesures du 06/10) : la relecture de l'ingénieur est indispensable.
-- S1 : SA parfois sur un seul niveau de fonctions (correction en cours).
+- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
+  (un seul niveau au dernier essai).
 - Import et validation automatiques dans Capella testés sous Windows seulement ; lanceur macOS pas encore essayé
   sur un vrai Mac.
 - Diagrammes Capella natifs en essai, désactivés par défaut ; projet lié à une bibliothèque Capella non pris en
@@ -155,8 +156,8 @@ Options utiles :
 python -m orchestration.run --cas cas/definitions/ife_s1.json
 ```
 Seul le besoin est fourni : l'agent SA en déduit capacités, fonctions, échanges et chaînes, puis
-l'agent Exigences rédige les exigences et les relie aux fonctions. Limite connue de la 1.0.0 : la SA proposée reste
-parfois sur un seul niveau de fonctions (correction en cours).
+l'agent Exigences rédige les exigences et les relie aux fonctions. La SA sur deux niveaux de fonctions est demandée et
+contrôlée depuis le 28/11, pas encore revérifiée avec Mistral.
 
 Chaque run écrit aussi `consommation.json` (appels et tokens par agent) pour suivre les quotas gratuits.
 
