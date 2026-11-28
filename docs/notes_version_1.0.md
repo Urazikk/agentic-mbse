@@ -52,6 +52,8 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 - Rapport d'usage : téléchargement sans rechargement de la page, fichier daté ; une analyse en pause est dite « en
   pause ».
 - Dictée : avec un LLM local (ou le LLM « faux »), l'interface rappelle que l'audio part chez Mistral.
+- Schémas (images de la spécification, et diagrammes natifs en essai) : noms d'échanges placés à côté de leur trait,
+  sans se recouvrir ni recouvrir une fonction ; contraste des libellés relevé (D4, D5, à revérifier dans Capella).
 
 ## Constaté en recette Windows
 
@@ -89,8 +91,8 @@ Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refa
   vrai Mac.
 - Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main.
 - Projet lié à une bibliothèque Capella : refusé avec un message clair, pas encore pris en charge.
-- Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`) : D4 et D5 en cours de
-  correction.
+- Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`) : D4 et D5 corrigés le
+  28/11 (noms d'échanges à côté de leur trait, sans recouvrement ; vert plus foncé), à revérifier dans Capella.
 - En S3, l'agent modifie parfois des éléments importés : signalé, jamais appliqué à l'export.
 - Dictée : l'audio part chez Mistral (transcription Voxtral) même avec le LLM local `ollama-qwen` ; l'interface ne le
   signale pas encore.

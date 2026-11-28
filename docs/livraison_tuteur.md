@@ -104,8 +104,8 @@ Idéalement **avant le 07/12**, pour que nous puissions en tenir compte avant la
   dit et n'écrit rien.
 - En S3, l'agent modifie parfois un élément importé : c'est signalé, et jamais appliqué à l'export.
 - Les diagrammes Capella natifs sont en essai et désactivés par défaut : 6 points de vérification sur 8 validés
-  dans Capella ; libellés superposés et contraste en cours de correction. Des schémas de la SA sont fournis en
-  images dans la spécification.
+  dans Capella ; libellés superposés et contraste corrigés le 28/11, à revérifier dans Capella. Des schémas de la
+  SA sont fournis en images dans la spécification.
 - La dictée part chez Mistral, même avec le LLM local (section 1).
 - Le quota de l'offre gratuite Mistral peut bloquer un temps ; l'interface affiche la consommation du mois.
 
