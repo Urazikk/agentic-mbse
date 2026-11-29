@@ -52,6 +52,9 @@ par projet, ce qui permet de répartir les runs.
    python -m sf8.diagnostic --appel gemini-flash
    python -m sf8.diagnostic --modeles gemini-flash      # noms exacts ; GEMINI_MODELE dans .env pour en changer
    ```
+   Premier essai (29/11, poste d'Oscar) : la requête est acceptée (en-têtes reçus) mais la réponse complète n'est
+   pas arrivée en 60 s. Depuis le 30/11, le diagnostic fait un seul appel (aucune tentative de plus prise sur le
+   quota du jour), attend 120 s et affiche le statut HTTP et le délai : à relancer avant tout benchmark.
 2. Essai sur le petit cas (2 appels) :
    ```
    python -m benchmark.graphe --cas cas/definitions/drone_s2_provisoire.json --fournisseurs gemini-flash --runs 1

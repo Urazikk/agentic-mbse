@@ -346,7 +346,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   d'export : phrase claire, nom du dossier, chemin complet dans un dépliant.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
-  libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
+  libre ; avertissements non bloquants) et, en option, un appel réel (30/11 : une seule tentative, sans espacement,
+  délai 120 s, car chaque tentative compte dans le quota du jour de Gemini ; un échec dit si le fournisseur a répondu,
+  statut HTTP et délai des en-têtes, `reponse_recue` ; aussi utilisé par le test de clé de l'interface, qui enregistre
+  une clé acceptée par une réponse 200 même si le modèle est trop lent). Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
   `installer.ps1` (Windows) : Python 3.11/3.12/3.13 (3.12 préféré ; 3.13 vérifié le 25/09 : tests, démos, installation), `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`. Versions figées dans
   `constraints.txt` (`pip install -r requirements.txt -c constraints.txt`, vérifié le 29/09 sous 3.11, 3.12, 3.13
@@ -392,7 +395,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (464 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (466 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

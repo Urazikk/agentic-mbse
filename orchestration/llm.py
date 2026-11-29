@@ -30,9 +30,11 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
                                                                check_every_n_seconds=0.1))
     if f.get("sortie_max"):
         options.setdefault("max_tokens", f["sortie_max"])
-    # 6 nouvelles tentatives espacées (Retry-After respecté) : les offres gratuites renvoient souvent 429
+    # 6 nouvelles tentatives espacées (Retry-After respecté) : les offres gratuites renvoient souvent 429. Le
+    # diagnostic n'en fait aucune (max_retries=0) : chaque tentative compte dans un quota du jour (Gemini)
+    options.setdefault("max_retries", 6)
     llm = ChatOpenAI(model=f["modele"], base_url=f["url"], api_key=cle, temperature=temperature,
-                     timeout=timeout, max_retries=6, **options)
+                     timeout=timeout, **options)
     # SF7 : en-têtes de limite de l'offre captés à chaque réponse (sorties/quota.json), sans changer les appels ;
     # la plateforme notée dans la configuration sert au compteur de tokens du mois (noeuds.appeler)
     nom_quota = quota.plateforme(f["url"])

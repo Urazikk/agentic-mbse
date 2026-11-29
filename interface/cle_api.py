@@ -156,6 +156,10 @@ def tester(valeur: str, acces: str = "mistral",
     if "429" in message or "rate limit" in bas or "quota" in bas:
         return False, ("clé reconnue mais quota momentanément atteint (429) : réessayez dans une minute"
                        + ("" if acces == "mistral" else " ; le quota gratuit est aussi journalier"))
+    if "réponse http 200" in bas and ("timeout" in bas or "timed out" in bas):   # sf8.diagnostic.reponse_recue
+        # la clé est bonne (réponse 200), seul le modèle est lent : elle est enregistrée, avec l'avertissement
+        return True, (f"clé acceptée par {f['nom']}, mais réponse complète non reçue à temps : modèle lent ou "
+                      "surchargé, les analyses risquent d'être longues")
     if "connect" in bas or "timeout" in bas or "timed out" in bas:
         return False, (f"{f['nom']} injoignable (réseau ou proxy) : vérifiez la connexion ; derrière un proxy "
                        "d'entreprise, définir HTTPS_PROXY. Détail : " + message)
