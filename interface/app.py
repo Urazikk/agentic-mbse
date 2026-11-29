@@ -468,14 +468,14 @@ def cle_disponible(nom: str) -> bool:
 
 def configurer_acces() -> None:
     """Encart « Configurer l'accès au LLM » : au premier lancement sans clé, ou à la demande (« Changer de clé »).
-    Mistral (consigne du tuteur, payant à l'usage depuis la fin de l'offre « Experiment », 11/2026), Gemini ou Groq
-    (gratuits). La clé collée est testée par un petit appel, puis écrite dans .env ; elle n'est jamais réaffichée.
-    « Continuer sans clé » garde le faux LLM (réponses enregistrées)."""
+    Gemini (gratuit, recommandé depuis le 29/11), Mistral (payant à l'usage depuis la fin de l'offre « Experiment »)
+    ou Groq (gratuit, non mesuré). La clé collée est testée par un petit appel, puis écrite dans .env ; elle n'est
+    jamais réaffichée. « Continuer sans clé » garde le faux LLM (réponses enregistrées)."""
     with st.container(border=True, key="config_llm"):
         st.markdown("#### :material/key: Configurer l'accès au LLM")
-        st.markdown("Une clé API suffit, à créer une fois. Mistral (codestral, le LLM mesuré sur nos cas) est "
-                    "désormais **payant à l'usage** : son offre gratuite « Experiment » n'existe plus. Gemini et Groq "
-                    "ont une offre gratuite, plus limitée et pas encore mesurée.")
+        st.markdown("Une clé API suffit, à créer une fois. **Gemini** est gratuit et mesuré sur nos cas au niveau "
+                    "de Mistral : c'est le choix recommandé. Mistral est désormais payant à l'usage (son offre "
+                    "gratuite « Experiment » n'existe plus). Groq est gratuit, mais pas encore mesuré.")
         acces = st.radio("Fournisseur", list(cle_api.ACCES), key="acces", horizontal=True,
                          format_func=lambda k: cle_api.ACCES[k]["libelle"])
         f = cle_api.ACCES[acces]
@@ -568,7 +568,7 @@ with st.sidebar:
     rapport_usage()
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
-    # codestral avec une clé Mistral, sinon Gemini ou Groq si leur clé est là, sinon réponses enregistrées
+    # gemini-lite avec une clé Gemini, sinon Mistral ou Groq si leur clé est là, sinon réponses enregistrées
     defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else cle_api.llm_par_defaut()
     llm = st.selectbox("LLM", choix_llm, index=choix_llm.index(defaut), key="llm",
                        help="faux : réponses enregistrées, sans réseau ni clé")

@@ -102,10 +102,13 @@ def test_compter_reparations():
                     "sortie_sa : 2 virgule(s)"]) == 22
 
 
-def test_fournisseur_par_defaut_mistral(monkeypatch):
+def test_fournisseur_par_defaut_gemini_lite(monkeypatch):
+    """29/11 : Mistral n'a plus d'offre gratuite ; gemini-lite, mesuré au niveau de codestral, devient le défaut.
+    codestral reste disponible (clé Mistral facturée)."""
     from benchmark.fournisseurs import FOURNISSEURS, PAR_DEFAUT
     from orchestration.llm import creer_llm
-    assert PAR_DEFAUT == "codestral" and FOURNISSEURS[PAR_DEFAUT]["modele"] == "codestral-latest"
-    assert FOURNISSEURS[PAR_DEFAUT]["url"] == "https://api.mistral.ai/v1"   # Mistral en priorité (tuteur)
-    monkeypatch.setenv("MISTRAL_API_KEY", "cle-test")
-    assert creer_llm().bound.model_name == "codestral-latest"
+    assert PAR_DEFAUT == "gemini-lite" and FOURNISSEURS[PAR_DEFAUT]["modele"] == "gemini-3.5-flash-lite"
+    assert FOURNISSEURS[PAR_DEFAUT]["url"].startswith("https://generativelanguage.googleapis.com/")
+    monkeypatch.setenv("GEMINI_API_KEY", "cle-test")
+    assert creer_llm().bound.model_name == "gemini-3.5-flash-lite"
+    assert FOURNISSEURS["codestral"]["modele"] == "codestral-latest"

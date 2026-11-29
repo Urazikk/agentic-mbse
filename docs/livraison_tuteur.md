@@ -15,8 +15,8 @@ du 16/12.
 
 Deux choses quittent votre poste, vers des serveurs hors de Thales :
 
-- le texte que vous saisissez ou déposez, vers l'API du fournisseur du LLM choisi : **Mistral** (`codestral`),
-  **Google** (`gemini-lite`) ou **Groq** (`groq-gptoss`) ; l'interface le rappelle sous le choix du LLM ;
+- le texte que vous saisissez ou déposez, vers l'API du fournisseur du LLM choisi : **Google** (`gemini-lite`, par
+  défaut), **Mistral** (`codestral`) ou **Groq** (`groq-gptoss`) ; l'interface le rappelle sous le choix du LLM ;
 - l'audio de la **dictée** (bouton micro de la zone de saisie), transcrit par Voxtral de Mistral avec la même clé,
   **quel que soit le LLM choisi** (sans clé Mistral à facturation activée, la dictée est indisponible).
 
@@ -34,11 +34,16 @@ Ce que nous vous demandons :
 ## 2. Démarrer (environ 15 minutes)
 
 Suivez `docs/fiche_prise_en_main.pdf` (2 pages) : télécharger le projet, double-cliquer sur `Lancer Agentic MBSE`
-(`.bat` sous Windows, `.command` sur Mac), créer une clé API et la coller dans l'interface. **Le LLM a changé
-de conditions** : l'offre gratuite « Experiment » de Mistral n'existe plus (constaté le 29/11) ; `codestral`, le LLM
-que nous avons mesuré, demande d'activer la facturation à l'usage (quelques centimes par analyse). Si Thales dispose
-d'un accès Mistral, c'est le meilleur choix ; sinon, l'encart propose Gemini et Groq, gratuits mais limités par jour
-et pas encore mesurés sur nos cas. Comptez
+(`.bat` sous Windows, `.command` sur Mac), créer une clé API et la coller dans l'interface.
+
+**Changement de LLM.** Vous aviez demandé Mistral en priorité. Son offre gratuite « Experiment » n'existe plus
+(constaté le 29/11) : l'API répond 402 tant que la facturation à l'usage n'est pas activée, et nous n'avons pas
+de budget pour une API payante. Nous avons donc mesuré les offres gratuites : `gemini-lite` (Google, gemini-3.5-flash-lite, gratuit, sans
+carte) fait au moins aussi bien que `codestral` sur nos cas de test (17 analyses, F1 des liens 0,92 contre 0,94 quand
+la SA est donnée, F1 des fonctions 0,58 contre 0,50 depuis les 27 exigences AIDA), avec 2 à 6 fois moins de tokens ;
+une analyse AIDA complète a été acceptée par Capella (0 erreur). C'est désormais le LLM par défaut et le premier
+choix de l'encart de clé. Si Thales dispose d'un accès Mistral facturé, `codestral` reste disponible dans le même
+encart. Comptez
 environ 15 minutes la première fois, dont 3 à 10 minutes d'installation automatique. Le lanceur Windows a été
 essayé en recette (avertissement SmartScreen : « Informations complémentaires » > « Exécuter quand même ») ; le
 lanceur Mac n'a pas encore été essayé sur un vrai Mac. La vidéo
@@ -68,7 +73,7 @@ Trois essais d'une vingtaine de minutes chacun suffisent ; davantage nous aide e
    **+** de la zone de saisie. Exemple prêt : `docs/demo/cahier_des_charges_aida.pdf` (ou `.docx`), drone AIDA,
    public : l'outil y reconnaît les 27 exigences.
 2. **Un besoin seul** (S1) : décrivez le système en quelques phrases. La SA sur deux niveaux de fonctions est
-   demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral (un seul niveau au dernier essai).
+   demandée et contrôlée depuis le 28/11 ; vérifiée le 29/11 avec `gemini-lite` (4 analyses AIDA et IFE en S1).
 3. **Un modèle à compléter** (S3) : déposez un projet Capella non confidentiel (zip du dossier, ou `.aird` +
    `.capella` + `.afm` ensemble) avec le **+**. L'outil complète une copie ; votre projet n'est pas modifié.
 
@@ -95,12 +100,12 @@ Idéalement **avant le 07/12**, pour que nous puissions en tenir compte avant la
 ## 5. Ce que l'outil ne fait pas encore
 
 - La couche SA seulement (cadrage du 28/09) : ni OA, ni LA, ni PA.
-- La SA proposée par l'outil reste éloignée d'une SA d'expert : face au modèle AIDA officiel, F1 des fonctions 0,50
-  à partir des 27 exigences (S2) et 0,32 à partir du seul besoin (S1). Les liens exigence-fonction sont bons quand
-  la SA est donnée (F1 0,94). Mesures du 06/10 avec `codestral` (5 analyses par cas), non refaites sur la 1.0.0.
+- La SA proposée par l'outil reste éloignée d'une SA d'expert : face au modèle AIDA officiel, F1 des fonctions 0,58
+  à partir des 27 exigences (S2) et 0,53 à partir du seul besoin (S1). Les liens exigence-fonction sont bons quand
+  la SA est donnée (F1 0,92). Mesures du 29/11 avec `gemini-lite` (5 analyses en S2, 2 en S1), sur le code livré.
   Votre relecture est indispensable : c'est précisément ce que nous voulons mesurer.
-- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
-  (un seul niveau au dernier essai).
+- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, vérifiée le 29/11 avec `gemini-lite`
+  sur 4 analyses ; l'écart à une SA d'expert reste grand (F1 des fonctions 0,20 sur IFE).
 - Import et validation automatiques dans Capella testés sous Windows seulement. Dernière validation par les règles
   de Capella (24/11) : 0 erreur, 38 avertissements.
 - Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main (section 2).

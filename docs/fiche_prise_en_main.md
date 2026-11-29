@@ -31,15 +31,15 @@ suivantes, quelques secondes suffisent. **Gardez la fenêtre du lanceur ouverte*
 
 ## 3. Coller une clé API
 
-Au premier lancement, l'interface affiche l'encart **Configurer l'accès au LLM**. Choisissez le fournisseur :
-**Mistral** (LLM mesuré, payant à l'usage : son offre gratuite « Experiment » n'existe plus), **Gemini** ou **Groq**
-(gratuits, quota par jour). Cliquez sur **Ouvrir la console**, créez une clé en suivant les étapes affichées,
+Au premier lancement, l'interface affiche l'encart **Configurer l'accès au LLM**. Gardez **Gemini** (gratuit,
+recommandé, proposé en premier), ou choisissez **Mistral** (payant à l'usage : son offre gratuite « Experiment »
+n'existe plus) ou **Groq**. Cliquez sur **Ouvrir la console**, créez une clé en suivant les étapes affichées,
 collez-la dans le champ, puis **Tester et enregistrer**. Si l'appel de test réussit, la clé est enregistrée sur
 votre poste (fichier `.env` du dossier) et n'est envoyée qu'à ce fournisseur. Sans clé, **Continuer sans clé (faux LLM)** fait
 découvrir l'outil avec des réponses enregistrées. Pour saisir la clé plus tard : panneau de gauche,
 **Configurer la clé API** (**Changer de clé** une fois une clé enregistrée).
 
-![Capture : encart Configurer l'accès au LLM, Mistral choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
+![Capture : encart Configurer l'accès au LLM, Gemini choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
 
 ## 4. Lancer une première analyse
 

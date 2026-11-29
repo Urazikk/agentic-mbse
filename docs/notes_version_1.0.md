@@ -67,9 +67,21 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 | S3, projet IFE déposé | aucun doublon de nom, aucune erreur Capella nouvelle | 28/11 |
 | Import direct dans un projet | sauvegarde créée, messages et marche à suivre corrects | 17-28/11 |
 
-## Chiffres de référence (codestral, sur l'ancienne offre gratuite Mistral)
+## Chiffres de référence
 
-Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refaits sur cette version.
+LLM par défaut depuis le 29/11 : `gemini-lite` (Google, gemini-3.5-flash-lite, gratuit), mesuré sur le code de la
+1.0.0 (`docs/benchmark_sans_mistral.md`, moyennes) :
+
+| Mesure | Résultat | Date |
+|---|---|---|
+| Analyses menées jusqu'à la validation, 6 cas | 17 / 17 | 29/11 |
+| F1 des liens exigence-fonction, SA donnée (`aida_liens`, 5 analyses) | 0,92 | 29/11 |
+| F1 des fonctions, SA générée depuis les exigences (AIDA S2, 5 analyses) | 0,58 | 29/11 |
+| F1 des fonctions, SA générée depuis le besoin seul (AIDA S1, 2 analyses) | 0,53 | 29/11 |
+| Analyse AIDA S2 complète, copie validée par les règles de Capella | 0 erreur, 67 avertissements | 29/11 |
+
+Avec `codestral` (Mistral, sur l'ancienne offre gratuite), avant la 1.0.0 (06/10 et 15/10,
+`docs/benchmark_2026-10-06/`) :
 
 | Mesure | Résultat | Date |
 |---|---|---|
@@ -83,10 +95,10 @@ Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refa
 
 ## Limites connues
 
-- Couche SA seulement ; qualité de la SA générée seule encore éloignée d'une SA d'expert (F1 0,50 depuis les
-  exigences, 0,32 depuis le besoin seul).
-- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
-  (un seul niveau au dernier essai).
+- Couche SA seulement ; qualité de la SA générée seule encore éloignée d'une SA d'expert (F1 0,58 depuis les
+  exigences, 0,53 depuis le besoin seul, `gemini-lite`).
+- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, vérifiée le 29/11 avec `gemini-lite`
+  (4 analyses AIDA et IFE).
 - Import et validation automatiques dans Capella sous Windows seulement ; lanceur macOS pas encore essayé sur un
   vrai Mac.
 - Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main.
@@ -97,6 +109,7 @@ Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refa
 - Dictée : l'audio part chez Mistral (transcription Voxtral) même avec le LLM local `ollama-qwen` ; l'interface le
   rappelle sous le choix du LLM depuis le 28/11. Sans facturation Mistral activée, la dictée est indisponible (402).
 - LLM : l'offre gratuite « Experiment » de Mistral n'existe plus (constaté le 29/11, erreur 402
-  `billing_no_api_budget_configured`) ; `codestral` demande d'activer la facturation à l'usage. Gemini et Groq,
-  gratuits, se configurent dans le même encart, sans mesure sur nos cas à ce jour
-  (`docs/benchmark_sans_mistral.md`). Noms des en-têtes de limite des fournisseurs à confirmer.
+  `billing_no_api_budget_configured`) ; `codestral` demande d'activer la facturation à l'usage. `gemini-lite`
+  (gratuit) le remplace par défaut depuis le 29/11 ; Google retire vite ses modèles (gemini-2.5-flash est déjà
+  refusé aux nouveaux comptes) : si gemini-3.5-flash-lite disparaît, changer de modèle et remesurer. Gemini
+  n'envoie aucun en-tête de limite : l'encart « Utilisation du LLM » ne montre que le compteur local.

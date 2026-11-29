@@ -139,7 +139,9 @@ def test_cle_gemini_testee_et_enregistree(tmp_path):
     assert (tmp_path / ".env").read_text(encoding="utf-8").count(f"GEMINI_API_KEY={CLE}") == 1
     assert cle_api.configuree() and not cle_api.configuree("MISTRAL_API_KEY")
     assert cle_api.llm_par_defaut() == "gemini-lite"
-    os.environ["MISTRAL_API_KEY"] = CLE   # Mistral reste prioritaire (consigne du tuteur)
+    os.environ["MISTRAL_API_KEY"] = CLE   # Gemini prioritaire depuis le 29/11 (Mistral payant)
+    assert cle_api.llm_par_defaut() == "gemini-lite"
+    del os.environ["GEMINI_API_KEY"]
     assert cle_api.llm_par_defaut() == "codestral"
 
 
@@ -161,14 +163,15 @@ def test_encart_sans_cle_puis_enregistrement(tmp_path, monkeypatch):
     from streamlit.proto.TextInput_pb2 import TextInput
     assert at.text_input(key="cle_api").proto.type == TextInput.PASSWORD   # jamais affichée en clair
     assert at.selectbox(key="llm").value == "faux"   # sans clé : faux LLM par défaut
+    assert at.radio(key="acces").value == "gemini"   # 29/11 : Gemini proposé en premier (gratuit, recommandé)
     monkeypatch.setattr(cle_api, "_appel", lambda modele: (True, f"{modele} répond en 0.3 s"))
     at.text_input(key="cle_api").input(CLE).run()
     at.button(key="tester_cle").click().run()
     assert not at.exception
-    assert (tmp_path / ".env").read_text(encoding="utf-8").count(f"MISTRAL_API_KEY={CLE}") == 1
+    assert (tmp_path / ".env").read_text(encoding="utf-8").count(f"GEMINI_API_KEY={CLE}") == 1
     assert not any("Configurer l'accès au LLM" in m.value for m in at.markdown)   # encart refermé
     assert any("enregistrée" in s.value for s in at.success)
-    assert at.selectbox(key="llm").value == "codestral"
+    assert at.selectbox(key="llm").value == "gemini-lite"
     textes = [e.value for e in [*at.markdown, *at.success, *at.caption, *at.error] if isinstance(e.value, str)]
     assert not any(CLE in t for t in textes)   # la clé n'est jamais affichée
     at.button(key="changer_cle").click().run()   # « Changer de clé » depuis la barre latérale
@@ -179,7 +182,7 @@ def test_encart_sans_cle_puis_enregistrement(tmp_path, monkeypatch):
 
 
 def test_encart_fournisseur_gratuit(tmp_path, monkeypatch):
-    """L'encart dit que l'offre gratuite de Mistral n'existe plus et accepte une clé Gemini ou Groq."""
+    """L'encart dit que l'offre gratuite de Mistral n'existe plus et accepte une clé d'un autre fournisseur."""
     at = _app_sans_cle(tmp_path, monkeypatch)
     assert any("Experiment" in m.value and "payant à l'usage" in m.value for m in at.markdown)
     at.radio(key="acces").set_value("groq").run()

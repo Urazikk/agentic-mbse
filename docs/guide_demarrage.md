@@ -47,18 +47,19 @@ Premier lancement bloqué par le système (fichier téléchargé d'Internet) :
 Les agents ont besoin d'un LLM en ligne. Au premier lancement, l'interface affiche l'encart **Configurer l'accès au
 LLM**, qui propose trois fournisseurs :
 
-- **Mistral** (`codestral`, demandé par le tuteur et mesuré sur nos cas) : **payant à l'usage**. Son offre gratuite
-  « Experiment » n'existe plus (11/2026) ; sans facturation activée, l'API répond 402. Quelques centimes par analyse.
-- **Gemini** (`gemini-lite`) ou **Groq** (`groq-gptoss`) : offres gratuites sans carte, limitées par minute et par
-  jour (quelques analyses par jour avec Gemini) ; qualité pas encore mesurée sur nos cas.
+- **Gemini** (`gemini-lite`, choix recommandé, proposé en premier) : gratuit, sans carte, avec des quotas par
+  minute et par jour ; mesuré le 29/11 au moins au niveau de codestral sur nos cas.
+- **Mistral** (`codestral`) : **payant à l'usage**. Son offre gratuite « Experiment » n'existe plus (11/2026) ;
+  sans facturation activée, l'API répond 402. Quelques centimes par analyse.
+- **Groq** (`groq-gptoss`) : gratuit, pas encore mesuré sur nos cas.
 
-1. Choisir le fournisseur, puis cliquer sur **Ouvrir la console** et se connecter.
+1. Choisir le fournisseur (Gemini par défaut), puis cliquer sur **Ouvrir la console** et se connecter.
 2. Créer une clé en suivant les étapes affichées (Mistral : activer « Billing », puis **API Keys** >
    **Create new key**).
 3. Copier la clé affichée (elle n'est souvent montrée qu'une fois), la coller dans le champ, puis
    **Tester et enregistrer**.
 
-![Capture : encart Configurer l'accès au LLM, Mistral choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
+![Capture : encart Configurer l'accès au LLM, Gemini choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
 
 L'interface fait un petit appel de test : si le fournisseur répond, la clé est enregistrée dans le fichier `.env` du
 dossier (jamais affichée, jamais envoyée ailleurs qu'à ce fournisseur) et son LLM est choisi. Si la clé est

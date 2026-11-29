@@ -115,7 +115,7 @@ titre("Votre profil")
 for ligne in ["Années d'expérience en ingénierie système : ......",
               "Pratique de Capella / ARCADIA :   ☐ quotidienne   ☐ régulière   ☐ occasionnelle",
               "Analyses lancées avec l'outil : ......   Scénarios :   ☐ S1 (besoin)   ☐ S2 (exigences)   ☐ S3 (modèle)",
-              "LLM utilisé :   ☐ Mistral (codestral)   ☐ Ollama local   ☐ autre : ......"]:
+              "LLM utilisé :   ☐ Gemini (gemini-lite)   ☐ Mistral (codestral)   ☐ Ollama local   ☐ autre : ......"]:
     d.add_paragraph(ligne)
 largeurs_notes = [LARGEUR_QUESTION] + [LARGEUR_NOTE] * 5 + [LARGEUR_NE]
 for nom, questions in SECTIONS:

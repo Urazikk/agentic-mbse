@@ -1,8 +1,8 @@
 """SF8 : configurer l'accès au LLM depuis l'interface, sans terminal ni édition de fichier (retours du 16/10).
 
-Au premier lancement, sans clé, l'interface propose de coller une clé : Mistral (consigne du tuteur, LLM mesuré),
-ou Gemini et Groq, qui gardent une offre gratuite (11/2026 : l'offre gratuite « Experiment » de Mistral n'existe
-plus, son API répond 402 tant que la facturation à l'usage n'est pas activée). La clé est testée par un petit appel
+Au premier lancement, sans clé, l'interface propose de coller une clé : Gemini (gratuit, LLM par défaut depuis le
+29/11), Mistral (11/2026 : l'offre gratuite « Experiment » n'existe plus, son API répond 402 tant que la facturation à
+l'usage n'est pas activée) ou Groq (gratuit, non mesuré). La clé est testée par un petit appel
 réel (le même que `python -m sf8.diagnostic --appel <modèle>`), puis écrite dans .env (créé depuis .env.exemple
 s'il n'existe pas). Seule la ligne de la clé change : commentaires et autres réglages sont gardés tels quels.
 La clé n'est jamais affichée ni journalisée : un message d'erreur qui la contiendrait est masqué.
@@ -18,9 +18,17 @@ from collections.abc import Callable
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 ENV = RACINE / ".env"
 EXEMPLE = RACINE / ".env.exemple"
-# Fournisseurs proposés par l'encart, dans l'ordre de préférence : le premier dont la clé est définie donne le LLM
-# choisi par défaut (llm_par_defaut). « modele » = nom court de benchmark.fournisseurs, appelé pour tester la clé.
+# Fournisseurs proposés par l'encart, dans l'ordre de préférence : le premier est choisi par défaut dans l'encart,
+# et le premier dont la clé est définie donne le LLM du lancement (llm_par_defaut). « modele » = nom court de
+# benchmark.fournisseurs, appelé pour tester la clé. 29/11 : Gemini en premier (gemini-lite, gratuit, mesuré au
+# niveau de codestral, docs/benchmark_sans_mistral.md) ; Mistral payant à l'usage depuis la fin de l'offre gratuite.
 ACCES = {
+    "gemini": {
+        "nom": "Gemini", "libelle": "Gemini (gratuit, recommandé)", "cle": "GEMINI_API_KEY",
+        "modele": "gemini-lite", "console": "https://aistudio.google.com/apikey",
+        "etapes": ("Ouvrir Google AI Studio et se connecter avec un compte Google.",
+                   "« Create API key » (offre gratuite, sans carte bancaire, avec des quotas par minute et par jour).",
+                   "Copier la clé et la coller ci-dessous.")},
     "mistral": {
         "nom": "Mistral", "libelle": "Mistral (payant à l'usage)", "cle": "MISTRAL_API_KEY", "modele": "codestral",
         "console": "https://console.mistral.ai/api-keys",
@@ -29,26 +37,14 @@ ACCES = {
                    "carte bancaire ; quelques centimes par analyse avec codestral), puis « API Keys » > « Create new "
                    "key ».",
                    "Copier la clé affichée (elle ne sera plus montrée par Mistral) et la coller ci-dessous.")},
-    "gemini": {
-        "nom": "Gemini", "libelle": "Gemini (gratuit, quota réduit)", "cle": "GEMINI_API_KEY",
-        "modele": "gemini-lite", "console": "https://aistudio.google.com/apikey",
-        "etapes": ("Ouvrir Google AI Studio et se connecter avec un compte Google.",
-                   "« Create API key » (offre gratuite, sans carte : quelques requêtes par minute et un quota par "
-                   "jour, soit quelques analyses par jour).",
-                   "Copier la clé et la coller ci-dessous.")},
     "groq": {
-        "nom": "Groq", "libelle": "Groq (gratuit)", "cle": "GROQ_API_KEY", "modele": "groq-gptoss",
+        "nom": "Groq", "libelle": "Groq (gratuit, non mesuré)", "cle": "GROQ_API_KEY", "modele": "groq-gptoss",
         "console": "https://console.groq.com/keys",
         "etapes": ("Ouvrir la console Groq et se connecter (adresse e-mail, Google ou GitHub).",
                    "« API Keys » > « Create API Key » (offre gratuite, sans carte, quota de tokens par minute et "
                    "par jour).",
                    "Copier la clé affichée (elle ne sera plus montrée par Groq) et la coller ci-dessous.")},
 }
-# Mistral, fournisseur par défaut (benchmark.fournisseurs.PAR_DEFAUT) : noms gardés pour les appels existants
-CLE = ACCES["mistral"]["cle"]
-MODELE_TEST = ACCES["mistral"]["modele"]
-CONSOLE = ACCES["mistral"]["console"]
-ETAPES = ACCES["mistral"]["etapes"]
 FORME = re.compile(r"^[A-Za-z0-9_\-.]{16,200}$")
 
 
@@ -59,8 +55,8 @@ def configuree(nom: str | None = None) -> bool:
 
 
 def llm_par_defaut() -> str:
-    """LLM sélectionné au lancement : celui du premier fournisseur de ACCES dont la clé est définie (codestral si
-    la clé Mistral l'est), sinon « faux » (réponses enregistrées)."""
+    """LLM sélectionné au lancement : celui du premier fournisseur de ACCES dont la clé est définie (gemini-lite si
+    la clé Gemini l'est), sinon « faux » (réponses enregistrées)."""
     return next((a["modele"] for a in ACCES.values() if configuree(a["cle"])), "faux")
 
 

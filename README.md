@@ -16,8 +16,8 @@ Fiche de prise en main sur 2 pages, avec captures : [`docs/fiche_prise_en_main.p
 2. Double-cliquer sur **`Lancer Agentic MBSE.bat`** (Windows) ou **`Lancer Agentic MBSE.command`** (macOS) :
    le premier lancement installe tout (3 à 10 min, via `installer.ps1` / `installer.sh`), puis l'interface s'ouvre
    dans le navigateur. Garder la fenêtre du lanceur ouverte : la fermer arrête l'application.
-3. Coller une clé API dans l'encart **Configurer l'accès au LLM** : Mistral (payant à l'usage, son offre gratuite
-   « Experiment » n'existe plus), ou Gemini ou Groq (offres gratuites). Elle est testée par un petit appel
+3. Coller une clé API dans l'encart **Configurer l'accès au LLM** : Gemini (gratuit, LLM par défaut), Mistral
+   (payant à l'usage, son offre gratuite « Experiment » n'existe plus) ou Groq (gratuit). Elle est testée par un petit appel
    puis enregistrée dans `.env` (« Continuer sans clé » garde le faux LLM ; « Configurer la clé API », ou
    « Changer de clé » une fois une clé enregistrée, dans le panneau de gauche).
 4. Décrire le système ou coller ses exigences dans le chat, puis valider ou demander une correction.
@@ -27,8 +27,9 @@ ci-dessous.
 
 ## Limites connues (version 1.0.0)
 
-- Couche SA seulement ; la SA générée seule reste éloignée d'une SA d'expert (F1 des fonctions 0,50 depuis les
-  exigences, 0,32 depuis le besoin seul, mesures du 06/10) : la relecture de l'ingénieur est indispensable.
+- Couche SA seulement ; la SA générée seule reste éloignée d'une SA d'expert (F1 des fonctions 0,58 depuis les
+  exigences, 0,53 depuis le besoin seul avec `gemini-lite` le 29/11 ; 0,50 et 0,32 avec `codestral` le 06/10) : la
+  relecture de l'ingénieur est indispensable.
 - S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
   (un seul niveau au dernier essai).
 - Import et validation automatiques dans Capella testés sous Windows seulement ; lanceur macOS pas encore essayé
@@ -106,19 +107,21 @@ cp .env.exemple .env        # Windows : copy .env.exemple .env
 ```
 Renseigner au moins une clé :
 
-- `MISTRAL_API_KEY` (console.mistral.ai) pour `codestral`, le LLM mesuré et choisi par défaut. L'offre gratuite
+- `GEMINI_API_KEY` (aistudio.google.com, offre gratuite sans carte) pour `gemini-lite` (gemini-3.5-flash-lite), le
+  LLM par défaut depuis le 29/11 : mesuré au moins au niveau de codestral sur 17 analyses, avec 2 à 6 fois moins de
+  tokens, et une analyse AIDA complète acceptée par Capella
+  ([`docs/benchmark_sans_mistral.md`](docs/benchmark_sans_mistral.md)).
+- `MISTRAL_API_KEY` (console.mistral.ai) pour `codestral`, le LLM mesuré jusqu'en octobre. L'offre gratuite
   « Experiment » n'existe plus (11/2026) : l'API est payante à l'usage et répond `402`
   (`billing_no_api_budget_configured`) tant que la facturation n'est pas activée (« Billing »). Ordre de grandeur
   au tarif affiché en 11/2026 (0,30 $ par million de tokens en entrée, 0,90 $ en sortie) : moins de 0,05 $ par
-  analyse AIDA (environ 70 000 à 100 000 tokens).
-- `GEMINI_API_KEY` (aistudio.google.com, `gemini-lite`) ou `GROQ_API_KEY` (console.groq.com, `groq-gptoss`) :
-  offres gratuites, limitées par minute et par jour, pas encore mesurées sur nos cas
-  ([`docs/benchmark_sans_mistral.md`](docs/benchmark_sans_mistral.md)).
+  analyse AIDA. La dictée vocale passe toujours par Mistral.
+- `GROQ_API_KEY` (console.groq.com, `groq-gptoss`) : offre gratuite, pas encore mesurée sur nos cas.
 
-Sans clé Mistral, l'interface choisit le premier LLM dont la clé est définie (Gemini, puis Groq). Ollama (local, sans
+L'interface choisit au lancement le premier LLM dont la clé est définie (Gemini, puis Mistral, puis Groq). Ollama (local, sans
 clé) est aussi disponible, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral` (ou `gemini-lite`,
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel gemini-lite` (ou `codestral`,
 `groq-gptoss`). Le diagnostic affiche aussi les
 en-têtes de limite renvoyés par le fournisseur (noms et valeurs des seuls en-têtes `ratelimit`, puis les noms des
 autres en-têtes reçus ; jamais de clé) : à faire une fois avec une vraie clé pour vérifier les vrais noms.

@@ -1,13 +1,12 @@
-# Benchmark sans offre gratuite Mistral (à lancer, 12/2026)
+# Benchmark sans offre gratuite Mistral (29/11/2026)
 
 ## Constat (29/11/2026)
 
 L'offre gratuite « Experiment » de Mistral n'existe plus : l'API répond `402` (`billing_no_api_budget_configured`,
 « You need a subscription to access this API ») tant que la facturation à l'usage n'est pas activée, même avec une
 limite de dépense réglée sur la clé. `codestral`, le LLM mesuré et choisi par défaut (30 runs validés sur 30,
-F1 liens 0,94 sur `aida_liens`, `docs/benchmark_2026-10-06/`), n'est donc plus utilisable sans payer. Le défaut
-reste `codestral` dans le code tant qu'aucun autre LLM n'est mesuré ; sans clé Mistral, l'interface choisit le
-premier LLM dont la clé est définie (Gemini, puis Groq).
+F1 liens 0,94 sur `aida_liens`, `docs/benchmark_2026-10-06/`), n'est donc plus utilisable sans payer. Décision du 29/11, après les mesures
+ci-dessous : `gemini-lite` devient le LLM par défaut (section « Décision »).
 
 ## Ce que coûte un run (mesures codestral du 06/10, médianes sur 5 runs)
 
@@ -110,10 +109,14 @@ SA de 18 fonctions, 12 échanges, 17 exigences et 22 liens ; 1 tour de correctio
 nom reste très strict). Aucune boucle n'est apparue : ce run ne dit pas si le nouveau message suffit à les faire
 corriger. Un seul run : à confirmer par l'usage.
 
-## Décision à prendre ensuite
+## Décision (29/11)
 
-- Si un LLM gratuit approche codestral, changer `PAR_DEFAUT` (`benchmark/fournisseurs.py`), l'ordre de
-  `interface/cle_api.ACCES`, les chiffres des documents remis et prévenir le tuteur (il avait demandé Mistral en
-  priorité).
-- Sinon, garder codestral et demander une clé Mistral payante (quelques euros pour la fin du projet, sur le budget
-  de 200 € TTC si l'école l'accepte, ou un accès Mistral de Thales), en le disant dans la note de livraison.
+L'équipe fait de `gemini-lite` le LLM par défaut : `PAR_DEFAUT` (`benchmark/fournisseurs.py`), Gemini en premier
+dans l'encart de clé (`interface/cle_api.ACCES`, « gratuit, recommandé »), chiffres des documents remis remplacés
+par ceux du 29/11, tuteur prévenu dans la note de livraison (il avait demandé Mistral en priorité). `codestral`
+reste disponible avec une clé Mistral facturée, et ses chiffres du 06/10 restent cités comme historique.
+
+Risques suivis : Google retire vite ses modèles (gemini-2.5-flash refusé aux nouveaux comptes au 29/11), quotas
+gratuits non publiés par Google, aucun en-tête de limite dans les réponses de Gemini. Si gemini-3.5-flash-lite
+disparaît : choisir un autre modèle (`sf8.diagnostic --modeles gemini-flash`), le mettre dans `gemini-lite` et
+remesurer `aida_liens` et `aida_s2` sur 5 runs.

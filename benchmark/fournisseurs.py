@@ -11,13 +11,14 @@ import os
 # "sortie_max" : tokens de réponse autorisés. Groq coupe sinon à 3 072 tokens, raisonnement compris : la SA d'IFE (S3)
 # était tronquée (benchmark du 24/09)
 
-# Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales. codestral retenu le 25/09 sur
-# benchmark (3 passages par cas) : 12/12 validations sur AIDA et IFE, F1 liens 0,92 sur aida_liens (ministral-14b :
-# 0,48, et 2 échecs sur 3 en S2), 4,5 fois moins de tokens. ministral-14b reste le secours.
-# 11/2026 : l'offre gratuite « Experiment » de Mistral n'existe plus (API payante à l'usage, 402 sans facturation) ;
-# défaut gardé faute de mesure des autres (Gemini, Groq : docs/benchmark_sans_mistral.md). Sans clé Mistral,
-# l'interface choisit le premier LLM dont la clé est définie (interface.cle_api.ACCES).
-PAR_DEFAUT = "codestral"
+# Fournisseur utilisé quand aucun n'est précisé. Jusqu'au 29/11 : Mistral, consigne du tuteur Thales ; codestral
+# retenu le 25/09 sur benchmark (3 passages par cas) : 12/12 validations sur AIDA et IFE, F1 liens 0,92 sur
+# aida_liens (ministral-14b : 0,48, et 2 échecs sur 3 en S2), 4,5 fois moins de tokens.
+# 29/11 : l'offre gratuite « Experiment » de Mistral n'existe plus (API payante à l'usage, 402 sans facturation).
+# gemini-lite (gratuit) mesuré au moins au niveau de codestral sur 17 runs et une analyse complète validée par
+# Capella (docs/benchmark_sans_mistral.md) : défaut choisi par l'équipe le 29/11. codestral reste disponible avec
+# une clé Mistral facturée.
+PAR_DEFAUT = "gemini-lite"
 
 FOURNISSEURS = {
     "mistral-small": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-small-latest",

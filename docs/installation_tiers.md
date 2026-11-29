@@ -64,7 +64,7 @@ l'usage. L'écrire dans le fichier `.env` du dossier, puis (avec le nom du LLM d
 .venv\Scripts\python -m sf8.diagnostic --appel gemini-lite
 ```
 
-**Réussi si** la dernière ligne est `[OK] codestral répond en ... s`. Relancer alors l'interface (étape 3) avec LLM `codestral`.
+**Réussi si** la dernière ligne est `[OK] gemini-lite répond en ... s`. Relancer alors l'interface (étape 3) avec LLM `gemini-lite`.
 
 ## 5. Facultatif : avec Capella
 

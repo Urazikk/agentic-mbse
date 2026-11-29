@@ -36,10 +36,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - **Le LLM ne touche jamais au XML Capella** : il produit un JSON validé, le code écrit le modèle via
   `capellambse`, sur une **copie** du modèle par défaut ; import direct dans le projet de l'ingénieur
   seulement après son accord et une sauvegarde complète du projet (`--en-place`).
-- Exécution locale ; seul appel sortant : le LLM. **Mistral en priorité** (consigne du tuteur), budget
-  école nul donc offres gratuites (Groq, Gemini, Ollama). 29/11 : l'offre gratuite « Experiment » de Mistral n'existe
-  plus (402 `billing_no_api_budget_configured` sans facturation à l'usage) ; défaut `codestral` gardé faute de mesure
-  des autres, re-benchmark à lancer par l'équipe (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole).
+- Exécution locale ; seul appel sortant : le LLM. Mistral en priorité (consigne du tuteur) jusqu'au 29/11 : son offre
+  gratuite « Experiment » n'existe plus (402 `billing_no_api_budget_configured` sans facturation à l'usage) et le
+  budget école est nul. **LLM par défaut depuis le 29/11 : `gemini-lite`** (gemini-3.5-flash-lite, gratuit), décision
+  de l'équipe après mesure (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole, résultats) ; tuteur prévenu
+  dans la note de livraison ; `codestral` reste disponible avec une clé Mistral facturée.
   29/11 : `gemini-lite` (gemini-3.5-flash-lite, gratuit) au moins équivalent à codestral sur 17 runs (aida_liens F1
   liens 0,92, aida_s2 0,58 / 0,47, ife_s3, aida_s1, ife_s1), 2 à 6 fois moins de tokens ; analyse complète AIDA S2
   refusée par Capella (2 échanges en boucle, message `BOUCLE` corrigé), relancée : exportée, 0 erreur Capella.
@@ -252,9 +253,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Reprise (SF4) : `run.py --differer` (ou « plus tard ») s'arrête à la pause humaine ; checkpointer SQLite
   `sorties/reprise.sqlite` et paramètres du run dans `sorties/reprise/<id>.json` ; `--reprendre <id>`
   reprend sans rappeler les agents.
-- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `codestral`, soit
-  `codestral-latest`, retenu le 25/09 sur 12/12 validations et F1 liens 0,92 sur `aida_liens` ; chiffre à citer : 0,94,
-  5 runs du 06/10 ; secours `ministral-14b`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `gemini-lite`
+  depuis le 29/11 ; avant, `codestral` = `codestral-latest`, retenu le 25/09 sur 12/12 validations, F1 liens 0,94 sur
+  `aida_liens` en 5 runs le 06/10, chiffre historique) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé.
   Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
   `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
@@ -367,7 +368,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   latérale) ; fournisseur au choix (29/11, `cle_api.ACCES` : Mistral payant à l'usage, Gemini et Groq gratuits ; 402
   expliqué ; Gemini testé avec `gemini-lite` = gemini-3.5-flash-lite, seul à répondre le 29/11 : gemini-3.8-flash
   de `gemini-flash` muet 120 s, gemini-2.5-flash 404 pour les nouveaux comptes, gemma-4-31b-it 503), appel de test `sf8.diagnostic.appel_test` avec son LLM, puis seule la ligne de sa clé dans `.env` réécrite
-  (LLM par défaut : codestral si clé Mistral, sinon le premier de `ACCES` dont la clé est définie, `llm_par_defaut`) (créé
+  (Gemini en premier depuis le 29/11 ; LLM du lancement : le premier de `ACCES` dont la clé est définie, `llm_par_defaut`) (créé
   depuis `.env.exemple`, commentaires et fins de ligne gardés, écriture atomique) ; clé jamais affichée (champ masqué,
   messages d'erreur masqués) ; « Continuer sans clé » garde le faux LLM. Non testé sur un vrai Windows ni un vrai Mac.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push

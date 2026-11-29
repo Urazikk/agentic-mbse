@@ -710,8 +710,8 @@ def test_textes_anglais_de_la_saisie_traduits_et_etapes_insecables(tmp_path, mon
     at = _app(tmp_path, monkeypatch)
     scripts = [h.proto.body for h in at.get("html") if h.proto.unsafe_allow_javascript]
     assert any("Upload or drag and drop files" in s and "Joindre un document" in s for s in scripts)
-    etapes = next(m.value for m in at.markdown if "Create new key" in m.value)
-    assert "« Create new key »." in etapes and " »" not in etapes
+    etapes = next(m.value for m in at.markdown if "Create API key" in m.value)   # Gemini, proposé en premier
+    assert "« Create API key »" in etapes and " »" not in etapes
 
 
 def test_accords_insecables_et_prompts_recolles():
