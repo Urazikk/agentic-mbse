@@ -31,8 +31,8 @@ planifier.
 
 | Option | Limites | Conséquence pour le benchmark |
 |---|---|---|
-| Gemini Flash gratuit (`gemini-flash`) | environ 5 requêtes par minute et 20 par jour, par projet Google | 3 runs AIDA par jour et par clé : le benchmark se répartit sur plusieurs jours ou plusieurs clés |
-| Gemini Flash-Lite gratuit (`gemini:<nom exact>`) | environ 15 requêtes par minute et 500 par jour | volume suffisant, modèle plus faible |
+| Gemini Flash gratuit (`gemini-flash`, gemini-3.8-flash) | environ 5 requêtes par minute et 20 par jour, par projet Google | 29/11 : aucune réponse en 120 s ; inutilisable en l'état |
+| Gemini Flash-Lite gratuit (`gemini-lite`, gemini-3.5-flash-lite) | environ 15 requêtes par minute et 500 par jour (relevé de tiers) | 29/11 : répond en 1 s ; volume suffisant, modèle plus léger : qualité à mesurer |
 | Groq gratuit (`groq-gptoss`, gpt-oss-120b) | environ 30 requêtes par minute, 1 000 par jour, 8 000 tokens par minute, 200 000 tokens par jour | un appel AIDA (12 000 à 17 000 tokens) dépasse la limite par minute : risque de refus sur AIDA, à vérifier d'abord sur le drone ; 2 ou 3 runs AIDA par jour au plus |
 | Mistral payant (`codestral`) | facturation à l'usage, 0,30 $ par million de tokens en entrée et 0,90 $ en sortie (tarif affiché en 11/2026) | moins de 0,05 $ par run AIDA, environ 1 à 1,5 $ pour 6 cas x 5 runs ; chiffres actuels gardés, aucun re-benchmark nécessaire |
 | Ollama local (`ollama-qwen`) | aucun quota ; contexte et vitesse selon la machine | qualité non mesurée ; utile pour la confidentialité, pas pour remplacer codestral sans mesure |
@@ -49,21 +49,23 @@ par projet, ce qui permet de répartir les runs.
 
 1. Vérifier la clé et le nom réel du modèle :
    ```
-   python -m sf8.diagnostic --appel gemini-flash
+   python -m sf8.diagnostic --appel gemini-lite
    python -m sf8.diagnostic --modeles gemini-flash      # noms exacts ; GEMINI_MODELE dans .env pour en changer
    ```
-   Premier essai (29/11, poste d'Oscar) : la requête est acceptée (en-têtes reçus) mais la réponse complète n'est
-   pas arrivée en 60 s. Depuis le 30/11, le diagnostic fait un seul appel (aucune tentative de plus prise sur le
-   quota du jour), attend 120 s et affiche le statut HTTP et le délai : à relancer avant tout benchmark.
+   Essais du 29/11 (poste d'Oscar, clé gratuite, un seul appel de 120 s au plus) : `gemini-3.8-flash` ne
+   renvoie rien en 120 s ; `gemini-2.5-flash` est refusé aux nouveaux comptes (404, Google conseille son API
+   « Interactions », que le projet n'utilise pas) ; `gemma-4-31b-it` est surchargé (503) ; `gemini-3.5-flash-lite`
+   (`gemini-lite`) et `gemini-flash-lite-latest` répondent en environ 1 s. Les essais ci-dessous utilisent donc
+   `gemini-lite`.
 2. Essai sur le petit cas (2 appels) :
    ```
-   python -m benchmark.graphe --cas cas/definitions/drone_s2_provisoire.json --fournisseurs gemini-flash --runs 1
+   python -m benchmark.graphe --cas cas/definitions/drone_s2_provisoire.json --fournisseurs gemini-lite --runs 1
    ```
 3. Mesure qui compte, 5 runs chacun (méthode du 06/10) : `aida_liens` (agent Exigences seul, référence codestral
    F1 liens 0,94) et `aida_s2` (chaîne complète, référence 5/5 validés, F1 fonctions 0,50) :
    ```
-   python -m benchmark.graphe --cas cas/definitions/aida_liens.json --fournisseurs gemini-flash --runs 5
-   python -m benchmark.graphe --cas cas/definitions/aida_s2.json --fournisseurs gemini-flash --runs 5
+   python -m benchmark.graphe --cas cas/definitions/aida_liens.json --fournisseurs gemini-lite --runs 5
+   python -m benchmark.graphe --cas cas/definitions/aida_s2.json --fournisseurs gemini-lite --runs 5
    ```
    Avec 20 requêtes par jour, une série de 5 runs AIDA demande 2 jours ou 2 clés.
 4. Assembler les CSV de tous les membres dans un dossier, puis :

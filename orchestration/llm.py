@@ -84,7 +84,7 @@ def erreur_api(e: Exception) -> str | None:
     if code == 402:   # 11/2026 : Mistral, « billing_no_api_budget_configured » ; jamais retenté par le client
         return ("facturation requise par le fournisseur (402) : chez Mistral, l'offre gratuite « Experiment » "
                 "n'existe plus et l'API est payante à l'usage (activer « Billing » dans console.mistral.ai). "
-                "Sinon, choisir un LLM gratuit (gemini-flash, groq-gptoss) avec sa clé, ou « faux »")
+                "Sinon, choisir un LLM gratuit (gemini-lite, groq-gptoss) avec sa clé, ou « faux »")
     if code == 429:
         return ("limite de débit ou quota du fournisseur atteint (429) malgré les nouvelles tentatives. "
                 "Attendre quelques minutes (une clé neuve peut aussi demander quelques minutes avant d'être prise "

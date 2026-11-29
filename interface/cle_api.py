@@ -31,7 +31,7 @@ ACCES = {
                    "Copier la clé affichée (elle ne sera plus montrée par Mistral) et la coller ci-dessous.")},
     "gemini": {
         "nom": "Gemini", "libelle": "Gemini (gratuit, quota réduit)", "cle": "GEMINI_API_KEY",
-        "modele": "gemini-flash", "console": "https://aistudio.google.com/apikey",
+        "modele": "gemini-lite", "console": "https://aistudio.google.com/apikey",
         "etapes": ("Ouvrir Google AI Studio et se connecter avec un compte Google.",
                    "« Create API key » (offre gratuite, sans carte : quelques requêtes par minute et un quota par "
                    "jour, soit quelques analyses par jour).",

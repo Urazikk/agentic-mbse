@@ -360,7 +360,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   abrège sa fin), puis `streamlit run` sans invite e-mail, navigateur ouvert. Clé API dans l'interface
   (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans aucune clé (ou « Changer de clé » dans la barre
   latérale) ; fournisseur au choix (29/11, `cle_api.ACCES` : Mistral payant à l'usage, Gemini et Groq gratuits ; 402
-  expliqué), appel de test `sf8.diagnostic.appel_test` avec son LLM, puis seule la ligne de sa clé dans `.env` réécrite
+  expliqué ; Gemini testé avec `gemini-lite` = gemini-3.5-flash-lite, seul à répondre le 29/11 : gemini-3.8-flash
+  de `gemini-flash` muet 120 s, gemini-2.5-flash 404 pour les nouveaux comptes, gemma-4-31b-it 503), appel de test `sf8.diagnostic.appel_test` avec son LLM, puis seule la ligne de sa clé dans `.env` réécrite
   (LLM par défaut : codestral si clé Mistral, sinon le premier de `ACCES` dont la clé est définie, `llm_par_defaut`) (créé
   depuis `.env.exemple`, commentaires et fins de ligne gardés, écriture atomique) ; clé jamais affichée (champ masqué,
   messages d'erreur masqués) ; « Continuer sans clé » garde le faux LLM. Non testé sur un vrai Windows ni un vrai Mac.

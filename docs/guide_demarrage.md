@@ -49,7 +49,7 @@ LLM**, qui propose trois fournisseurs :
 
 - **Mistral** (`codestral`, demandé par le tuteur et mesuré sur nos cas) : **payant à l'usage**. Son offre gratuite
   « Experiment » n'existe plus (11/2026) ; sans facturation activée, l'API répond 402. Quelques centimes par analyse.
-- **Gemini** (`gemini-flash`) ou **Groq** (`groq-gptoss`) : offres gratuites sans carte, limitées par minute et par
+- **Gemini** (`gemini-lite`) ou **Groq** (`groq-gptoss`) : offres gratuites sans carte, limitées par minute et par
   jour (quelques analyses par jour avec Gemini) ; qualité pas encore mesurée sur nos cas.
 
 1. Choisir le fournisseur, puis cliquer sur **Ouvrir la console** et se connecter.

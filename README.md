@@ -111,14 +111,14 @@ Renseigner au moins une clé :
   (`billing_no_api_budget_configured`) tant que la facturation n'est pas activée (« Billing »). Ordre de grandeur
   au tarif affiché en 11/2026 (0,30 $ par million de tokens en entrée, 0,90 $ en sortie) : moins de 0,05 $ par
   analyse AIDA (environ 70 000 à 100 000 tokens).
-- `GEMINI_API_KEY` (aistudio.google.com, `gemini-flash`) ou `GROQ_API_KEY` (console.groq.com, `groq-gptoss`) :
+- `GEMINI_API_KEY` (aistudio.google.com, `gemini-lite`) ou `GROQ_API_KEY` (console.groq.com, `groq-gptoss`) :
   offres gratuites, limitées par minute et par jour, pas encore mesurées sur nos cas
   ([`docs/benchmark_sans_mistral.md`](docs/benchmark_sans_mistral.md)).
 
 Sans clé Mistral, l'interface choisit le premier LLM dont la clé est définie (Gemini, puis Groq). Ollama (local, sans
 clé) est aussi disponible, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est jamais commité.
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral` (ou `gemini-flash`,
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral` (ou `gemini-lite`,
 `groq-gptoss`). Le diagnostic affiche aussi les
 en-têtes de limite renvoyés par le fournisseur (noms et valeurs des seuls en-têtes `ratelimit`, puis les noms des
 autres en-têtes reçus ; jamais de clé) : à faire une fois avec une vraie clé pour vérifier les vrais noms.
@@ -280,7 +280,7 @@ une erreur arrête l'export avant l'ouverture de Capella (statut `export_incompl
 ## Comparer les LLM
 
 ```
-python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss gemini-flash --runs 2
+python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss gemini-lite --runs 2
 ```
 Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien valider ni écrire. Le tableau
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
@@ -371,7 +371,7 @@ Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`
 | `variable MISTRAL_API_KEY absente` | créer `.env` depuis `.env.exemple` |
 | `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt -c constraints.txt` |
 | Délai dépassé, erreur de connexion | vérifier `HTTPS_PROXY`, ou tester `--llm faux` |
-| `402`, `billing_no_api_budget_configured` | Mistral : l'offre gratuite « Experiment » n'existe plus ; activer la facturation à l'usage (console Mistral, « Billing »), ou choisir `gemini-flash` ou `groq-gptoss` avec leur clé, ou `faux` |
+| `402`, `billing_no_api_budget_configured` | Mistral : l'offre gratuite « Experiment » n'existe plus ; activer la facturation à l'usage (console Mistral, « Billing »), ou choisir `gemini-lite` ou `groq-gptoss` avec leur clé, ou `faux` |
 | `429 Too Many Requests` | quota atteint (offres gratuites : aussi par jour) : attendre ou changer de fournisseur |
 | `export_incomplet`, « utilisé par un autre Capella » | fermer Capella (vérifier aussi qu'aucun `capella.exe` ou `capellac.exe` ne reste dans le gestionnaire des tâches), puis « Réessayer l'import dans Capella » dans l'interface, ou `python -m sf5.import_capella sorties/<run>/<projet> <projet>` ; la sortie de Capella est dans `sorties/<run>/capella_migration.log` et `capella_validation.log` |
 | « Some viewpoints are missing », « Requirements Viewpoint » | installer l'add-on compilé (Import automatique dans Capella, étape 2) |

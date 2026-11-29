@@ -61,7 +61,7 @@ Créer **votre propre** clé (ne nous demandez pas la nôtre) : Gemini (gratuit,
 l'usage. L'écrire dans le fichier `.env` du dossier, puis (avec le nom du LLM de la clé) :
 
 ```
-.venv\Scripts\python -m sf8.diagnostic --appel gemini-flash
+.venv\Scripts\python -m sf8.diagnostic --appel gemini-lite
 ```
 
 **Réussi si** la dernière ligne est `[OK] codestral répond en ... s`. Relancer alors l'interface (étape 3) avec LLM `codestral`.

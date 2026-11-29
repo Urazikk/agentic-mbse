@@ -16,7 +16,7 @@ du 16/12.
 Deux choses quittent votre poste, vers des serveurs hors de Thales :
 
 - le texte que vous saisissez ou déposez, vers l'API du fournisseur du LLM choisi : **Mistral** (`codestral`),
-  **Google** (`gemini-flash`) ou **Groq** (`groq-gptoss`) ; l'interface le rappelle sous le choix du LLM ;
+  **Google** (`gemini-lite`) ou **Groq** (`groq-gptoss`) ; l'interface le rappelle sous le choix du LLM ;
 - l'audio de la **dictée** (bouton micro de la zone de saisie), transcrit par Voxtral de Mistral avec la même clé,
   **quel que soit le LLM choisi** (sans clé Mistral à facturation activée, la dictée est indisponible).
 

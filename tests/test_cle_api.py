@@ -129,16 +129,16 @@ def test_mistral_sans_facturation_explique():
 
 
 def test_cle_gemini_testee_et_enregistree(tmp_path):
-    """Gemini (gratuit) : la clé est testée avec gemini-flash et écrite sous GEMINI_API_KEY ; le LLM proposé par
-    défaut devient gemini-flash tant qu'aucune clé Mistral n'est définie."""
+    """Gemini (gratuit) : la clé est testée avec gemini-lite (gemini-3.8-flash muet le 29/11) et écrite sous
+    GEMINI_API_KEY ; le LLM proposé par défaut devient gemini-lite tant qu'aucune clé Mistral n'est définie."""
     appels = []
     assert cle_api.llm_par_defaut() == "faux" and not cle_api.configuree()
     ok, message = cle_api.enregistrer(CLE, "gemini", env=tmp_path / ".env",
                                       appel=lambda m: appels.append(m) or (True, f"{m} répond"))
-    assert ok and appels == ["gemini-flash"] and "gemini-flash répond" in message
+    assert ok and appels == ["gemini-lite"] and "gemini-lite répond" in message
     assert (tmp_path / ".env").read_text(encoding="utf-8").count(f"GEMINI_API_KEY={CLE}") == 1
     assert cle_api.configuree() and not cle_api.configuree("MISTRAL_API_KEY")
-    assert cle_api.llm_par_defaut() == "gemini-flash"
+    assert cle_api.llm_par_defaut() == "gemini-lite"
     os.environ["MISTRAL_API_KEY"] = CLE   # Mistral reste prioritaire (consigne du tuteur)
     assert cle_api.llm_par_defaut() == "codestral"
 

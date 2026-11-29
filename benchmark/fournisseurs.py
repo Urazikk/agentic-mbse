@@ -36,6 +36,11 @@ FOURNISSEURS = {
                     "modele": "openai/gpt-oss-120b", "sortie_max": 12000},
     "gemini-flash": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
                      "modele": "gemini-3.8-flash", "debit": 4 / 60},
+    # Clé gratuite essayée le 29/11 (sf8.diagnostic --appel) : gemini-3.8-flash muet pendant 120 s, gemini-2.5-flash
+    # refusé aux nouveaux comptes (404), gemma-4-31b-it surchargé (503), gemini-3.5-flash-lite et
+    # gemini-flash-lite-latest répondent en 1 s. Nom fixe plutôt que « latest » : une mesure doit rester reproductible
+    "gemini-lite": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
+                    "modele": "gemini-3.5-flash-lite", "debit": 4 / 60},
     "ollama-qwen": {"url": "http://localhost:11434/v1", "cle": None, "modele": "qwen2.5:7b",
                     "type": "ollama", "contexte": 16384},
 }
