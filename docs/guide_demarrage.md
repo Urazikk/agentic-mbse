@@ -42,21 +42,28 @@ Premier lancement bloqué par le système (fichier téléchargé d'Internet) :
 - macOS, « impossible de vérifier le développeur » : clic droit sur le fichier > **Ouvrir** > **Ouvrir** ; sur
   macOS 15 et suivants, **Réglages Système** > **Confidentialité et sécurité** > **Ouvrir quand même**.
 
-## 3. Coller sa clé Mistral
+## 3. Coller une clé API
 
-Les agents utilisent le LLM Mistral, gratuit (offre « Experiment »). Au premier lancement, l'interface affiche
-l'encart **Configurer l'accès au LLM** :
+Les agents ont besoin d'un LLM en ligne. Au premier lancement, l'interface affiche l'encart **Configurer l'accès au
+LLM**, qui propose trois fournisseurs :
 
-1. Cliquer sur **Ouvrir la console Mistral** et se connecter (compte gratuit, adresse e-mail ou Google).
-2. Choisir l'offre gratuite « Experiment » si elle est demandée, puis **API Keys** > **Create new key**.
-3. Copier la clé affichée (Mistral ne la montre qu'une fois), la coller dans le champ, puis
+- **Mistral** (`codestral`, demandé par le tuteur et mesuré sur nos cas) : **payant à l'usage**. Son offre gratuite
+  « Experiment » n'existe plus (11/2026) ; sans facturation activée, l'API répond 402. Quelques centimes par analyse.
+- **Gemini** (`gemini-flash`) ou **Groq** (`groq-gptoss`) : offres gratuites sans carte, limitées par minute et par
+  jour (quelques analyses par jour avec Gemini) ; qualité pas encore mesurée sur nos cas.
+
+1. Choisir le fournisseur, puis cliquer sur **Ouvrir la console** et se connecter.
+2. Créer une clé en suivant les étapes affichées (Mistral : activer « Billing », puis **API Keys** >
+   **Create new key**).
+3. Copier la clé affichée (elle n'est souvent montrée qu'une fois), la coller dans le champ, puis
    **Tester et enregistrer**.
 
-![Capture : encart Configurer l'accès au LLM, puis message Clé testée et enregistrée](fiche_prise_en_main/etape3_cle.png)
+![Capture : encart Configurer l'accès au LLM, Mistral choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
 
-L'interface fait un petit appel de test : si Mistral répond, la clé est enregistrée dans le fichier `.env` du
-dossier (jamais affichée, jamais envoyée ailleurs qu'à Mistral) et le LLM `codestral` est choisi. Si la clé est
-refusée, le message dit pourquoi (clé incomplète, quota momentané, réseau) et rien n'est enregistré.
+L'interface fait un petit appel de test : si le fournisseur répond, la clé est enregistrée dans le fichier `.env` du
+dossier (jamais affichée, jamais envoyée ailleurs qu'à ce fournisseur) et son LLM est choisi. Si la clé est
+refusée, le message dit pourquoi (clé incomplète, facturation Mistral non activée, quota momentané, réseau) et rien
+n'est enregistré.
 
 Sans clé, **Continuer sans clé (faux LLM)** permet de découvrir l'outil avec des réponses enregistrées.
 Pour saisir la clé plus tard : panneau de gauche, **Configurer la clé API** (**Changer de clé** une fois une clé

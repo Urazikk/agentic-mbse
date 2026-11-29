@@ -1,7 +1,9 @@
 """SF8 : configurer l'accès au LLM depuis l'interface, sans terminal ni édition de fichier (retours du 16/10).
 
-Au premier lancement, sans clé Mistral, l'interface propose de coller la clé : elle est testée par un petit appel
-réel (le même que `python -m sf8.diagnostic --appel codestral`), puis écrite dans .env (créé depuis .env.exemple
+Au premier lancement, sans clé, l'interface propose de coller une clé : Mistral (consigne du tuteur, LLM mesuré),
+ou Gemini et Groq, qui gardent une offre gratuite (11/2026 : l'offre gratuite « Experiment » de Mistral n'existe
+plus, son API répond 402 tant que la facturation à l'usage n'est pas activée). La clé est testée par un petit appel
+réel (le même que `python -m sf8.diagnostic --appel <modèle>`), puis écrite dans .env (créé depuis .env.exemple
 s'il n'existe pas). Seule la ligne de la clé change : commentaires et autres réglages sont gardés tels quels.
 La clé n'est jamais affichée ni journalisée : un message d'erreur qui la contiendrait est masqué.
 Logique sans Streamlit, testable sans réseau (l'appel de test se remplace par monkeypatch).
@@ -16,17 +18,50 @@ from collections.abc import Callable
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 ENV = RACINE / ".env"
 EXEMPLE = RACINE / ".env.exemple"
-CLE = "MISTRAL_API_KEY"
-MODELE_TEST = "codestral"   # LLM par défaut (benchmark.fournisseurs.PAR_DEFAUT), offre gratuite Mistral
-CONSOLE = "https://console.mistral.ai/api-keys"
-ETAPES = ("Ouvrir la console Mistral et se connecter (compte gratuit, adresse e-mail ou Google).",
-          "Choisir l'offre gratuite « Experiment » si elle est demandée, puis « API Keys » > « Create new key ».",
-          "Copier la clé affichée (elle ne sera plus montrée par Mistral) et la coller ci-dessous.")
+# Fournisseurs proposés par l'encart, dans l'ordre de préférence : le premier dont la clé est définie donne le LLM
+# choisi par défaut (llm_par_defaut). « modele » = nom court de benchmark.fournisseurs, appelé pour tester la clé.
+ACCES = {
+    "mistral": {
+        "nom": "Mistral", "libelle": "Mistral (payant à l'usage)", "cle": "MISTRAL_API_KEY", "modele": "codestral",
+        "console": "https://console.mistral.ai/api-keys",
+        "etapes": ("Ouvrir la console Mistral et se connecter (adresse e-mail ou Google).",
+                   "L'offre gratuite « Experiment » n'existe plus : activer la facturation à l'usage (« Billing », "
+                   "carte bancaire ; quelques centimes par analyse avec codestral), puis « API Keys » > « Create new "
+                   "key ».",
+                   "Copier la clé affichée (elle ne sera plus montrée par Mistral) et la coller ci-dessous.")},
+    "gemini": {
+        "nom": "Gemini", "libelle": "Gemini (gratuit, quota réduit)", "cle": "GEMINI_API_KEY",
+        "modele": "gemini-flash", "console": "https://aistudio.google.com/apikey",
+        "etapes": ("Ouvrir Google AI Studio et se connecter avec un compte Google.",
+                   "« Create API key » (offre gratuite, sans carte : quelques requêtes par minute et un quota par "
+                   "jour, soit quelques analyses par jour).",
+                   "Copier la clé et la coller ci-dessous.")},
+    "groq": {
+        "nom": "Groq", "libelle": "Groq (gratuit)", "cle": "GROQ_API_KEY", "modele": "groq-gptoss",
+        "console": "https://console.groq.com/keys",
+        "etapes": ("Ouvrir la console Groq et se connecter (adresse e-mail, Google ou GitHub).",
+                   "« API Keys » > « Create API Key » (offre gratuite, sans carte, quota de tokens par minute et "
+                   "par jour).",
+                   "Copier la clé affichée (elle ne sera plus montrée par Groq) et la coller ci-dessous.")},
+}
+# Mistral, fournisseur par défaut (benchmark.fournisseurs.PAR_DEFAUT) : noms gardés pour les appels existants
+CLE = ACCES["mistral"]["cle"]
+MODELE_TEST = ACCES["mistral"]["modele"]
+CONSOLE = ACCES["mistral"]["console"]
+ETAPES = ACCES["mistral"]["etapes"]
 FORME = re.compile(r"^[A-Za-z0-9_\-.]{16,200}$")
 
 
-def configuree(nom: str = CLE) -> bool:
-    return bool(os.getenv(nom, "").strip())
+def configuree(nom: str | None = None) -> bool:
+    """Clé `nom` définie ; sans nom, au moins une clé des fournisseurs de l'encart."""
+    noms = [nom] if nom else [a["cle"] for a in ACCES.values()]
+    return any(os.getenv(n, "").strip() for n in noms)
+
+
+def llm_par_defaut() -> str:
+    """LLM sélectionné au lancement : celui du premier fournisseur de ACCES dont la clé est définie (codestral si
+    la clé Mistral l'est), sinon « faux » (réponses enregistrées)."""
+    return next((a["modele"] for a in ACCES.values() if configuree(a["cle"])), "faux")
 
 
 def verifier_forme(valeur: str) -> str | None:
@@ -35,7 +70,7 @@ def verifier_forme(valeur: str) -> str | None:
         return "collez la clé dans le champ"
     if not FORME.match(valeur):
         return ("ce texte ne ressemble pas à une clé API (lettres et chiffres d'un seul tenant, sans espace ni "
-                "guillemet) : recopiez-la depuis la console Mistral")
+                "guillemet) : recopiez-la depuis la console du fournisseur")
     return None
 
 
@@ -89,14 +124,16 @@ def _appel(modele: str) -> tuple[bool, str]:
     return appel_test(modele)
 
 
-def tester(valeur: str, nom: str = CLE, modele: str = MODELE_TEST,
+def tester(valeur: str, acces: str = "mistral",
            appel: Callable[[str], tuple[bool, str]] | None = None) -> tuple[bool, str]:
-    """Petit appel réel au LLM avec la clé collée (variable d'environnement le temps de l'appel, rétablie
-    ensuite). Renvoie (succès, message lisible), sans la clé."""
+    """Petit appel réel au LLM du fournisseur `acces` (clé de ACCES) avec la clé collée (variable d'environnement
+    le temps de l'appel, rétablie ensuite). Renvoie (succès, message lisible), sans la clé."""
+    f = ACCES[acces]
+    nom = f["cle"]
     precedente = os.environ.get(nom)
     os.environ[nom] = valeur
     try:
-        ok, message = (appel or _appel)(modele)
+        ok, message = (appel or _appel)(f["modele"])
     except Exception as e:   # l'interface affiche l'erreur, elle ne plante pas
         ok, message = False, f"{type(e).__name__} : {e}"
     finally:
@@ -109,25 +146,33 @@ def tester(valeur: str, nom: str = CLE, modele: str = MODELE_TEST,
         return True, message
     bas = message.lower()
     if "401" in message or "unauthorized" in bas or "authentication" in bas:
-        return False, "clé refusée par Mistral (401) : vérifiez qu'elle est copiée en entier, ou créez-en une autre"
-    if "429" in message or "rate limit" in bas:
-        return False, ("clé reconnue mais quota momentanément atteint (429) : réessayez dans une minute")
+        return False, (f"clé refusée par {f['nom']} (401) : vérifiez qu'elle est copiée en entier, ou créez-en "
+                       "une autre")
+    if "402" in message or "billing" in bas or "payment" in bas:
+        # 11/2026 : « billing_no_api_budget_configured » chez Mistral, offre gratuite « Experiment » supprimée
+        return False, (f"clé reconnue, mais {f['nom']} demande d'activer la facturation à l'usage (402)"
+                       + (" : l'offre gratuite « Experiment » n'existe plus. Activez « Billing » dans la console "
+                          "Mistral, ou choisissez Gemini ou Groq (gratuits) ci-dessus" if acces == "mistral" else ""))
+    if "429" in message or "rate limit" in bas or "quota" in bas:
+        return False, ("clé reconnue mais quota momentanément atteint (429) : réessayez dans une minute"
+                       + ("" if acces == "mistral" else " ; le quota gratuit est aussi journalier"))
     if "connect" in bas or "timeout" in bas or "timed out" in bas:
-        return False, ("Mistral injoignable (réseau ou proxy) : vérifiez la connexion ; derrière un proxy "
+        return False, (f"{f['nom']} injoignable (réseau ou proxy) : vérifiez la connexion ; derrière un proxy "
                        "d'entreprise, définir HTTPS_PROXY. Détail : " + message)
     return False, message
 
 
-def enregistrer(valeur: str, nom: str = CLE, env: pathlib.Path | None = None,
+def enregistrer(valeur: str, acces: str = "mistral", env: pathlib.Path | None = None,
                 appel: Callable[[str], tuple[bool, str]] | None = None) -> tuple[bool, str]:
-    """Teste la clé puis, si l'appel réussit, l'écrit dans .env et la rend active tout de suite (sans
-    redémarrer). Une clé refusée n'est pas écrite."""
+    """Teste la clé du fournisseur `acces` puis, si l'appel réussit, l'écrit dans .env et la rend active tout de
+    suite (sans redémarrer). Une clé refusée n'est pas écrite."""
     valeur = (valeur or "").strip()
     if erreur := verifier_forme(valeur):
         return False, erreur
-    ok, message = tester(valeur, nom, appel=appel)
+    ok, message = tester(valeur, acces, appel=appel)
     if not ok:
         return False, message
+    nom = ACCES[acces]["cle"]
     try:
         ecrire_env(nom, valeur, env)
     except OSError as e:

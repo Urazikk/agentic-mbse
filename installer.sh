@@ -93,9 +93,10 @@ cat <<'FIN'
 ==> Installation terminée.
 
 Prochaines étapes :
-  1. Renseigner une clé Mistral gratuite (https://console.mistral.ai) dans .env :
-       MISTRAL_API_KEY=...
-     puis la tester : .venv/bin/python -m sf8.diagnostic --appel codestral
+  1. Coller une clé API dans l'interface, ou la renseigner dans .env :
+       GEMINI_API_KEY=... ou GROQ_API_KEY=...  (offres gratuites)
+       MISTRAL_API_KEY=...  (payant à l'usage : l'offre gratuite Experiment n'existe plus)
+     puis la tester : .venv/bin/python -m sf8.diagnostic --appel gemini-flash  (ou groq-gptoss, codestral)
   2. Activer l'environnement dans chaque nouveau terminal :
        source .venv/bin/activate
   3. Lancer l'interface de validation :

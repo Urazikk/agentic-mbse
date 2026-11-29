@@ -1,4 +1,4 @@
-"""Fournisseurs de LLM gratuits. Les API distantes passent par l'interface compatible OpenAI
+"""Fournisseurs de LLM. Les API distantes passent par l'interface compatible OpenAI
 (/chat/completions). Ollama (local) passe par son API native dans la chaîne, pour pouvoir fixer la
 taille de contexte ("contexte", en tokens) : par défaut Ollama coupe les prompts longs sans prévenir.
 Les noms de modèles évoluent : `python -m sf8.diagnostic --modeles <fournisseur>` liste ceux qui sont
@@ -6,14 +6,17 @@ disponibles ; GROQ_MODELE et GEMINI_MODELE (dans .env) remplacent le modèle par
 import contextlib
 import os
 
-# "debit" : requêtes par seconde autorisées par l'offre gratuite (Mistral Experiment : 1 par seconde,
-# Gemini : 5 par minute, on en garde 4 par sécurité)
+# "debit" : requêtes par seconde autorisées (Mistral : 1 par seconde sur l'ancienne offre gratuite « Experiment »,
+# gardé ; Gemini gratuit : 5 par minute, on en garde 4 par sécurité)
 # "sortie_max" : tokens de réponse autorisés. Groq coupe sinon à 3 072 tokens, raisonnement compris : la SA d'IFE (S3)
 # était tronquée (benchmark du 24/09)
 
 # Fournisseur utilisé quand aucun n'est précisé : Mistral, consigne du tuteur Thales. codestral retenu le 25/09 sur
 # benchmark (3 passages par cas) : 12/12 validations sur AIDA et IFE, F1 liens 0,92 sur aida_liens (ministral-14b :
-# 0,48, et 2 échecs sur 3 en S2), 4,5 fois moins de tokens. ministral-14b reste le secours sur l'offre gratuite.
+# 0,48, et 2 échecs sur 3 en S2), 4,5 fois moins de tokens. ministral-14b reste le secours.
+# 11/2026 : l'offre gratuite « Experiment » de Mistral n'existe plus (API payante à l'usage, 402 sans facturation) ;
+# défaut gardé faute de mesure des autres (Gemini, Groq : docs/benchmark_sans_mistral.md). Sans clé Mistral,
+# l'interface choisit le premier LLM dont la clé est définie (interface.cle_api.ACCES).
 PAR_DEFAUT = "codestral"
 
 FOURNISSEURS = {
@@ -21,8 +24,8 @@ FOURNISSEURS = {
                       "debit": 1},
     "mistral-large": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "mistral-large-latest",
                       "debit": 1},
-    # Offre gratuite Mistral (compte testé le 24/09) : mistral-small refusé (429), mistral-large hors offre (403),
-    # les ministral répondent
+    # Ancienne offre gratuite Mistral (compte testé le 24/09) : mistral-small refusé (429), mistral-large hors offre
+    # (403), les ministral répondent
     "codestral": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "codestral-latest",
                   "debit": 0.5},
     "ministral-14b": {"url": "https://api.mistral.ai/v1", "cle": "MISTRAL_API_KEY", "modele": "ministral-14b-latest",
@@ -50,7 +53,8 @@ PLATEFORMES = {
     "groq": {"url": "https://api.groq.com/openai/v1", "cle": "GROQ_API_KEY", "sortie_max": 12000},
     "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
                "debit": 4 / 60},
-    # Autres offres gratuites, à activer en créant la clé (build.nvidia.com, openrouter.ai, cloud.cerebras.ai).
+    # Autres offres (gratuites au 09/2026, à revérifier), à activer en créant la clé (build.nvidia.com,
+    # openrouter.ai, cloud.cerebras.ai).
     # GitHub Models utilise le jeton GitHub : aucune clé à créer en CI (permission models: read)
     "nvidia": {"url": "https://integrate.api.nvidia.com/v1", "cle": "NVIDIA_API_KEY", "debit": 0.5},
     "openrouter": {"url": "https://openrouter.ai/api/v1", "cle": "OPENROUTER_API_KEY", "debit": 0.3},

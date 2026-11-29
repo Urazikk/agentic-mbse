@@ -1,4 +1,4 @@
-"""SF7 : choix du LLM. Tous les fournisseurs gratuits passent par l'API compatible OpenAI
+"""SF7 : choix du LLM. Tous les fournisseurs distants passent par l'API compatible OpenAI
 (liste et modèles dans benchmark/fournisseurs.py), donc une seule dépendance : langchain-openai."""
 from __future__ import annotations
 import contextlib
@@ -79,17 +79,22 @@ def erreur_api(e: Exception) -> str | None:
     if nom == "LengthFinishReasonError":
         return "réponse coupée par la limite de sortie du modèle : choisir un modèle à plus grande sortie"
     code = getattr(e, "status_code", None)
+    if code == 402:   # 11/2026 : Mistral, « billing_no_api_budget_configured » ; jamais retenté par le client
+        return ("facturation requise par le fournisseur (402) : chez Mistral, l'offre gratuite « Experiment » "
+                "n'existe plus et l'API est payante à l'usage (activer « Billing » dans console.mistral.ai). "
+                "Sinon, choisir un LLM gratuit (gemini-flash, groq-gptoss) avec sa clé, ou « faux »")
     if code == 429:
         return ("limite de débit ou quota du fournisseur atteint (429) malgré les nouvelles tentatives. "
-                "Attendre quelques minutes ; chez Mistral, vérifier que l'offre gratuite Experiment est "
-                "activée dans console.mistral.ai et qu'une clé neuve a eu le temps d'être prise en compte")
+                "Attendre quelques minutes (une clé neuve peut aussi demander quelques minutes avant d'être prise "
+                "en compte) ; les offres gratuites (Gemini, Groq) ont aussi un quota par jour : changer de LLM ou "
+                "réessayer le lendemain")
     if code == 503:
         return "modèle du fournisseur surchargé (503), problème temporaire : relancer plus tard"
     if code == 401:
         return "clé API refusée (401) : vérifier la valeur de la clé dans .env ou dans les secrets GitHub"
     if code == 403:
-        return ("accès refusé au modèle (403) : il n'est pas inclus dans l'offre de la clé (ex. mistral-large hors "
-                "offre gratuite) ; choisir un autre modèle")
+        return ("accès refusé au modèle (403) : il n'est pas inclus dans l'offre de la clé ; choisir un autre "
+                "modèle")
     if code == 404:
         return "modèle inconnu du fournisseur (404) : vérifier son nom avec python -m sf8.diagnostic --modeles <nom>"
     if code in (400, 422):

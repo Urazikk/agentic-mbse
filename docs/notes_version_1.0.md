@@ -67,7 +67,7 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 | S3, projet IFE déposé | aucun doublon de nom, aucune erreur Capella nouvelle | 28/11 |
 | Import direct dans un projet | sauvegarde créée, messages et marche à suivre corrects | 17-28/11 |
 
-## Chiffres de référence (codestral, offre gratuite Mistral)
+## Chiffres de référence (codestral, sur l'ancienne offre gratuite Mistral)
 
 Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refaits sur cette version.
 
@@ -94,6 +94,9 @@ Mesurés avant la 1.0.0 (06/10 et 15/10, `docs/benchmark_2026-10-06/`), non refa
 - Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`) : D4 et D5 corrigés le
   28/11 (noms d'échanges à côté de leur trait, sans recouvrement ; vert plus foncé), à revérifier dans Capella.
 - En S3, l'agent modifie parfois des éléments importés : signalé, jamais appliqué à l'export.
-- Dictée : l'audio part chez Mistral (transcription Voxtral) même avec le LLM local `ollama-qwen` ; l'interface ne le
-  signale pas encore.
-- Offre gratuite Mistral : 1 appel par seconde, quota mensuel ; noms des en-têtes de limite de Mistral à confirmer.
+- Dictée : l'audio part chez Mistral (transcription Voxtral) même avec le LLM local `ollama-qwen` ; l'interface le
+  rappelle sous le choix du LLM depuis le 28/11. Sans facturation Mistral activée, la dictée est indisponible (402).
+- LLM : l'offre gratuite « Experiment » de Mistral n'existe plus (constaté le 29/11, erreur 402
+  `billing_no_api_budget_configured`) ; `codestral` demande d'activer la facturation à l'usage. Gemini et Groq,
+  gratuits, se configurent dans le même encart, sans mesure sur nos cas à ce jour
+  (`docs/benchmark_sans_mistral.md`). Noms des en-têtes de limite des fournisseurs à confirmer.

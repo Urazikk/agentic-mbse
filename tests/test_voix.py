@@ -46,6 +46,7 @@ def test_transcrire_reessaie_sur_429(monkeypatch):
 @pytest.mark.parametrize("cle, reponse, attendu", [
     (None, None, "MISTRAL_API_KEY absente"),
     ("cle", Reponse(401, {"message": "Unauthorized"}), "HTTP 401"),
+    ("cle", Reponse(402, {"detail": {"type": "billing_no_api_budget_configured"}}), "payante à l'usage"),
     ("cle", Reponse(200, {"text": "  "}), "rien n'a été compris"),
 ])
 def test_transcrire_erreurs_lisibles(monkeypatch, cle, reponse, attendu):

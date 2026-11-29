@@ -29,17 +29,17 @@ suivantes, quelques secondes suffisent. **Gardez la fenêtre du lanceur ouverte*
 
 ![Schéma : double-clic sur le lanceur, puis fenêtre du lanceur et ses messages](fiche_prise_en_main/etape2_lanceur.png)
 
-## 3. Coller sa clé Mistral gratuite
+## 3. Coller une clé API
 
-Au premier lancement, l'interface affiche l'encart **Configurer l'accès au LLM**. Cliquez sur **Ouvrir la console
-Mistral**, connectez-vous (compte gratuit), choisissez l'offre gratuite « Experiment » si elle est demandée, puis
-**API Keys** > **Create new key**. Copiez la clé (Mistral ne la montre qu'une fois), collez-la dans le champ, puis
-**Tester et enregistrer**. Un petit appel de test est fait ; si Mistral répond, la clé est enregistrée sur votre
-poste (fichier `.env` du dossier) et n'est envoyée qu'à Mistral. Sans clé, **Continuer sans clé (faux LLM)** fait
+Au premier lancement, l'interface affiche l'encart **Configurer l'accès au LLM**. Choisissez le fournisseur :
+**Mistral** (LLM mesuré, payant à l'usage : son offre gratuite « Experiment » n'existe plus), **Gemini** ou **Groq**
+(gratuits, quota par jour). Cliquez sur **Ouvrir la console**, créez une clé en suivant les étapes affichées,
+collez-la dans le champ, puis **Tester et enregistrer**. Si l'appel de test réussit, la clé est enregistrée sur
+votre poste (fichier `.env` du dossier) et n'est envoyée qu'à ce fournisseur. Sans clé, **Continuer sans clé (faux LLM)** fait
 découvrir l'outil avec des réponses enregistrées. Pour saisir la clé plus tard : panneau de gauche,
 **Configurer la clé API** (**Changer de clé** une fois une clé enregistrée).
 
-![Capture : encart Configurer l'accès au LLM, puis message Clé testée et enregistrée](fiche_prise_en_main/etape3_cle.png)
+![Capture : encart Configurer l'accès au LLM, Mistral choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
 
 ## 4. Lancer une première analyse
 
@@ -90,8 +90,8 @@ découvrir l'outil avec des réponses enregistrées. Pour saisir la clé plus ta
 |---|---|
 | « Python est introuvable », ou l'installation n'aboutit pas | Installer Python 3.12 (lien ci-dessus ; Windows : cocher « Add python.exe to PATH ») ; vérifier la connexion (proxy d'entreprise : définir `HTTPS_PROXY`) ; double-cliquer de nouveau : l'installation reprend |
 | La page ne répond plus, la fenêtre du lanceur s'est fermée | L'application est arrêtée : double-cliquer de nouveau sur le lanceur. Message « module absent » : supprimer le dossier `.venv` du projet, puis relancer |
-| « Clé non enregistrée : clé refusée par Mistral (401) » | Recopier la clé en entier, ou en créer une autre dans la console Mistral |
-| « quota momentanément atteint (429) » | Attendre une à quelques minutes et réessayer ; vérifier que l'offre gratuite « Experiment » est activée. En attendant : LLM **faux** dans le panneau de gauche |
+| « clé refusée (401) », « facturation (402) » | 401 : recopier la clé ou en créer une autre. 402 : Mistral n'est plus gratuit, activer « Billing » ou passer à Gemini ou Groq |
+| « quota momentanément atteint (429) » | Attendre quelques minutes, ou le lendemain (quota du jour de Gemini, Groq). En attendant : LLM **faux** |
 | Le navigateur ne s'ouvre pas, ou le port 8501 est déjà pris | Ouvrir l'adresse « Local URL » affichée dans la fenêtre du lanceur (http://localhost:8501, ou 8502 si 8501 est occupé) |
 | Import automatique dans Capella refusé : « utilisé par un Capella ouvert » | Concerne l'import automatique (option du `README.md`). Fermer Capella, puis **Réessayer l'import dans Capella** (les agents ne sont pas rappelés) |
 

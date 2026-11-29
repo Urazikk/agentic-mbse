@@ -37,7 +37,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `capellambse`, sur une **copie** du modèle par défaut ; import direct dans le projet de l'ingénieur
   seulement après son accord et une sauvegarde complète du projet (`--en-place`).
 - Exécution locale ; seul appel sortant : le LLM. **Mistral en priorité** (consigne du tuteur), budget
-  école nul donc offres gratuites (Mistral free, Groq, Gemini, Ollama) : benchmark en cours.
+  école nul donc offres gratuites (Groq, Gemini, Ollama). 29/11 : l'offre gratuite « Experiment » de Mistral n'existe
+  plus (402 `billing_no_api_budget_configured` sans facturation à l'usage) ; défaut `codestral` gardé faute de mesure
+  des autres, re-benchmark à lancer par l'équipe (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole).
 - Budget total 200 € TTC.
 
 ## Services fonctionnels et responsables
@@ -253,10 +255,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
   cerebras, github (GitHub Models, jeton GitHub en CI) ; `sf8.diagnostic --modeles groq` liste les modèles réels.
   Clés dans `.env` (modèle : `.env.exemple`) ; `GROQ_MODELE`, `GEMINI_MODELE`, `OLLAMA_*` lus à la résolution
-  (`REGLAGES_ENV`, après `load_dotenv`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
-  tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) :
+  (`REGLAGES_ENV`, après `load_dotenv`). Mistral : appels espacés à 1 par seconde (ancienne offre gratuite), 6 nouvelles
+  tentatives sur 429, message clair si la limite persiste (`erreur_api` ; 402 = facturation Mistral non activée,
+  29/11, jamais retenté). Premier run réel (24/09) :
   S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, 2 appels) et `ministral-14b` (3 corrections,
-  8 appels, 2 min 30) ; copie Capella relue OK. Offre gratuite Mistral : mistral-small refusé (429), mistral-large
+  8 appels, 2 min 30) ; copie Capella relue OK. Ancienne offre gratuite Mistral : mistral-small refusé (429), mistral-large
   hors offre (403), ministral-8b trop faible (référence inconnue jamais corrigée). Gemini : 5 requêtes par minute, 503.
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces (suivies
@@ -352,8 +355,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (Windows, CRLF, `.gitattributes`) et `.command` (macOS, exécutable dans git) : installeur appelé au premier lancement
   ou si `requirements.txt`/`constraints.txt` ont changé (copie témoin dans `.venv/installe/` ; `AGENTIC_LANCEUR=1`
   abrège sa fin), puis `streamlit run` sans invite e-mail, navigateur ouvert. Clé API dans l'interface
-  (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans clé Mistral (ou « Changer de clé » dans la barre
-  latérale), appel de test `sf8.diagnostic.appel_test`, puis seule la ligne `MISTRAL_API_KEY` de `.env` réécrite (créé
+  (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans aucune clé (ou « Changer de clé » dans la barre
+  latérale) ; fournisseur au choix (29/11, `cle_api.ACCES` : Mistral payant à l'usage, Gemini et Groq gratuits ; 402
+  expliqué), appel de test `sf8.diagnostic.appel_test` avec son LLM, puis seule la ligne de sa clé dans `.env` réécrite
+  (LLM par défaut : codestral si clé Mistral, sinon le premier de `ACCES` dont la clé est définie, `llm_par_defaut`) (créé
   depuis `.env.exemple`, commentaires et fins de ligne gardés, écriture atomique) ; clé jamais affichée (champ masqué,
   messages d'erreur masqués) ; « Continuer sans clé » garde le faux LLM. Non testé sur un vrai Windows ni un vrai Mac.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
@@ -387,7 +392,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (459 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (464 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

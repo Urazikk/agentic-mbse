@@ -13,17 +13,17 @@ du 16/12.
 
 ## 1. Avant tout : vos données
 
-Deux choses quittent votre poste, toutes deux vers l'**API de Mistral** (offre gratuite, serveurs hors de Thales) :
+Deux choses quittent votre poste, vers des serveurs hors de Thales :
 
-- le texte que vous saisissez ou déposez, quand le LLM choisi est un LLM Mistral (`codestral` par défaut) ;
-  l'interface le rappelle sous le choix du LLM ;
+- le texte que vous saisissez ou déposez, vers l'API du fournisseur du LLM choisi : **Mistral** (`codestral`),
+  **Google** (`gemini-flash`) ou **Groq** (`groq-gptoss`) ; l'interface le rappelle sous le choix du LLM ;
 - l'audio de la **dictée** (bouton micro de la zone de saisie), transcrit par Voxtral de Mistral avec la même clé,
-  **quel que soit le LLM choisi**.
+  **quel que soit le LLM choisi** (sans clé Mistral à facturation activée, la dictée est indisponible).
 
 Ce que nous vous demandons :
 
-- **N'utilisez aucune donnée Thales confidentielle avec Mistral** : prenez un cas public, un système inventé, ou un
-  système réel décrit en termes génériques.
+- **N'utilisez aucune donnée Thales confidentielle avec un LLM en ligne** : prenez un cas public, un système
+  inventé, ou un système réel décrit en termes génériques.
 - Pour un cas interne, choisissez le LLM local **`ollama-qwen`** (Ollama installé sur votre poste, README section
   « Modèles locaux (Ollama) ») : le texte saisi ou déposé reste alors sur le poste, mais **ne dictez pas** : la
   dictée part chez Mistral même dans ce cas (l'interface le rappelle sous le choix du LLM). Nous n'avons pas mesuré la
@@ -34,7 +34,11 @@ Ce que nous vous demandons :
 ## 2. Démarrer (environ 15 minutes)
 
 Suivez `docs/fiche_prise_en_main.pdf` (2 pages) : télécharger le projet, double-cliquer sur `Lancer Agentic MBSE`
-(`.bat` sous Windows, `.command` sur Mac), créer une clé Mistral gratuite et la coller dans l'interface. Comptez
+(`.bat` sous Windows, `.command` sur Mac), créer une clé API et la coller dans l'interface. **Le LLM a changé
+de conditions** : l'offre gratuite « Experiment » de Mistral n'existe plus (constaté le 29/11) ; `codestral`, le LLM
+que nous avons mesuré, demande d'activer la facturation à l'usage (quelques centimes par analyse). Si Thales dispose
+d'un accès Mistral, c'est le meilleur choix ; sinon, l'encart propose Gemini et Groq, gratuits mais limités par jour
+et pas encore mesurés sur nos cas. Comptez
 environ 15 minutes la première fois, dont 3 à 10 minutes d'installation automatique. Le lanceur Windows a été
 essayé en recette (avertissement SmartScreen : « Informations complémentaires » > « Exécuter quand même ») ; le
 lanceur Mac n'a pas encore été essayé sur un vrai Mac. La vidéo
@@ -107,7 +111,8 @@ Idéalement **avant le 07/12**, pour que nous puissions en tenir compte avant la
   dans Capella ; libellés superposés et contraste corrigés le 28/11, à revérifier dans Capella. Des schémas de la
   SA sont fournis en images dans la spécification.
 - La dictée part chez Mistral, même avec le LLM local (section 1).
-- Le quota de l'offre gratuite Mistral peut bloquer un temps ; l'interface affiche la consommation du mois.
+- Mistral n'a plus d'offre gratuite ; les offres gratuites de Gemini et Groq ont un quota par jour qui peut bloquer
+  jusqu'au lendemain. L'interface affiche la consommation du mois.
 
 ## 6. En cas de problème
 
