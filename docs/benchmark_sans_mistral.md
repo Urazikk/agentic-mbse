@@ -101,7 +101,14 @@ Analyse complète jusqu'à Capella (`orchestration.run`, `aida_s2`, modèle vide
 fonctions (référence AIDA : 22), 4 tours de correction, 9 appels, 80 000 tokens, spécification Word rédigée ; **export
 incomplet** : 2 échanges en boucle (une fonction reliée à elle-même) restés après les 4 tours, acceptés par l'accord
 automatique, puis refusés par Capella (DCOM_23). Le message de SF3 (`BOUCLE`) ne disait pas quoi changer ; il nomme
-depuis la fonction, la règle et le champ à corriger. À relancer avant de faire de `gemini-lite` le LLM par défaut.
+depuis la fonction, la règle et le champ à corriger.
+
+Relance après ce correctif (même commande, 29/11) : **exporté**, validation Capella **0 erreur**, 67 avertissements ;
+SA de 18 fonctions, 12 échanges, 17 exigences et 22 liens ; 1 tour de correction (4 anomalies, puis 0), 5 appels,
+42 000 tokens ; spécification Word rédigée. Évaluation de ce run : F1 fonctions 0,92, liens 0,67, capacités 0,29,
+échanges 0,04 (codestral, 06/10 : capacités 0,0 et échanges 0 à 0,03 sur aida_s2 ; l'appariement des échanges par
+nom reste très strict). Aucune boucle n'est apparue : ce run ne dit pas si le nouveau message suffit à les faire
+corriger. Un seul run : à confirmer par l'usage.
 
 ## Décision à prendre ensuite
 

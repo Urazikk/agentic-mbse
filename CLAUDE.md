@@ -42,7 +42,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   des autres, re-benchmark à lancer par l'équipe (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole).
   29/11 : `gemini-lite` (gemini-3.5-flash-lite, gratuit) au moins équivalent à codestral sur 17 runs (aida_liens F1
   liens 0,92, aida_s2 0,58 / 0,47, ife_s3, aida_s1, ife_s1), 2 à 6 fois moins de tokens ; analyse complète AIDA S2
-  refusée par Capella (2 échanges en boucle, message `BOUCLE` corrigé) : à relancer avant d'en faire le défaut.
+  refusée par Capella (2 échanges en boucle, message `BOUCLE` corrigé), relancée : exportée, 0 erreur Capella.
 - Budget total 200 € TTC.
 
 ## Services fonctionnels et responsables
