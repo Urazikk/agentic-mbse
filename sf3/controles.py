@@ -121,7 +121,13 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             if f not in fct_ids:
                 anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
-            anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
+            # règle Capella DCOM_23. « source et cible identiques » ne disait pas quoi changer : 29/11, AIDA S2 avec
+            # gemini-lite, 2 boucles inchangées sur 4 tours, puis 2 erreurs DCOM_23 à la validation Capella
+            anos.append(Anomalie("tracabilite", "BOUCLE", x.id,
+                                 f"« {x.nom} » relie {x.source_fct} « {noms.get(x.source_fct, '?')} » à elle-même "
+                                 "(Capella refuse un échange en boucle, règle DCOM_23) : remplace source_fct ou "
+                                 f"cible_fct par l'autre fonction, ou l'acteur, qui produit ou utilise « {x.nom} », "
+                                 "ou supprime l'échange s'il reste interne à cette fonction"))
         # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée. Le message
         # nomme l'extrémité à changer et les feuilles candidates : sans elles, codestral ne corrigeait jamais
         # (15/10 : 5 anomalies inchangées sur 4 tours, 3 démos Drone S2 sur 3 refusées par Capella)

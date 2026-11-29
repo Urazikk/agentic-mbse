@@ -40,6 +40,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   école nul donc offres gratuites (Groq, Gemini, Ollama). 29/11 : l'offre gratuite « Experiment » de Mistral n'existe
   plus (402 `billing_no_api_budget_configured` sans facturation à l'usage) ; défaut `codestral` gardé faute de mesure
   des autres, re-benchmark à lancer par l'équipe (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole).
+  29/11 : `gemini-lite` (gemini-3.5-flash-lite, gratuit) au moins équivalent à codestral sur 17 runs (aida_liens F1
+  liens 0,92, aida_s2 0,58 / 0,47, ife_s3, aida_s1, ife_s1), 2 à 6 fois moins de tokens ; analyse complète AIDA S2
+  refusée par Capella (2 échanges en boucle, message `BOUCLE` corrigé) : à relancer avant d'en faire le défaut.
 - Budget total 200 € TTC.
 
 ## Services fonctionnels et responsables
@@ -73,6 +76,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `EXIGENCE_FOURNIE_MODIFIEE` (texte d'une exigence fournie réécrit). S3 : `ELEMENT_IMPORTE_MODIFIE` (nom, texte,
   parent ou allocation d'un élément importé changés : l'export ne les applique pas), `LIEN_IMPORTE_SUPPRIME`.
   S1 : `DECOMPOSITION_ABSENTE` (traçabilité, aucune sous-fonction du Système ; recette du 24/11, SA sur un niveau).
+  `BOUCLE` (échange d'une fonction vers elle-même, règle Capella DCOM_23) : message qui nomme la fonction et le champ à
+  changer depuis le 29/11 (gemini-lite, AIDA S2 : 2 boucles inchangées sur 4 tours puis refusées par Capella).
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
@@ -396,7 +401,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (466 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (467 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

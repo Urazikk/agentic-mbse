@@ -67,7 +67,8 @@ par projet, ce qui permet de répartir les runs.
    python -m benchmark.graphe --cas cas/definitions/aida_liens.json --fournisseurs gemini-lite --runs 5
    python -m benchmark.graphe --cas cas/definitions/aida_s2.json --fournisseurs gemini-lite --runs 5
    ```
-   Avec 20 requêtes par jour, une série de 5 runs AIDA demande 2 jours ou 2 clés.
+   Avec 20 requêtes par jour (Gemini Flash), une série de 5 runs AIDA demande 2 jours ou 2 clés ; `gemini-lite` a
+   tenu les 10 runs AIDA puis les 6 suivants dans la même soirée.
 4. Assembler les CSV de tous les membres dans un dossier, puis :
    ```
    python -m benchmark.graphe --fusionner <dossier>
@@ -75,6 +76,32 @@ par projet, ce qui permet de répartir les runs.
 5. Comparer aux chiffres codestral (`docs/benchmark_2026-10-06/README.md`) : runs validés, F1 liens sur
    `aida_liens`, F1 fonctions sur `aida_s2`, corrections, anomalies restantes (`codes_anomalies`). Copier les
    tableaux dans `docs/benchmark_<date>/` avec la méthode, comme le 06/10.
+
+## Résultats de `gemini-lite` (29/11, poste d'Oscar, code de la PR 59)
+
+Moyennes ; codestral = séries du 06/10 (`docs/benchmark_2026-10-06/`, code de la PR 36, 5 runs par cas). Les
+deux séries ne mesurent pas le même code (contrôles SF3 ajoutés depuis), et codestral ne peut plus être remesuré
+sans facturation. CSV détaillés restés sur le poste d'Oscar (`benchmark/resultats/`).
+
+| Cas | Runs | Validés | Appels | Tokens | Corrections | Anomalies restantes | F1 fonctions | F1 liens | Codestral (06/10) |
+|---|---|---|---|---|---|---|---|---|---|
+| `drone_s2_provisoire` | 1 | 1/1 | 4 | 12 900 | 1 | 0 | - | - | 2 appels, 7 300 tokens |
+| `aida_liens` | 5 | 5/5 | 2 | 26 100 | 0 | 0 | 1,0 | 0,92 | F1 liens 0,94 (0,88 à 0,98), 5,2 appels, 76 600 tokens |
+| `aida_s2` | 5 | 5/5 | 3,2 | 27 000 | 0,6 | 0 | 0,58 | 0,47 | F1 fonctions 0,50, liens 0,29 (0,15 à 0,55 selon le run) |
+| `ife_s3` | 2 | 2/2 | 6 | 68 300 | 3 | 7 | 0,77 | - | F1 fonctions 0,49, 11,6 anomalies restantes |
+| `aida_s1` | 2 | 2/2 | 2 | 6 600 | 0 | 0 | 0,53 | - | F1 fonctions 0,32 |
+| `ife_s1` | 2 | 2/2 | 2 | 6 900 | 0 | 0 | 0,20 | - | F1 fonctions 0,16 |
+
+Lecture : au moins équivalent à codestral sur toutes les mesures, avec 2 à 6 fois moins de tokens et moins de
+corrections. Les écarts favorables (F1 liens d'`aida_s2`, F1 fonctions) restent dans le bruit d'une série de 5 runs
+ou moins : « au moins équivalent », pas « meilleur ». En `ife_s3`, les anomalies restantes sont surtout
+`ELEMENT_IMPORTE_MODIFIE` (11 sur 2 runs), comme avec codestral.
+
+Analyse complète jusqu'à Capella (`orchestration.run`, `aida_s2`, modèle vide, accord automatique) : SA de 16
+fonctions (référence AIDA : 22), 4 tours de correction, 9 appels, 80 000 tokens, spécification Word rédigée ; **export
+incomplet** : 2 échanges en boucle (une fonction reliée à elle-même) restés après les 4 tours, acceptés par l'accord
+automatique, puis refusés par Capella (DCOM_23). Le message de SF3 (`BOUCLE`) ne disait pas quoi changer ; il nomme
+depuis la fonction, la règle et le champ à corriger. À relancer avant de faire de `gemini-lite` le LLM par défaut.
 
 ## Décision à prendre ensuite
 

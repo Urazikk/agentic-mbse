@@ -177,3 +177,14 @@ def test_decomposition_cyclique_bloque():
     cycliques = {a.element for a in r.anomalies if a.code == "DECOMPOSITION_CYCLIQUE"}
     assert r.bloquant and cycliques == {"FCT-001", "FCT-002", "FCT-003"}
     assert "DECOMPOSITION_CYCLIQUE" not in codes(controler(etat()))
+
+
+def test_boucle_dit_quoi_changer():
+    """29/11 : « source et cible identiques » restait sans correction sur 4 tours (gemini-lite, AIDA S2), puis Capella
+    refusait l'export (DCOM_23). Le message nomme la fonction, la règle et le champ à changer."""
+    exc = VALIDE["echanges"] + [{"id": "EXC-002", "nom": "Rapport", "source_fct": "FCT-002", "cible_fct": "FCT-002"}]
+    r = controler(etat(echanges=exc))
+    boucle = next(a for a in r.anomalies if a.code == "BOUCLE")
+    assert boucle.element == "EXC-002" and boucle.niveau == "tracabilite"
+    assert "FCT-002 « Calculer trajectoire »" in boucle.message and "DCOM_23" in boucle.message
+    assert "source_fct ou cible_fct" in boucle.message
