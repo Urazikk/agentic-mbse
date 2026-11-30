@@ -8,7 +8,7 @@ const TAILLE_MAX = 20 * 1024 * 1024;
 const SEUIL_SCHEMA = 15;
 const CAS_EXEMPLE_DEFAUT = 'drone_s2_provisoire';
 const ONGLETS = ['entrees', 'proposition', 'livrables'];
-const DELAI_TEST_MS = 25000;
+const DELAI_TEST_MS = 100000;  // au-delà du plus long délai du test côté moteur (90 s, providers.budget_test)
 
 const state = {
   config: null,
@@ -350,6 +350,7 @@ const api = {
   // Avec une analyse : réglages IA épinglés de cette analyse ; sans : réglages généraux.
   agents: (sessionId) => requete('GET', sessionId ? `/api/agents?session_id=${enc(sessionId)}` : '/api/agents'),
   commande: (corps) => requete('POST', '/api/commands', corps),
+  rapportUsage: (corps) => requete('POST', '/api/usage-report', corps),
 };
 
 async function chargerConfig() {
@@ -620,6 +621,7 @@ function parseRoute() {
   if (parts[0] === 'preparation' && parts[1]) return { nom: 'preparation', jobId: parts[1] };
   if (parts[0] === 'analyse' && parts[1]) return { nom: 'analyse', id: parts[1], etape: ONGLETS.includes(parts[2]) ? parts[2] : null };
   if (parts[0] === 'reglages') return { nom: 'reglages' };
+  if (parts[0] === 'rapport') return { nom: 'rapport' };
   if (parts[0] === 'agents') {
     // #/agents?analyse=<id> : écran ouvert depuis une analyse.
     let sessionId = null;
@@ -665,7 +667,7 @@ function suivre(fn, { delai = POLL_MS, surErreur } = {}) {
 }
 
 function majNav(r) {
-  const section = r.nom === 'reglages' || r.nom === 'agents' ? r.nom : 'analyses';
+  const section = ['reglages', 'agents', 'rapport'].includes(r.nom) ? r.nom : 'analyses';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -697,6 +699,7 @@ function render() {
     case 'analyse': vueAnalyse(r); break;
     case 'reglages': vueReglages(); break;
     case 'agents': vueAgents(r); break;
+    case 'rapport': vueRapport(); break;
     default:
       titreDocument('Page introuvable');
       vue.append(lienRetour(), h('h1', { class: 'titre-page' }, 'Page introuvable'),
@@ -2681,6 +2684,137 @@ function sectionAPropos() {
   const c = cfg();
   return h('section', { class: 'carte carte-discrete' },
     h('p', { class: 'muet' }, [c.app || 'Atelier MBSE', c.version ? `version ${c.version}` : null].filter(Boolean).join(' · ')));
+}
+
+/* ---------- Rapport d'usage ---------- */
+
+/* Générateur de l'équipe (sf8.rapport_usage) appliqué aux analyses de cette application : mesures seulement.
+   Rien n'est envoyé : l'aperçu montre le fichier exact, téléchargé ensuite par un lien local de livrable. */
+const STATUTS_RAPPORT = {
+  exporte: 'Exportée', export_incomplet: 'Export incomplet', refuse: 'Refusée', echec: 'Échec',
+  en_pause: 'À relire', interrompu: 'Interrompue',
+};
+
+function dureeSecondes(v) {
+  return typeof v === 'number' && Number.isFinite(v) ? duree(v * 1000) : '—';
+}
+
+function libelleIA(llm) {
+  return llm === 'faux' ? 'Exemple enregistré' : texte(llm) || '—';
+}
+
+function syntheseRapport(r) {
+  const s = r.synthese || {};
+  const ligne = (libelle, valeur) => h('div', { class: 'rapport-chiffre' }, h('dt', null, libelle), h('dd', null, valeur));
+  return h('dl', { class: 'rapport-chiffres' },
+    ligne('Analyses', String(s.analyses ?? 0)),
+    ligne('Avec une IA réelle', String(s.analyses_llm_reel ?? 0)),
+    ligne('Exportées', String(s.exportees ?? 0)),
+    ligne('Travail des agents (médiane)', dureeSecondes(s.mediane_duree_agents_s)),
+    ligne('Relecture (médiane)', dureeSecondes(s.mediane_duree_relecture_s)),
+    ligne('Analyses avec un refus', String(s.analyses_avec_refus ?? 0)));
+}
+
+function tableRapport(analyses) {
+  if (!analyses.length) return h('p', { class: 'muet' }, 'Aucune analyse enregistrée dans cette application pour le moment.');
+  const col = (t) => h('th', { scope: 'col' }, t);
+  return h('div', { class: 'table-defilement' }, h('table', { class: 'table' },
+    h('caption', { class: 'visuellement-cache' }, 'Mesures par analyse'),
+    h('thead', null, h('tr', null, col('Date'), col('Scénario'), col('IA'), col('Statut'), col('Agents'), col('Relecture'),
+      col('Corrections'), col('Refus'), col('Fonctions'), col('Exigences'), col('Appels'), col('Tokens'), col('Capella'))),
+    h('tbody', null, analyses.map((a) => h('tr', null,
+      h('td', null, String(a.date || '').slice(0, 16).replace('T', ' ')),
+      h('td', null, texte(a.scenario)),
+      h('td', null, libelleIA(a.llm)),
+      h('td', null, STATUTS_RAPPORT[a.statut] || texte(a.statut)),
+      h('td', null, dureeSecondes(a.duree_agents_s)),
+      h('td', null, dureeSecondes(a.duree_relecture_s)),
+      h('td', null, texte(a.corrections_auto)),
+      h('td', null, texte(a.refus)),
+      h('td', null, texte(a.taille?.fonctions)),
+      h('td', null, texte(a.taille?.exigences)),
+      h('td', null, texte(a.appels_llm)),
+      h('td', null, texte(a.tokens)),
+      h('td', null, texte(a.validation_capella)))))));
+}
+
+function apercuRapport(r) {
+  const rapport = r.report || {};
+  const analyses = Array.isArray(rapport.analyses) ? rapport.analyses : [];
+  const commentaires = analyses.flatMap((a) => (Array.isArray(a.commentaires_refus) ? a.commentaires_refus : []).filter(Boolean));
+  const ignorees = Number(rapport.analyses_ignorees) || 0;
+  return h('section', { class: 'carte', 'aria-labelledby': 'apercu-rapport-titre' },
+    h('div', { class: 'carte-tete' },
+      h('h2', { id: 'apercu-rapport-titre', class: 'carte-titre' }, 'Aperçu du fichier'),
+      h('span', { class: `badge badge-${r.include_comments ? 'ambre' : 'vert'}` }, r.include_comments ? 'Commentaires inclus' : 'Sans commentaire')),
+    h('p', { class: 'muet' }, [`Préparé ${dateLisible(r.prepared_at)}`, nomFichier(r.filename),
+      ignorees ? `${pluriel(ignorees, 'analyse en cours ou illisible non incluse', 'analyses en cours ou illisibles non incluses')}` : null].filter(Boolean).join(' · ')),
+    syntheseRapport(rapport),
+    h('p', { class: 'aide' }, 'La synthèse ne compte que les analyses faites avec une IA réelle ; les exemples enregistrés figurent seulement dans le tableau.'),
+    tableRapport(analyses),
+    r.include_comments && h('section', null,
+      h('h3', { class: 'titre-section' }, 'Commentaires de correction inclus'),
+      commentaires.length
+        ? h('ul', { class: 'rapport-commentaires', role: 'list' }, commentaires.map((c) => h('li', null, String(c))))
+        : h('p', { class: 'muet' }, 'Aucune demande de correction enregistrée.')),
+    h('details', { class: 'accordeon' }, h('summary', null, 'Contenu exact du fichier (JSON)'),
+      h('pre', { class: 'apercu-texte rapport-json', tabindex: '0', 'aria-label': 'Contenu exact du rapport' }, JSON.stringify(rapport, null, 2))),
+    h('div', { class: 'actions' },
+      h('a', { class: 'bouton bouton-principal', href: String(r.download_url || ''), download: nomFichier(r.filename) },
+        icone('telecharger'), 'Télécharger ce rapport')),
+    h('p', { class: 'aide' }, 'Le fichier est enregistré sur ce poste, dans vos exports. Rien n’est envoyé automatiquement : transmettez-le vous-même à l’équipe si vous le souhaitez.'));
+}
+
+function vueRapport() {
+  titreDocument('Rapport d’usage');
+  const jeton = navToken;
+  const caseComm = h('input', { type: 'checkbox', id: 'rapport-commentaires' });
+  const preparer = h('button', { type: 'button', class: 'bouton bouton-principal' }, 'Préparer l’aperçu');
+  const resultat = h('div', { class: 'rapport-resultat', 'aria-live': 'polite' });
+  // Changer l'option rend l'aperçu caduc : le lien de téléchargement disparaît jusqu'au prochain aperçu.
+  caseComm.addEventListener('change', () => {
+    if (resultat.childElementCount) {
+      remplacer(resultat, h('p', { class: 'aide' }, 'Option modifiée : préparez un nouvel aperçu avant de télécharger.'));
+    }
+  });
+  preparer.addEventListener('click', async () => {
+    if (state.envoi) return;
+    state.envoi = true;
+    occuper(preparer, 'Préparation…');
+    caseComm.disabled = true;
+    remplacer(resultat, chargement('Lecture de l’historique de vos analyses…'));
+    try {
+      const r = await api.rapportUsage({ include_comments: caseComm.checked });
+      if (jeton !== navToken) return;
+      remplacer(resultat, apercuRapport(r));
+      annoncer('Aperçu du rapport prêt.');
+    } catch (e) {
+      if (jeton !== navToken) return;
+      remplacer(resultat, blocErreur(e.message, () => preparer.click()));
+    } finally {
+      state.envoi = false;
+      caseComm.disabled = false;
+      if (jeton === navToken) liberer(preparer);
+    }
+  });
+  vue.append(
+    h('header', { class: 'page-tete page-tete-simple' },
+      h('div', { class: 'page-tete-texte' },
+        h('h1', { class: 'titre-page' }, 'Rapport d’usage'),
+        h('p', { class: 'sous-titre' }, 'Un résumé chiffré de vos analyses pour aider l’équipe à améliorer l’atelier : durées, corrections, refus, anomalies restantes, taille des modèles, appels à l’IA et contrôle Capella.'))),
+    h('div', { class: 'reglages' },
+      h('section', { class: 'carte', 'aria-labelledby': 'rapport-contenu-titre' },
+        h('h2', { id: 'rapport-contenu-titre', class: 'carte-titre' }, 'Ce que contient le rapport'),
+        h('ul', { class: 'recap' },
+          h('li', null, icone('check'), h('span', null, 'Des mesures seulement : ni besoin, ni titre, ni nom ou texte d’exigence et de fonction.')),
+          h('li', null, icone('check'), h('span', null, 'Aucune clé, aucune adresse d’API, aucun chemin de fichier.')),
+          h('li', null, icone('check'), h('span', null, 'Aucun envoi : vous relisez l’aperçu, téléchargez le fichier, puis décidez de le transmettre.'))),
+        h('label', { class: 'case', for: 'rapport-commentaires' }, caseComm,
+          h('span', null, 'Inclure le texte de mes demandes de correction',
+            h('span', { class: 'aide case-aide' }, 'Désactivé par défaut : ces commentaires peuvent citer le système étudié.'))),
+        h('div', { class: 'actions' }, preparer)),
+      resultat));
+  focusTitre();
 }
 
 /* ---------- Agents ---------- */

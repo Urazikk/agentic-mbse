@@ -180,12 +180,35 @@ def test_distribution_refuses_app_that_still_requires_development_python(tmp_pat
     assert not (tmp_path / "installer.dmg").exists()
 
 
-def test_windows_health_root_ignores_case_but_not_another_installation(tmp_path):
-    expected = tmp_path / "Atelier MBSE V2"
-    assert matching_root(str(expected).upper(), expected)
-    assert not matching_root(str(tmp_path / "Other data"), expected)
+def test_windows_health_root_ignores_case_but_not_another_installation():
+    # Vrais chemins Windows, comparés par une règle explicite : même résultat sous Linux, macOS et Windows, avec
+    # Python 3.11 à 3.13 (ntpath.isabs a changé en 3.13), sans dépendre d'un tmp_path POSIX.
+    expected = "C:\\Users\\Ingenieur\\AppData\\Local\\Atelier MBSE V2"
+    assert matching_root(expected.upper(), expected)
+    assert matching_root("c:/users/ingenieur/appdata/local/Atelier MBSE V2/", expected)
+    assert matching_root("C:\\Users\\Ingenieur\\AppData\\Local\\Temp\\..\\Atelier MBSE V2", expected)
+    unc = "\\\\serveur\\partage\\Atelier MBSE V2"
+    assert matching_root(unc.lower(), unc)
+    # Une autre installation, un autre lecteur ou un chemin relatif ne sont jamais acceptés.
+    assert not matching_root("C:\\Users\\Autre\\AppData\\Local\\Atelier MBSE V2", expected)
+    assert not matching_root("D:\\Users\\Ingenieur\\AppData\\Local\\Atelier MBSE V2", expected)
+    assert not matching_root(expected + " (2)", expected)
     assert not matching_root(None, expected)
-    assert not matching_root("relative/data", expected)
+    for relative in ["Users\\Ingenieur\\AppData\\Local\\Atelier MBSE V2",
+                     "\\Users\\Ingenieur\\AppData\\Local\\Atelier MBSE V2",
+                     "C:Users\\Ingenieur\\AppData\\Local\\Atelier MBSE V2",
+                     "/Users/Ingenieur/AppData/Local/Atelier MBSE V2", "relative/data", ""]:
+        assert not matching_root(relative, expected), relative
+        assert not matching_root(expected, relative), relative
+    assert not matching_root(expected, "\\Users\\Ingenieur\\AppData\\Local\\Atelier MBSE V2")
+
+
+@pytest.mark.parametrize("path, absolute", [
+    ("C:\\", True), ("c:/Outils", True), ("\\\\serveur\\partage", True), ("//serveur/partage/x", True),
+    ("C:", False), ("C:relatif", False), ("\\sans\\lecteur", False), ("/tmp/atelier", False),
+    ("relatif\\x", False), ("\\\\serveur", False), ("1:\\x", False), (None, False), ("C:\\a\x00b", False)])
+def test_windows_absolute_is_explicit_and_version_independent(path, absolute):
+    assert windows_launcher.windows_absolute(path) is absolute
 
 
 @pytest.mark.parametrize("changes", [{"version": "2.0.0-preview"}, {"data_root": None},

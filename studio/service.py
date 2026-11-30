@@ -21,6 +21,9 @@ from benchmark.fournisseurs import FOURNISSEURS, PLATEFORMES
 from interface import document, session
 from orchestration import prompts, quota
 from sf5 import import_capella as ic
+from sf8 import VERSION as VERSION_MOTEUR
+from sf8 import rapport_usage
+from studio import VERSION
 from studio import providers as provider_settings
 
 APP = Path(__file__).resolve().parent.parent
@@ -38,6 +41,11 @@ SECRETS_ENV |= provider_settings.SECRET_KEYS
 DISABLED_ENV = {"CAPELLA_HOME", "CAPELLA_WORKSPACE", "CAPELLA_DIAGRAMMES", "CAPELLA_OUVRIR",
                 "GROQ_MODELE", "GEMINI_MODELE", "OLLAMA_URL", "OLLAMA_NUM_CTX",
                 "MISTRAL_REQUETES_MINUTE", "LIMITE_TOKENS_MOIS"}
+# Rapport d'usage : servi comme le livrable d'une pseudo-analyse, seule forme de lien que les fenêtres natives
+# (macOS, Windows) enregistrent dans Exports. Jamais un identifiant d'analyse (8 caractères hexadécimaux).
+RAPPORT_USAGE = "rapport-usage"
+RAPPORT_ID = re.compile(r"^[0-9a-f]{32}$")
+RAPPORTS_GARDES = 5
 # Commandes « / » des agents : bornes contre l'accumulation de consignes dans les prompts système.
 MAX_COMMANDE = 6000
 MAX_CONSIGNES_AGENT = 20
@@ -884,3 +892,70 @@ class StudioService:
                 if identifier == _identifier(artifact_id):
                     return self._archive(run_id, path) if path.suffix == ".aird" else path
             raise APIError(404, "artifact_not_found", "Livrable introuvable.")
+
+    # Rapport d'usage pour l'équipe : générateur de l'ancienne interface (sf8.rapport_usage), mêmes règles. Mesures
+    # seulement (durées tirées de l'historique LangGraph, corrections, refus, anomalies, taille, appels, tokens,
+    # validation Capella) ; ni besoin, ni titre, ni nom ou texte d'élément, ni chemin, ni clé. Commentaires des refus
+    # seulement sur choix explicite. Préparé sur demande, jamais envoyé : l'ingénieur relit l'aperçu, télécharge
+    # exactement ce fichier puis le transmet s'il le souhaite.
+
+    def _usage_entry(self, run_id: str, comments: bool) -> dict:
+        self._validate_engine_meta(run_id)
+        entry = rapport_usage.resumer(run_id, self.runs, comments)
+        meta = self._sidecar(run_id)
+        # Le moteur ne connaît qu'un nom technique (studio-<empreinte>) : fournisseur et modèle, jamais l'adresse.
+        model = (meta.get("provider_config") or {}).get("modele")
+        entry["llm"] = ("faux" if meta.get("demo") or meta.get("provider") == "faux"
+                        else ":".join(str(x) for x in (meta.get("provider"), model) if x))
+        # La validation Capella de la V2 est une action séparée, enregistrée à côté de l'analyse, pas dans son journal.
+        capella = meta.get("capella") or {}
+        if capella.get("status") == "validated":
+            entry["validation_capella"] = "0 erreur" if capella.get("complete", True) else "0 erreur, partielle"
+        elif capella.get("status") == "failed":
+            entry["validation_capella"] = "erreurs"
+        return entry
+
+    def usage_report(self, data: dict) -> dict:
+        _fields(data, {"include_comments"})
+        comments = data.get("include_comments", False)
+        if type(comments) is not bool:
+            raise APIError(400, "invalid_comments", "Le champ include_comments attend un booléen.")
+        with self.lock:
+            analyses, ignored = [], 0
+            for run_id in self._known_ids():
+                if run_id in self.busy:   # en cours de calcul : mesures incomplètes
+                    ignored += 1
+                    continue
+                try:
+                    analyses.append(self._usage_entry(run_id, comments))
+                except Exception:   # analyse aux fichiers partiels : ignorée, comme dans l'historique
+                    ignored += 1
+        analyses.sort(key=lambda a: a["date"], reverse=True)
+        prepared = datetime.now().astimezone()
+        report = self._redact({
+            "outil": "Agentic MBSE", "application": "Atelier MBSE V2", "version": f"V2 {VERSION}",
+            "moteur": VERSION_MOTEUR, "genere_le": prepared.isoformat(timespec="seconds"),
+            "commentaires_inclus": comments, "analyses_ignorees": ignored,
+            "synthese": rapport_usage.synthese(analyses), "analyses": analyses})
+        report_id = secrets.token_hex(16)
+        folder = self.data / "rapports-usage"
+        _write_json(folder / f"{report_id}.json", report)
+        for old in sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[RAPPORTS_GARDES:]:
+            old.unlink(missing_ok=True)
+        return {"report_id": report_id, "filename": self._usage_filename(report), "prepared_at": report["genere_le"],
+                "include_comments": comments, "report": report, "markdown": rapport_usage.en_markdown(report),
+                "download_url": f"/api/sessions/{RAPPORT_USAGE}/artifacts/{report_id}"}
+
+    @staticmethod
+    def _usage_filename(report: dict) -> str:
+        return f"rapport_usage_atelier_mbse_{re.sub(r'[^0-9]', '', report['genere_le'][:16])}.json"
+
+    def usage_report_file(self, report_id: str) -> tuple[Path, str]:
+        """Le fichier exact de l'aperçu (identifiant aléatoire, 5 derniers aperçus gardés)."""
+        if not isinstance(report_id, str) or not RAPPORT_ID.fullmatch(report_id):
+            raise APIError(400, "invalid_id", "Identifiant invalide.")
+        folder = self.data / "rapports-usage"
+        path = _inside(folder / f"{report_id}.json", folder)
+        if not path.is_file():
+            raise APIError(404, "report_not_found", "Rapport introuvable : préparez un nouvel aperçu.")
+        return path, self._usage_filename(json.loads(path.read_text(encoding="utf-8")))

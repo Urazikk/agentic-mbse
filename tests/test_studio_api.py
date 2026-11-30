@@ -287,6 +287,29 @@ def test_http_contract_csrf_same_origin_paths_and_download(http, service):
     assert request(http, f"/api/sessions/{identifier}/artifacts/unknown")[0] == 404
 
 
+def test_http_static_types_ignore_a_wrong_registry(http, monkeypatch, tmp_path):
+    # Poste Windows dont le registre associe .js à text/plain : le navigateur refuserait le script avec nosniff.
+    import mimetypes
+    for extension, wrong in {".js": "text/plain", ".css": "text/plain", ".html": "application/octet-stream",
+                             ".svg": "text/plain"}.items():
+        monkeypatch.setitem(mimetypes.types_map, extension, wrong)
+        mimetypes.add_type(wrong, extension)
+    assert mimetypes.guess_type("app.js")[0] == "text/plain"
+    web = tmp_path / "web"
+    (web / "assets").mkdir()
+    (web / "app.js").write_text("console.log('atelier');")
+    (web / "styles.css").write_text("body{}")
+    (web / "assets" / "illustration.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    (web / "inconnu.bin").write_bytes(b"\x00")
+    expected = {"/": "text/html", "/index.html": "text/html", "/app.js": "text/javascript", "/styles.css": "text/css",
+                "/assets/illustration.svg": "image/svg+xml", "/inconnu.bin": "application/octet-stream"}
+    for path, content_type in expected.items():
+        with urllib.request.urlopen(http + path, timeout=30) as response:
+            assert response.status == 200
+            assert response.headers.get_content_type() == content_type, path
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
 def test_http_upload_multipart(http, service):
     token = {"X-MBSE-Token": service.token, "Content-Type": "multipart/form-data; boundary=mbse-test"}
     body = (b'--mbse-test\r\nContent-Disposition: form-data; name="files"; filename="besoin.txt"\r\n'

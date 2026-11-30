@@ -51,3 +51,17 @@ def test_inno_7_is_pinned_verified_before_running_and_installed_without_admin():
     workflow = (build_windows.ROOT / ".github/workflows/studio-distribution.yml").read_text(encoding="utf-8")
     assert "Inno Setup 6" not in workflow and '--iscc "${{ steps.inno.outputs.iscc }}"' in workflow
     assert "-lt 269" in workflow and "ATELIER_INSTALLE }}/Backend/AtelierEngine.exe" in workflow
+
+
+def test_distribution_workflow_runs_only_on_explicit_request():
+    # Construction lourde seulement à la demande : aucun push ni pull request ne lance 45 min de Windows. Les tests
+    # de l'équipe restent dans tests.yml, sur les pull requests et main, Linux 3.11 à 3.13 et Windows.
+    workflow = (build_windows.ROOT / ".github/workflows/studio-distribution.yml").read_text(encoding="utf-8")
+    declencheurs = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert "workflow_dispatch:" in declencheurs
+    assert not any(f"\n  {nom}" in "\n" + declencheurs for nom in ("push", "pull_request", "schedule",
+                                                                       "workflow_run", "release"))
+    permissions = workflow.split("\npermissions:\n", 1)[1].split("\n\n", 1)[0].strip().splitlines()
+    assert permissions == ["contents: read"]
+    tests = (build_windows.ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+    assert "pull_request:" in tests and "python -m pytest tests -q" in tests and 'python: "3.13"' in tests

@@ -24,8 +24,10 @@ Origine : `http://127.0.0.1:18741`. JSON UTF-8. Les mutations exigent
   Changer d'adresse avec une clé enregistrée exige de saisir explicitement la clé de la nouvelle adresse,
   ou de supprimer l'ancienne. Les profils supplémentaires sont `gemini-lite`, `openai`, `openrouter`, `custom`.
 - `POST /api/config/test` : même formulaire → `{ok,message,latency_ms,model}`.
-  Un clic explicite déclenche un petit appel JSON sans données métier, au plus 20 secondes, sans nouvelle
-  tentative ni redirection. L'appel utilise la clé saisie, ou la clé déjà enregistrée si le champ est vide.
+  Un clic explicite déclenche un petit appel JSON sans données métier (texte fixe), sans nouvelle
+  tentative ni redirection. Plafond de réponse et délai selon le modèle (`providers.budget_test`) :
+  1 024 tokens et 30 s, 4 096 tokens et 90 s pour un modèle qui raisonne, 256 tokens et 60 s pour Ollama.
+  Réponse vide ou coupée = échec explicite. Un succès ne garantit ni quota, ni coût, ni qualité. L'appel utilise la clé saisie, ou la clé déjà enregistrée si le champ est vide.
   Il ne change pas les réglages et ne conserve pas une clé transitoire. Le compte peut décompter cet appel.
   Un refus du fournisseur renvoie `ok:false` et un message nettoyé ; aucune réponse brute ni clé n'est renvoyée.
   Les réglages et les tests sont refusés pendant une analyse en cours.
@@ -46,6 +48,16 @@ Origine : `http://127.0.0.1:18741`. JSON UTF-8. Les mutations exigent
 - `POST /api/sessions/{id}/resume` : `{revision}` → même enveloppe de job.
 - `GET /api/sessions/{id}/artifacts/{artifact_id}` : téléchargement réel autorisé.
   Modèle Capella fourni en ZIP complet, jamais comme `.aird` seul.
+- `POST /api/usage-report` : `{include_comments?:false}` (jeton local obligatoire) →
+  `{report_id,filename,prepared_at,include_comments,report,markdown,download_url}`. Rapport d'usage de l'équipe
+  (`sf8.rapport_usage.resumer`, `synthese`, `en_markdown`) sur les analyses de cette V2 : mesures seulement (durées
+  de l'historique LangGraph, corrections, refus, réparations, anomalies par code, taille, appels, tokens, validation
+  Capella de la V2), fournisseur et modèle sans adresse ; ni besoin, titre, nom, texte, chemin ou clé. Commentaires
+  des refus seulement si `include_comments:true`. Analyse en cours ou illisible : non incluse (`analyses_ignorees`).
+  Lecture seule des analyses ; l'aperçu est enregistré tel quel (5 derniers gardés). Aucun envoi.
+- `GET /api/sessions/rapport-usage/artifacts/{report_id}` : téléchargement du fichier exact de l'aperçu (JSON,
+  `Content-Disposition: attachment`). Forme des livrables, seule acceptée par les fenêtres natives ; `report_id` =
+  32 caractères hexadécimaux aléatoires, jamais un identifiant d'analyse.
 - `POST /api/sessions/{id}/capella` : `{revision,open:false|true}` → HTTP 202 job.
   Après export uniquement : copie, import et validation explicites dans `Modeles/Workspace-V2`.
   `open:true` ouvre Capella après validation réussie ; un projet déjà validé est réutilisé.

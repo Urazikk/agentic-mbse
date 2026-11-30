@@ -126,7 +126,7 @@ def test_connection_one_request_no_redirect_no_secret_response(monkeypatch, stat
                               json={"choices": [{"message": {"content": '{"ok":true}'}}],
                                     "error": "provider echoes secret_key_123456789012"})
     def client(**kwargs):
-        assert kwargs["follow_redirects"] is False and kwargs["timeout"] == 20
+        assert kwargs["follow_redirects"] is False and kwargs["timeout"] == 30
         return actual_client(**kwargs, transport=httpx.MockTransport(handler))
     monkeypatch.setattr(providers.httpx, "Client", client)
     result = providers.connection(providers.settings("gemini-lite", {}), "secret_key_123456789012")
@@ -134,8 +134,93 @@ def test_connection_one_request_no_redirect_no_secret_response(monkeypatch, stat
     assert result["ok"] == (status == 200)
     assert "secret_key" not in json.dumps(result)
     body = json.loads(calls[0].content)
-    assert len(body["messages"]) == 1 and body["max_tokens"] == 64
+    assert len(body["messages"]) == 1 and body["max_tokens"] == 1024
     assert body["response_format"] == {"type": "json_object"}
+    assert body["messages"][0]["content"] == providers.TEST_PROMPT
+
+
+@pytest.mark.parametrize("provider, model, tokens, delay", [
+    ("gemini-lite", None, 1024, 30), ("gemini-flash", None, 4096, 90), ("groq-gptoss", None, 4096, 90),
+    ("openai", None, 1024, 30), ("openai", "o4-mini", 4096, 90), ("openrouter", "qwen/qwen3-32b", 4096, 90),
+    ("ollama-qwen", None, 256, 60), ("codestral", None, 1024, 30)])
+def test_connection_budget_depends_on_provider_and_model(provider, model, tokens, delay):
+    config = providers.settings(provider, {"STUDIO_MODEL_" + provider: model} if model else {})
+    assert providers.budget_test(config) == (tokens, delay)
+    # Délai toujours borné, sous celui du navigateur (100 s, app.js) ; plafond du profil respecté.
+    assert delay <= 90
+    assert providers.budget_test(config | {"sortie_max": 500})[0] == min(tokens, 500)
+
+
+def mocked_connection(monkeypatch, provider, response, model=None):
+    calls, timeouts = [], []
+    actual_client = httpx.Client
+    def client(**kwargs):
+        timeouts.append(kwargs["timeout"])
+        return actual_client(**kwargs, transport=httpx.MockTransport(lambda request: calls.append(request)
+                                                                     or response(request)))
+    monkeypatch.setattr(providers.httpx, "Client", client)
+    config = providers.settings(provider, {"STUDIO_MODEL_" + provider: model} if model else {})
+    return providers.connection(config, "secret_key_123456789012"), calls, timeouts
+
+
+def test_gemini_flash_test_has_room_to_reason_and_succeeds(monkeypatch):
+    # gemini-3.8-flash raisonne avant de répondre : avec 64 tokens, la réponse revenait vide ou coupée.
+    def response(request):
+        budget = json.loads(request.content)["max_tokens"]
+        if budget < 1000:
+            return httpx.Response(200, json={"choices": [{"message": {"content": ""}, "finish_reason": "length"}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'},
+                                                      "finish_reason": "stop"}]})
+    result, calls, timeouts = mocked_connection(monkeypatch, "gemini-flash", response)
+    assert result["ok"] and len(calls) == 1 and timeouts == [90]
+    assert "ne garantit ni le quota, ni le coût, ni la qualité" in result["message"]
+
+
+@pytest.mark.parametrize("choice", [{"message": {"content": '{"ok"'}, "finish_reason": "length"},
+                                    {"message": {"content": None}, "finish_reason": "stop"},
+                                    {"message": {"content": ""}, "finish_reason": "stop"}])
+def test_cut_or_empty_answer_has_explicit_message(monkeypatch, choice):
+    result, calls, _ = mocked_connection(monkeypatch, "gemini-lite",
+                                         lambda request: httpx.Response(200, json={"choices": [choice]}))
+    assert not result["ok"] and len(calls) == 1
+    assert "1024 tokens" in result["message"] and "pas rendu de réponse complète" in result["message"]
+
+
+def test_timeout_message_names_the_bounded_delay(monkeypatch):
+    def response(request):
+        raise httpx.ReadTimeout("lent", request=request)
+    result, calls, timeouts = mocked_connection(monkeypatch, "gemini-flash", response)
+    assert not result["ok"] and len(calls) == 1 and timeouts == [90]
+    assert "90 secondes" in result["message"] and "raisonne longtemps" in result["message"]
+    assert "secret_key" not in json.dumps(result)
+
+
+def test_ollama_budget_is_sent_as_num_predict(monkeypatch):
+    def response(request):
+        assert json.loads(request.content)["options"] == {"num_predict": 256}
+        return httpx.Response(200, json={"message": {"content": '{"ok": true}'}, "done_reason": "stop"})
+    result, calls, timeouts = mocked_connection(monkeypatch, "ollama-qwen", response)
+    assert result["ok"] and timeouts == [60] and "authorization" not in calls[0].headers
+
+
+def test_connection_sends_no_business_content_and_saves_nothing(service, monkeypatch):
+    # Une analyse existe : le test n'en envoie rien et n'enregistre ni clé ni réglage.
+    identifier = api_tests.demo(service)
+    business = service.detail(identifier)["model"]
+    seen = []
+    def response(request):
+        seen.append(request.content.decode())
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})
+    actual_client = httpx.Client
+    monkeypatch.setattr(providers.httpx, "Client",
+                        lambda **kwargs: actual_client(**kwargs, transport=httpx.MockTransport(response)))
+    result = service.test_connection({"provider": "gemini-flash", "api_key": "transient_secret_1234567890"})
+    assert result["ok"] and len(seen) == 1
+    assert json.loads(seen[0])["messages"] == [{"role": "user", "content": providers.TEST_PROMPT}]
+    assert all(e["texte"] not in seen[0] for e in business["exigences"])
+    assert all(f["nom"] not in seen[0] for f in business["fonctions"])
+    assert not service.config_file.exists()
+    assert os.getenv("GEMINI_API_KEY", "") != "transient_secret_1234567890"
 
 
 def test_test_endpoint_has_csrf_and_keeps_secret_out_of_response(http, service, monkeypatch):

@@ -126,8 +126,7 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             anos.append(Anomalie("tracabilite", "BOUCLE", x.id,
                                  f"« {x.nom} » relie {x.source_fct} « {noms.get(x.source_fct, '?')} » à elle-même "
                                  "(Capella refuse un échange en boucle, règle DCOM_23) : remplace source_fct ou "
-                                 "cible_fct par l'identifiant de l'autre fonction, du Système ou d'un acteur, qui "
-                                 f"produit ou utilise « {x.nom} », "
+                                 f"cible_fct par l'autre fonction, ou l'acteur, qui produit ou utilise « {x.nom} », "
                                  "ou supprime l'échange s'il reste interne à cette fonction"))
         # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée. Le message
         # nomme l'extrémité à changer et les feuilles candidates : sans elles, codestral ne corrigeait jamais
@@ -223,7 +222,7 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                              "décompose chaque fonction principale qui regroupe plusieurs actions en 2 à 5 "
                              "sous-fonctions (parent = son identifiant) et rebranche ses échanges sur ces "
                              "sous-fonctions"))
-    req_ids = {r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
+    req_ids ={r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
     anos += [Anomalie("tracabilite", "EXIGENCE_FOURNIE_ABSENTE", f"REQ-{i:03d}",
                       "exigence fournie absente de la proposition : reprends-la avec cet identifiant")
              for i in range(1, nb_fournies + 1) if f"REQ-{i:03d}" not in req_ids]

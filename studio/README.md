@@ -116,6 +116,8 @@ Le workflow Windows télécharge les distributions officielles épinglées, vér
 les empreintes et la signature Microsoft WebView2, fabrique l’EXE, exécute un
 parcours de démo jusqu’aux exports puis vérifie l’installation et le raccourci.
 Il produit un artifact de test, sans publication de release ni fusion dans main.
+Il ne se lance qu’à la demande (onglet Actions, `workflow_dispatch`), jamais sur un push ;
+les tests de l’équipe restent assurés par `tests.yml`.
 
 L’interface sans dépendance distante se trouve dans `web/`. Le contrat du
 serveur est documenté dans `API_CONTRACT.md`. Les mutations vérifient le

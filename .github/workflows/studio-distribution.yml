@@ -1,5 +1,8 @@
 name: Installateurs Atelier MBSE
 
+# Construction lourde (Capella, WebView2, Python embarqué, Inno Setup : environ 45 min de Windows, minutes x2) :
+# uniquement à la demande, depuis l'onglet Actions. Les tests de l'équipe restent dans tests.yml (push sur main,
+# pull requests) ; ce workflow ne se déclenche jamais sur un push.
 on:
   workflow_dispatch:
     inputs:
@@ -7,9 +10,6 @@ on:
         description: Construire aussi le paquet pour un ancien Mac Intel
         type: boolean
         default: false
-  push:
-    branches: [feat/studio-v2-plug-and-play]
-    paths: ["studio/**", "tests/**", "requirements*.txt", "constraints.txt", ".github/workflows/studio-distribution.yml"]
 
 permissions:
   contents: read

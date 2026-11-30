@@ -23,12 +23,6 @@ nommées par un verbe à l'infinitif ; allouee_a vaut exactement "Systeme" ou le
 portant toujours exactement le même nom ; chaque fonction, y compris celles des acteurs, figure dans au moins une
 capacité ou une chaîne ; un échange relie deux fonctions différentes ; une chaîne compte au moins deux fonctions,
 dans l'ordre des échanges (source puis cible) ;
-les acteurs ne sont JAMAIS des extrémités d'échange : un nom comme "Exploitant" est autorisé uniquement dans
-allouee_a, jamais dans source_fct ou cible_fct. Pour recevoir une consigne d'un exploitant, déclare par exemple
-une fonction "Exprimer la consigne" allouée à "Exploitant", puis relie son identifiant FCT à l'identifiant de
-la fonction "Recevoir la consigne" allouée au "Systeme". Avant de répondre, vérifie que CHAQUE source_fct et
-cible_fct est l'identifiant exact d'une fonction présente dans ta liste fonctions, y compris côté acteur.
-Chaque chaîne doit contenir au moins un échange réel de ta liste echanges entre deux de ses fonctions ;
 "titre" nomme l'idée principale du système en 2 à 5 mots (par exemple « Station météo autonome » pour une demande
 sur la mesure du temps en montagne), sans formule de la demande comme « je souhaite », « on va faire » ou « le
 système doit » ;

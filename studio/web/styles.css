@@ -1442,6 +1442,27 @@ select.champ {
 }
 .toast-fermer:hover { background: var(--ivoire-2); }
 
+/* ---------- Rapport d'usage ---------- */
+
+.case-aide { display: block; margin-top: 2px; }
+.rapport-resultat:empty { display: none; }
+.rapport-chiffres {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+}
+.rapport-chiffre {
+  padding: 10px 12px;
+  border: 1px solid var(--ligne-douce);
+  border-radius: var(--r-m);
+  background: var(--ivoire);
+}
+.rapport-chiffre dt { color: var(--encre-3); font-size: 12.5px; }
+.rapport-chiffre dd { margin: 2px 0 0; font-size: 18px; font-weight: 650; color: var(--encre); }
+.rapport-commentaires { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; color: var(--encre-2); }
+.rapport-json { max-height: 360px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
 /* ---------- Adaptation ---------- */
 
 @media (max-width: 860px) {

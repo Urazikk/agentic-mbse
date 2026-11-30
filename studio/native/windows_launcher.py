@@ -31,17 +31,31 @@ def data_root() -> Path:
     return Path(os.environ["LOCALAPPDATA"]) / "Atelier MBSE V2"
 
 
+def windows_absolute(path) -> bool:
+    """Chemin Windows absolu réel : lettre de lecteur suivie d'un séparateur (C:\\...) ou partage UNC complet
+    (\\\\serveur\\partage). Règle explicite, identique sous toutes les versions de Python et tous les systèmes :
+    ntpath.isabs a changé en 3.13 (« \\dossier » n'est plus absolu) et un chemin POSIX n'est jamais accepté."""
+    if not isinstance(path, str) or "\x00" in path:
+        return False
+    drive, rest = ntpath.splitdrive(path)
+    if len(drive) == 2 and drive[1] == ":" and drive[0].isascii() and drive[0].isalpha():
+        return rest[:1] in ("\\", "/")
+    if drive[:2] not in ("\\\\", "//"):
+        return False
+    parts = re.split(r"[\\/]", drive[2:])
+    return len(parts) == 2 and all(parts) and parts[0] not in ("?", ".")
+
+
 def extended_path(path: str) -> str:
     """Forme Win32 étendue (\\\\?\\) d'un chemin absolu : lettre de lecteur ou UNC, déjà étendu inchangé."""
     if path.startswith("\\\\?\\"):
         return path
+    if not windows_absolute(path):
+        raise ValueError(f"Chemin absolu attendu : {path}")
     normalized = ntpath.normpath(path)
-    drive = ntpath.splitdrive(normalized)[0]
-    if drive.startswith("\\\\") and ntpath.isabs(normalized):
+    if normalized.startswith("\\\\"):
         return "\\\\?\\UNC\\" + normalized[2:]
-    if len(drive) == 2 and drive[1] == ":" and ntpath.isabs(normalized):
-        return "\\\\?\\" + normalized
-    raise ValueError(f"Chemin absolu attendu : {path}")
+    return "\\\\?\\" + normalized
 
 
 def file_operations_path(path: Path) -> Path:
@@ -77,10 +91,12 @@ def prepare_tools(included: Path, root: Path) -> None:
             raise
 
 
-def matching_root(actual, expected: Path) -> bool:
-    if not isinstance(actual, str) or not ntpath.isabs(actual):
+def matching_root(actual, expected: Path | str) -> bool:
+    """Même dossier de données Windows (casse et séparateurs ignorés) ; un chemin relatif ou POSIX est refusé."""
+    expected_text = expected if isinstance(expected, str) else str(expected.resolve())
+    if not windows_absolute(actual) or not windows_absolute(expected_text):
         return False
-    return ntpath.normcase(ntpath.normpath(actual)) == ntpath.normcase(ntpath.normpath(str(expected.resolve())))
+    return ntpath.normcase(ntpath.normpath(actual)) == ntpath.normcase(ntpath.normpath(expected_text))
 
 
 def valid_artifact(url: str) -> bool:

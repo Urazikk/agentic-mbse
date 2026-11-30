@@ -112,22 +112,46 @@ def ollama_availability(config: dict) -> dict:
         return {"available": False, "availability_message": "Ollama n’est pas lancé ou installé sur ce poste."}
 
 
+# Test de connexion : la réponse attendue tient en quelques tokens, mais un modèle qui raisonne avant de répondre
+# (gemini-3.8-flash, gpt-oss, o3, qwen3, magistral...) compte ce raisonnement dans max_tokens : avec 64 tokens,
+# gemini-flash rendait une réponse vide ou coupée, lue à tort comme « pas un objet JSON ». max_tokens n'est qu'un
+# plafond : le compte n'est décompté que des tokens réellement produits. Délais bornés (le navigateur attend 100 s).
+RAISONNEMENT = re.compile(r"(gemini-(?!.*lite).*(flash|pro)|gpt-oss|gpt-5|(^|/)o[1-9]|qwen3|deepseek-r|magistral|"
+                          r"reason|think|qwq)", re.IGNORECASE)
+TEST_PROMPT = 'Réponds uniquement avec cet objet JSON : {"ok": true}.'
+
+
+def budget_test(config: dict) -> tuple[int, int]:
+    """(tokens de réponse au plus, délai en secondes) du test de connexion pour ce fournisseur et ce modèle."""
+    if config.get("type") == "ollama":
+        tokens, delay = 256, 60      # modèle local : le premier chargement en mémoire peut être long
+    elif RAISONNEMENT.search(str(config.get("modele", ""))):
+        tokens, delay = 4096, 90
+    else:
+        tokens, delay = 1024, 30
+    if isinstance(config.get("sortie_max"), int) and config["sortie_max"] > 0:
+        tokens = min(tokens, config["sortie_max"])
+    return tokens, delay
+
+
 def connection(config: dict, api_key: str) -> dict:
-    """Un seul petit appel, sans données métier, sans retry ni redirection."""
+    """Un seul petit appel, sans données métier (texte fixe TEST_PROMPT), sans retry ni redirection, sans rien
+    enregistrer. Un succès dit que le modèle répond en JSON ; il ne garantit ni quota, ni coût, ni qualité."""
     model, base = config["modele"], validate_url(config["url"])
-    prompt = [{"role": "user", "content": 'Réponds uniquement avec cet objet JSON : {"ok": true}.'}]
+    tokens, delay = budget_test(config)
+    prompt = [{"role": "user", "content": TEST_PROMPT}]
     if config.get("type") == "ollama":
         target = re.sub(r"/v1$", "", base) + "/api/chat"
         payload = {"model": model, "messages": prompt, "stream": False, "format": "json",
-                   "options": {"num_predict": 64}}
+                   "options": {"num_predict": tokens}}
         headers = {}
     else:
         target = base + "/chat/completions"
-        payload = {"model": model, "messages": prompt, "max_tokens": 64,
+        payload = {"model": model, "messages": prompt, "max_tokens": tokens,
                    "response_format": {"type": "json_object"}}
         headers = {"Authorization": "Bearer " + api_key} if api_key else {}
     try:
-        with httpx.Client(timeout=20, follow_redirects=False) as client:
+        with httpx.Client(timeout=delay, follow_redirects=False) as client:
             response = client.post(target, json=payload, headers=headers)
         status = response.status_code
         messages = {
@@ -144,14 +168,22 @@ def connection(config: dict, api_key: str) -> dict:
             return {"ok": False, "message": messages.get(status, f"Le fournisseur est indisponible (HTTP {status}).")}
         data = response.json()
         if config.get("type") == "ollama":
-            content = data["message"]["content"]
+            content, cut = data["message"]["content"], data.get("done_reason") == "length"
         else:
-            content = data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            content, cut = choice["message"].get("content"), choice.get("finish_reason") == "length"
+        if cut or not content:
+            return {"ok": False, "message": (
+                f"Le fournisseur répond, mais le modèle n’a pas rendu de réponse complète en {tokens} tokens "
+                "(raisonnement trop long ou réponse coupée). Choisissez un modèle plus léger, par exemple "
+                "Flash-Lite, ou réessayez : une analyse complète demandera davantage.")}
         if not isinstance(json.loads(content), dict):
             raise ValueError("Objet JSON attendu")
-        return {"ok": True, "message": "Connexion réussie : le modèle répond au format JSON."}
+        return {"ok": True, "message": "Connexion réussie : le modèle répond au format JSON. Ce test ne garantit "
+                                       "ni le quota, ni le coût, ni la qualité d’une analyse complète."}
     except httpx.TimeoutException:
-        return {"ok": False, "message": "Aucune réponse en 20 secondes. Réessayez ou choisissez un autre modèle."}
+        return {"ok": False, "message": f"Aucune réponse complète en {delay} secondes : modèle lent, surchargé ou "
+                                        "qui raisonne longtemps. Réessayez ou choisissez un autre modèle."}
     except httpx.RequestError:
         return {"ok": False, "message": "Connexion impossible. Vérifiez le réseau et l’adresse de l’API."}
     except (ValueError, KeyError, IndexError, TypeError):

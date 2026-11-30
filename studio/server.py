@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
-import mimetypes
 import shutil
 from email.parser import BytesParser
 from email.policy import default
@@ -13,11 +12,18 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from studio import VERSION
-from studio.service import APIError, StudioService
+from studio.service import RAPPORT_USAGE, APIError, StudioService
 
 WEB = Path(__file__).resolve().parent / "web"
 MAX_JSON = 400_000
 MAX_UPLOAD = 20 * 1024 * 1024 + 64_000
+# Types fixes, jamais lus dans le registre du poste : sous Windows, une association .js -> text/plain (fréquente sur
+# les postes gérés) ferait refuser le script par le navigateur avec nosniff. Type inconnu : simple téléchargement.
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+         ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8",
+         ".txt": "text/plain; charset=utf-8", ".zip": "application/zip",
+         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 
 class StudioHTTPServer(ThreadingHTTPServer):
@@ -131,12 +137,12 @@ class StudioHandler(BaseHTTPRequestHandler):
                 raise APIError(400, "invalid_upload", "Champ de dépôt inconnu.")
         return self.server.service.upload(files, text)
 
-    def _file(self, path, download=False):
+    def _file(self, path, download=False, filename=None):
         if not path.is_file():
             raise APIError(404, "not_found", "Fichier introuvable.")
-        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        content_type = TYPES.get(path.suffix.lower(), "application/octet-stream")
         with path.open("rb") as source:
-            self._headers(200, content_type, path.stat().st_size, path.name if download else None)
+            self._headers(200, content_type, path.stat().st_size, (filename or path.name) if download else None)
             shutil.copyfileobj(source, self.wfile)
 
     def do_GET(self):
@@ -162,6 +168,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     return self._json(service.create_session(data), 202)
                 if parts == ["api", "commands"]:
                     return self._json(service.command(data))
+                if parts == ["api", "usage-report"]:
+                    return self._json(service.usage_report(data))
                 if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "capella":
                     return self._json(service.validate_capella(parts[2], data), 202)
                 if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in {"decision", "resume"}:
@@ -183,6 +191,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                     return self._json(service.detail(parts[2]))
                 if len(parts) == 3 and parts[:2] == ["api", "jobs"]:
                     return self._json(service.job(parts[2]))
+                if parts[:4] == ["api", "sessions", RAPPORT_USAGE, "artifacts"] and len(parts) == 5:
+                    path, filename = service.usage_report_file(parts[4])
+                    return self._file(path, download=True, filename=filename)
                 if len(parts) == 5 and parts[:2] == ["api", "sessions"] and parts[3] == "artifacts":
                     return self._file(service.artifact(parts[2], parts[4]), download=True)
                 if not parts or parts[0] != "api":

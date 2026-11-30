@@ -69,8 +69,10 @@ SAB/SDFB sont désactivés en attendant leur recette visuelle. Les images dans
 l'application et les documents sont conservées. La recette locale de validation
 Capella reste partielle : zéro erreur parmi les règles exécutées, 38 avertissements
 sur le cas de démonstration, et `REQ_Relation_02` non évaluée.
-L'affichage des quotas et le rapport d'usage de l'ancienne interface ne sont pas
-encore repris dans V2. Une démonstration enregistrée ne prouve pas la qualité
+L'affichage des quotas reste à compléter. L'écran **Rapport d'usage** permet de
+prévisualiser puis télécharger les mesures ; les commentaires sont exclus par défaut.
+Ce rapport est ajouté au code après la première préversion téléchargeable et exige
+un paquet reconstruit pour être disponible dans l'application installée. Une démonstration enregistrée ne prouve pas la qualité
 d'une analyse produite par un fournisseur réel.
 
 Les données et réglages restent dans le compte utilisateur :
@@ -90,3 +92,6 @@ Le paquet Windows provient du [workflow vérifié](https://github.com/Urazikk/ag
 exports générés depuis le moteur installé. Les tests Mac comptent également
 556 réussites et un test Windows ignoré. La recette graphique sur un autre PC
 et l'installation autonome par un tiers restent précisément l'objet de cet essai.
+
+Pour la recette sur un PC extérieur et le passage à une version stable :
+[fiche à compléter](RECETTE-PC.md).
