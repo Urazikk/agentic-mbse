@@ -1,0 +1,218 @@
+"""Serveur HTTP limité au poste, sans dépendance web supplémentaire."""
+from __future__ import annotations
+
+import argparse
+import hmac
+import json
+import mimetypes
+import shutil
+from email.parser import BytesParser
+from email.policy import default
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
+
+from studio import VERSION
+from studio.service import APIError, StudioService
+
+WEB = Path(__file__).resolve().parent / "web"
+MAX_JSON = 400_000
+MAX_UPLOAD = 20 * 1024 * 1024 + 64_000
+
+
+class StudioHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, service, web=WEB):
+        if address[0] != "127.0.0.1":
+            raise ValueError("Le serveur du Studio doit rester sur 127.0.0.1.")
+        self.service = service
+        self.web = Path(web).resolve()
+        super().__init__(address, StudioHandler)
+
+
+class StudioHandler(BaseHTTPRequestHandler):
+    server_version = "MBSE-Studio/2"
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(30)
+
+    def log_message(self, format, *args):
+        # Les journaux métier sont disponibles dans le détail de l'analyse.
+        pass
+
+    def _headers(self, status, content_type, length, filename=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+                         "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        if filename:
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename, safe=""))
+        self.end_headers()
+
+    def _json(self, value, status=200):
+        body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        self._headers(status, "application/json; charset=utf-8", len(body))
+        self.wfile.write(body)
+
+    def _check_origin(self, mutation=False):
+        port = self.server.server_port
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        host = self.headers.get("Host", "")
+        if host not in hosts:
+            raise APIError(403, "invalid_host", "L'application est accessible uniquement sur ce poste.")
+        origin = self.headers.get("Origin")
+        if origin and origin != "http://" + host:
+            raise APIError(403, "invalid_origin", "Cette requête ne provient pas de l'application locale.")
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            raise APIError(403, "invalid_origin", "Requête externe refusée.")
+        if mutation and not hmac.compare_digest(self.headers.get("X-MBSE-Token", ""), self.server.service.token):
+            raise APIError(403, "invalid_token", "Rechargez l'application pour renouveler la session locale.")
+
+    def _route(self):
+        path = unquote(urlsplit(self.path).path)
+        if "\x00" in path or "\\" in path or any(p in {".", ".."} for p in path.split("/")):
+            raise APIError(400, "invalid_path", "Chemin invalide.")
+        return [p for p in path.split("/") if p]
+
+    def _body(self, maximum):
+        if self.headers.get("Transfer-Encoding"):
+            raise APIError(400, "invalid_body", "Encodage de transfert non pris en charge.")
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise APIError(400, "invalid_body", "Longueur de requête invalide.") from None
+        if not 0 <= length <= maximum:
+            raise APIError(413, "too_large", "Le contenu dépasse la taille autorisée.")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise APIError(400, "invalid_body", "Envoi incomplet.")
+        return body
+
+    def _json_body(self):
+        if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            raise APIError(415, "content_type", "Un contenu JSON est attendu.")
+        try:
+            value = json.loads(self._body(MAX_JSON))
+        except (UnicodeDecodeError, ValueError):
+            raise APIError(400, "invalid_json", "Le contenu JSON est invalide.") from None
+        if not isinstance(value, dict):
+            raise APIError(400, "invalid_json", "Un objet JSON est attendu.")
+        return value
+
+    def _upload(self):
+        content_type = self.headers.get("Content-Type", "")
+        if not content_type.startswith("multipart/form-data;"):
+            raise APIError(415, "content_type", "Un dépôt multipart/form-data est attendu.")
+        body = self._body(MAX_UPLOAD)
+        message = BytesParser(policy=default).parsebytes(
+            ("Content-Type: " + content_type + "\r\nMIME-Version: 1.0\r\n\r\n").encode() + body)
+        if not message.is_multipart():
+            raise APIError(400, "invalid_upload", "Dépôt de fichiers incomplet.")
+        files, text = [], ""
+        for part in message.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            data = part.get_payload(decode=True) or b""
+            filename = part.get_filename()
+            if filename is not None and name in {"files", "file", "files[]"}:
+                files.append((filename, data))
+            elif name == "text" and filename is None:
+                try:
+                    text = data.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise APIError(400, "invalid_text", "Le texte doit être encodé en UTF-8.") from None
+            else:
+                raise APIError(400, "invalid_upload", "Champ de dépôt inconnu.")
+        return self.server.service.upload(files, text)
+
+    def _file(self, path, download=False):
+        if not path.is_file():
+            raise APIError(404, "not_found", "Fichier introuvable.")
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        with path.open("rb") as source:
+            self._headers(200, content_type, path.stat().st_size, path.name if download else None)
+            shutil.copyfileobj(source, self.wfile)
+
+    def do_GET(self):
+        self._handle(False)
+
+    def do_POST(self):
+        self._handle(True)
+
+    def _handle(self, mutation):
+        try:
+            self._check_origin(mutation)
+            parts = self._route()
+            service = self.server.service
+            if mutation:
+                if parts == ["api", "uploads"]:
+                    return self._json(self._upload(), 201)
+                data = self._json_body()
+                if parts in (["api", "config"], ["api", "config", "llm"]):
+                    return self._json(service.configure(data))
+                if parts == ["api", "config", "test"]:
+                    return self._json(service.test_connection(data))
+                if parts == ["api", "sessions"]:
+                    return self._json(service.create_session(data), 202)
+                if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "capella":
+                    return self._json(service.validate_capella(parts[2], data), 202)
+                if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in {"decision", "resume"}:
+                    return self._json(service.decide(parts[2], data, resume=parts[3] == "resume"), 202)
+            else:
+                if parts == ["api", "health"]:
+                    return self._json({"app": "pfe-mbse-studio", "version": VERSION, "ready": True,
+                                       "data_root": str(service.base.resolve())})
+                if parts == ["api", "config"]:
+                    return self._json(service.config())
+                if parts == ["api", "sessions"]:
+                    return self._json(service.list_sessions())
+                if len(parts) == 3 and parts[:2] == ["api", "sessions"]:
+                    return self._json(service.detail(parts[2]))
+                if len(parts) == 3 and parts[:2] == ["api", "jobs"]:
+                    return self._json(service.job(parts[2]))
+                if len(parts) == 5 and parts[:2] == ["api", "sessions"] and parts[3] == "artifacts":
+                    return self._file(service.artifact(parts[2], parts[4]), download=True)
+                if not parts or parts[0] != "api":
+                    path = (self.server.web / ("/".join(parts) or "index.html")).resolve()
+                    if not path.is_relative_to(self.server.web):
+                        raise APIError(400, "invalid_path", "Chemin invalide.")
+                    return self._file(path)
+            raise APIError(404, "not_found", "Route introuvable.")
+        except APIError as error:
+            self._json({"error": {"code": error.code, "message": error.message}}, error.status)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            self.close_connection = True
+        except Exception:
+            self._json({"error": {"code": "internal_error",
+                                  "message": "Une erreur locale a empêché cette opération."}}, 500)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Agentic MBSE V2 — serveur local")
+    parser.add_argument("--port", type=int, default=18741)
+    parser.add_argument("--root", type=Path, default=None)
+    args = parser.parse_args()
+    service = StudioService(args.root)
+    try:
+        server = StudioHTTPServer(("127.0.0.1", args.port), service)
+    except OSError:
+        service.close()
+        raise
+    print(f"Agentic MBSE V2 : http://127.0.0.1:{server.server_port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        service.close()
+
+
+if __name__ == "__main__":
+    main()

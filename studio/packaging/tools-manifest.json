@@ -1,0 +1,18 @@
+{
+  "capella_windows": {
+    "url": "https://download.eclipse.org/capella/core/products/releases/7.0.1/capella-7.0.1.202503211540-win32-win32-x86_64.zip",
+    "sha512": "a1abe4b6401d8d21dfcbc23cbb0bdea380f54906bd5a34a81e7522009043b1f639ccb181e52c2f007a9e147008f01ec3764642230bf9a2ef08e885efee7dccae",
+    "checksum_source": "https://www.eclipse.org/downloads/sums.php?file=%2Fcapella%2Fcore%2Fproducts%2Freleases%2F7.0.1%2Fcapella-7.0.1.202503211540-win32-win32-x86_64.zip&type=sha512"
+  },
+  "requirements": {
+    "url": "https://download.eclipse.org/capella/addons/requirements/dropins/releases/0.14.0/Requirements-dropins-0.14.0.202407170938.zip",
+    "sha512": "67ab2cb4d803224316670cb586e65a9725bf6d44127c70331fd956f62edc765ceb02ce7b1b2e24c55f78394db1d2568a2a84c0ff530cb929b5919e41f2e1b97e",
+    "checksum_source": "Empreinte du t\u00e9l\u00e9chargement HTTPS officiel v\u00e9rifi\u00e9 localement le 30 novembre 2026 ; Eclipse ne publie pas de somme pour cette archive."
+  },
+  "capella_macos_intel": {
+    "url": "https://download.eclipse.org/capella/core/products/releases/7.0.1/capella-7.0.1.202503211540-macosx-cocoa-x86_64.tar.gz",
+    "bytes": 696923341,
+    "sha512": "ace97e3dbd10094476047b3d1e17739bc2a542b4072d0793ac0771e7f716543d1cfff8e9aae40a1aaef713f6f10d79d025be6030a47295bd3ebd2c0ffab11676",
+    "checksum_source": "Empreinte du t\u00e9l\u00e9chargement HTTPS officiel v\u00e9rifi\u00e9 localement le 30 novembre 2026 ; Eclipse ne publie pas de somme pour cette archive."
+  }
+}

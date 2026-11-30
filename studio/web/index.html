@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Atelier MBSE</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="evitement" href="#vue" id="lien-evitement">Aller au contenu</a>
+
+  <header class="barre">
+    <div class="barre-interieur">
+      <a class="marque" href="#/" aria-label="Atelier MBSE, accueil">
+        <svg class="marque-logo" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
+          <rect width="28" height="28" rx="8" fill="#0F5C6E"/>
+          <circle cx="9" cy="10" r="2.8" fill="#FFFFFF"/>
+          <circle cx="19" cy="18.5" r="2.8" fill="#FFFFFF"/>
+          <path d="M11.2 12.2 16.8 16.4" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M20.5 6.2c-3 0-4.8 1.9-4.8 4.6 2.9 0 4.8-1.8 4.8-4.6z" fill="#F1E3C6"/>
+        </svg>
+        <span class="marque-nom">Atelier MBSE</span>
+      </a>
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="#/" data-nav="analyses">Mes analyses</a>
+        <a href="#/reglages" data-nav="reglages">Réglages</a>
+      </nav>
+      <span class="version" id="version"></span>
+    </div>
+  </header>
+
+  <main id="vue" class="vue" tabindex="-1"></main>
+
+  <div id="notifications" class="notifications"></div>
+  <div id="annonce" class="visuellement-cache" aria-live="polite" aria-atomic="true"></div>
+
+  <noscript>
+    <p class="noscript">Atelier MBSE a besoin de JavaScript pour fonctionner.</p>
+  </noscript>
+</body>
+</html>

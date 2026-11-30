@@ -1,0 +1,2 @@
+# Outils de fabrication du moteur autonome macOS ; runtime dans requirements.txt.
+pyinstaller==6.22.3

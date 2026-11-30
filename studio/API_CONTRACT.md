@@ -1,0 +1,69 @@
+# API locale du Studio V2
+
+Origine : `http://127.0.0.1:18741`. JSON UTF-8. Les mutations exigent
+`X-MBSE-Token`, obtenu par `GET /api/config` (`csrf_token`). Aucun CORS externe.
+
+- `GET /api/health` → `{app:"pfe-mbse-studio", version, ready:true, data_root}`.
+  `data_root` est le chemin absolu résolu de la racine des données de cette installation. Le lanceur vérifie
+  cette racine et la version avant de réutiliser un moteur déjà présent sur le port local.
+- `GET /api/config` → `{providers:[{id,label,configured,local,model,base_url,custom_url,console_url,
+  description,requires_key,key_saved}], default_provider,
+  demo_cases:[{id,label,description}], capella:{installed,auto_import:false}, csrf_token}`.
+  `configured` indique que les réglages requis sont présents ; cela ne prouve pas que la clé fonctionne.
+  Pour Ollama, `available` et `configured` sont vrais seulement si le serveur local répond et si le modèle
+  sélectionné apparaît dans `/api/tags` (sonde de 0,5 s, cache 5 s, sans génération). `availability_message`
+  explique l'absence du serveur ou du modèle. Les champs restent modifiables même si Ollama est absent.
+  Les profils Gemini partagent leur clé, comme les profils Mistral. La démo n'a pas de champs modèle/adresse/clé.
+- `POST /api/config` (alias `/api/config/llm`) : `{provider,api_key?,model?,base_url?,remove_key?}`.
+  Enregistrement local uniquement, sans appel distant. Clé jamais renvoyée. `api_key:""` conserve la clé ;
+  `remove_key:true` la supprime du fichier et du processus pour tous les profils du même fournisseur.
+  Supprimer une clé ne change pas le fournisseur sélectionné par défaut.
+  `model:""` rétablit le modèle proposé. L'adresse est modifiable si `custom_url:true` : profil `custom`
+  (Chat Completions compatible OpenAI avec réponses JSON) ou `ollama-qwen` (serveur de ce poste uniquement).
+  HTTPS obligatoire pour une adresse distante ; aucune clé, aucun identifiant ou paramètre dans l'URL.
+  Changer d'adresse avec une clé enregistrée exige de saisir explicitement la clé de la nouvelle adresse,
+  ou de supprimer l'ancienne. Les profils supplémentaires sont `gemini-lite`, `openai`, `openrouter`, `custom`.
+- `POST /api/config/test` : même formulaire → `{ok,message,latency_ms,model}`.
+  Un clic explicite déclenche un petit appel JSON sans données métier, au plus 20 secondes, sans nouvelle
+  tentative ni redirection. L'appel utilise la clé saisie, ou la clé déjà enregistrée si le champ est vide.
+  Il ne change pas les réglages et ne conserve pas une clé transitoire. Le compte peut décompter cet appel.
+  Un refus du fournisseur renvoie `ok:false` et un message nettoyé ; aucune réponse brute ni clé n'est renvoyée.
+  Les réglages et les tests sont refusés pendant une analyse en cours.
+- `POST /api/uploads` : multipart `files` (répétable), `text` facultatif →
+  `{upload_id,kind,names,text,scenario,requirements_count}`. Pas d’analyse déclenchée.
+- `POST /api/sessions` : `{text?,upload_id?,case_id?,provider?,max_corrections?:3,title?}`
+  → HTTP 202 `{job_id,session_id:null}`. Démo : `provider:"faux"` exige un cas
+  enregistré, par exemple `case_id:"drone_s2_provisoire"` ; pas de besoin personnalisé silencieusement ignoré.
+- `GET /api/jobs/{job_id}` → `{id,state:"queued"|"running"|"done"|"failed",
+  session_id,steps:[string],error:null|{code,message}}`. Polling conseillé 750 ms.
+- `GET /api/sessions` → `{sessions:[{id,title,status,updated,scenario,requirement_count}]}`.
+- `GET /api/sessions/{id}` → `{id,title,status,revision,provider,
+  view:{en_pause,pause,etat,journal,fichiers,corrections,refus,max_corrections,consommation,llm},
+  model,anomalies,demo,artifacts:[{id,name,kind,url,size}],steps:[string]}`.
+- `POST /api/sessions/{id}/decision` : `{verdict:"accord"|"refus",comment?:"",revision}`
+  → HTTP 202 `{job_id,session_id}`. Refus : commentaire obligatoire. Révision obsolète,
+  double accord ou analyse occupée : HTTP 409. Accord explicite avant tout export.
+- `POST /api/sessions/{id}/resume` : `{revision}` → même enveloppe de job.
+- `GET /api/sessions/{id}/artifacts/{artifact_id}` : téléchargement réel autorisé.
+  Modèle Capella fourni en ZIP complet, jamais comme `.aird` seul.
+- `POST /api/sessions/{id}/capella` : `{revision,open:false|true}` → HTTP 202 job.
+  Après export uniquement : copie, import et validation explicites dans `Modeles/Workspace-V2`.
+  `open:true` ouvre Capella après validation réussie ; un projet déjà validé est réutilisé.
+  Workspace verrouillé avant import : erreur 409 `capella_busy`, fermer Capella puis réessayer.
+  Le détail ajoute `capella:{status,errors,warnings,project,notes,report,complete,disabled_rules}` ;
+  `complete:false` signale des règles non évaluées, listées dans `disabled_rules` : la validation est partielle.
+  `report` est un lien
+  de téléchargement du rapport HTML réel. Un job terminé peut avoir une validation Capella `failed`.
+  La configuration ajoute `capella.version` et `capella.requirements` (module présent).
+
+Statuts d’analyse : `running`, `awaiting_review`, `exported`, `export_incomplete`,
+`rejected`, `failed`, `interrupted`. Erreurs : `{error:{code,message}}`.
+L’état `model` est le contrat `EtatSRD` existant (capacites, fonctions, echanges,
+chaines, exigences, liens, contraintes). Les étapes indiquent les nœuds terminés.
+La validation réelle dans Capella n’est jamais déduite du seul export : import automatique désactivé.
+
+Les données sont propres à V2 sous `PFE_MBSE_ROOT/Donnees`. Aucun chemin de fichier
+fourni par le client n’est accepté comme source d’export ou modèle original.
+Une analyse conserve son profil de modèle/adresse, sans clé. Changer le modèle par défaut n'altère pas une
+analyse en pause. Si son adresse d'API a changé, la reprise est refusée avant tout appel pour éviter d'envoyer
+la nouvelle clé à l'ancienne adresse ; il faut rétablir les réglages de cette analyse avant de la reprendre.

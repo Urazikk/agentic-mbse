@@ -1,0 +1,129 @@
+name: Installateurs Atelier MBSE
+
+on:
+  workflow_dispatch:
+    inputs:
+      mac_intel:
+        description: Construire aussi le paquet pour un ancien Mac Intel
+        type: boolean
+        default: false
+  push:
+    branches: [feat/studio-v2-plug-and-play]
+    paths: ["studio/**", "requirements*.txt", "constraints.txt", ".github/workflows/studio-distribution.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atelier-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-studio-build.txt
+            studio/packaging/requirements-windows.txt
+            constraints.txt
+      - name: Installer les outils de construction
+        run: python -m pip install -r requirements.txt -c constraints.txt -r requirements-studio-build.txt -r studio/packaging/requirements-windows.txt
+      - name: Tests du moteur et de l'application
+        run: python -m pytest tests -q
+      - uses: actions/cache@v4
+        with:
+          path: build/downloads
+          key: atelier-capella-windows-${{ hashFiles('studio/packaging/tools-manifest.json') }}
+      - name: Préparer Capella et Requirements officiels
+        run: python -m studio.packaging.prepare_windows_tools --output build/capella-windows
+      - name: Télécharger le composant Microsoft WebView2
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile build/MicrosoftEdgeWebview2Setup.exe
+          ./studio/packaging/verify_microsoft.ps1 -Path build/MicrosoftEdgeWebview2Setup.exe
+      - name: Embarquer Python et le moteur
+        run: python -m studio.build_engine
+      - name: Construire l'installeur avec ses raccourcis
+        shell: pwsh
+        run: |
+          $Compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $Compiler)) { throw 'Inno Setup manque sur le runner Windows.' }
+          python -m studio.build_windows --engine build/distribution/AtelierEngine --capella build/capella-windows --webview2 build/MicrosoftEdgeWebview2Setup.exe --iscc "$Compiler"
+      - name: Vérifier le paquet autonome sans clé API
+        run: python -m studio.packaging.smoke_engine "build/windows/Atelier MBSE/Backend/AtelierEngine.exe" --tools "build/windows/Atelier MBSE/Outils"
+      - name: Installer le paquet sur le runner
+        shell: pwsh
+        run: |
+          $Package = Resolve-Path 'build/installers/Atelier-MBSE-Windows-x64-Setup.exe'
+          $Install = Start-Process $Package -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=build/installers/installation.log' -Wait -PassThru
+          if ($Install.ExitCode -ne 0) { throw "Installation échouée : $($Install.ExitCode)" }
+          $Installed = Join-Path $env:LOCALAPPDATA 'Programs\Atelier MBSE\Atelier MBSE.exe'
+          if (-not (Test-Path $Installed)) { throw 'Application installée introuvable.' }
+          $Desktop = [Environment]::GetFolderPath('Desktop')
+          if (-not (Test-Path (Join-Path $Desktop 'Atelier MBSE.lnk'))) { throw 'Raccourci Bureau absent.' }
+      - name: Calculer l'empreinte de l'installeur
+        shell: pwsh
+        run: Get-FileHash 'build/installers/*Setup.exe' -Algorithm SHA256 | Format-List | Out-File build/installers/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Atelier-MBSE-Windows-x64
+          path: |
+            build/installers/*Setup.exe
+            build/installers/SHA256.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  macos-intel:
+    if: github.event_name == 'workflow_dispatch' && inputs.mac_intel
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-studio-build.txt
+            constraints.txt
+      - name: Installer les outils de construction
+        run: python -m pip install -r requirements.txt -c constraints.txt -r requirements-studio-build.txt
+      - name: Tests du moteur et de l'application
+        run: python -m pytest tests -q
+      - uses: actions/cache@v4
+        with:
+          path: build/downloads
+          key: atelier-capella-macos-intel-${{ hashFiles('studio/packaging/tools-manifest.json') }}
+      - name: Préparer Capella Intel et Requirements officiels
+        run: python -m studio.packaging.prepare_macos_tools --output build/capella-macos-intel
+      - name: Embarquer Python et le moteur Intel
+        run: python -m studio.build_engine
+      - name: Construire l'application complète et son image disque
+        run: python -m studio.build_macos --engine build/distribution/AtelierEngine --tools build/capella-macos-intel --root build/macos-intel --dmg build/installers/Atelier-MBSE-Mac-Intel.dmg
+      - name: Vérifier le moteur Intel autonome et les outils inclus
+        run: python -m studio.packaging.smoke_engine "build/macos-intel/Atelier MBSE.app/Contents/Resources/Backend/AtelierEngine" --tools "build/macos-intel/Atelier MBSE.app/Contents/Resources/Outils"
+      - name: Vérifier l'image disque et calculer son empreinte
+        run: |
+          hdiutil verify build/installers/Atelier-MBSE-Mac-Intel.dmg
+          shasum -a 256 build/installers/Atelier-MBSE-Mac-Intel.dmg > build/installers/SHA256-Mac-Intel.txt
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Atelier-MBSE-Mac-Intel
+          path: |
+            build/installers/Atelier-MBSE-Mac-Intel.dmg
+            build/installers/SHA256-Mac-Intel.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

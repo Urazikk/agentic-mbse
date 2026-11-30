@@ -17,3 +17,7 @@ sorties/
 
 # Copies de travail des agents en parallèle
 .claude/worktrees/
+
+# Construction locale de l'application V2
+build/
+dist/
