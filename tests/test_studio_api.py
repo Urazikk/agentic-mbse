@@ -14,6 +14,7 @@ import pytest
 
 from interface import session
 from benchmark.fournisseurs import FOURNISSEURS
+from sf5 import diagrammes_capella
 from sf5 import import_capella as ic
 from studio.server import StudioHTTPServer
 from studio import providers
@@ -93,9 +94,17 @@ def test_workflow_human_gate_exports_restart_and_stale_approval(service):
         if item["kind"] == "capella":
             with zipfile.ZipFile(path) as archive:
                 assert {".aird", ".capella", ".afm"} <= {Path(n).suffix for n in archive.namelist()}
+                aird = next(n for n in archive.namelist() if n.endswith(".aird"))
+                # diagrammes natifs désactivés par défaut : aucun [SAB]/[SDFB] écrit dans la copie
+                assert not any(nom.encode() in archive.read(aird) for nom in diagrammes_capella.NOMS)
         if item["kind"] == "word":
             with zipfile.ZipFile(path) as archive:
                 assert "word/document.xml" in archive.namelist()
+                assert any(n.startswith("word/media/") and n.endswith(".png") for n in archive.namelist())
+    # vues en image toujours produites, même sans diagramme natif : PNG proposés au téléchargement, SVG à côté
+    assert any(item["kind"] == "diagram" and item["name"].endswith(".png") for item in final["artifacts"])
+    vues = list((service.runs / identifier).rglob("diagrammes/*"))
+    assert {".svg", ".png"} <= {p.suffix for p in vues}
     # L'historique se reconstruit sans job en mémoire ni appel LLM.
     service.jobs.clear()
     assert service.list_sessions()["sessions"][0]["id"] == identifier
@@ -154,7 +163,7 @@ def test_upload_classification_and_copy_capella(service):
 def test_configuration_is_local_masked_and_env_isolated(service, monkeypatch):
     inherited = (SECRETS_ENV | DISABLED_ENV) - {"CAPELLA_DIAGRAMMES", "CAPELLA_OUVRIR"}
     assert not any(os.getenv(key) for key in inherited)
-    assert os.getenv("CAPELLA_DIAGRAMMES") == "1"
+    assert os.getenv("CAPELLA_DIAGRAMMES") == "0"   # diagrammes natifs expérimentaux (recette D1-D8 incomplète)
     assert os.getenv("CAPELLA_OUVRIR") == "0"
     original = Path(session.RACINE) / ".env"
     before = original.read_bytes() if original.exists() else None

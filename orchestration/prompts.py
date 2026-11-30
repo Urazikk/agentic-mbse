@@ -74,7 +74,10 @@ Méthode pour relier une exigence à ses fonctions sources :
 
 CONSIGNE_S1 = """Aucune exigence ni modèle n'est fourni : déduis du seul besoin les capacités attendues
 du système, puis les fonctions, échanges et chaînes qui les réalisent. Distingue les fonctions du système
-de celles des acteurs externes (utilisateurs, systèmes voisins)."""
+de celles des acteurs externes (utilisateurs, systèmes voisins).
+Sans exigence fournie, c'est le besoin qui donne le détail : décompose chaque fonction principale du Système qui
+regroupe plusieurs actions en 2 à 5 sous-fonctions (parent = identifiant de la fonction principale), pour que la
+SA ait bien deux niveaux ; les échanges relient alors les sous-fonctions."""
 
 CONSIGNE_NIVEAUX = """Organise les fonctions du Système en deux niveaux :
 - 4 à 10 fonctions principales (parent null), chacune couvrant un ensemble cohérent du besoin (par exemple

@@ -130,6 +130,19 @@ def test_fonction_echange_refusee():
     assert not r.bloquant   # correction demandée, pas de blocage
 
 
+def test_s1_sur_un_seul_niveau_signale():
+    """Recette Windows du 24/11 : en S1, la SA n'avait qu'un niveau (la consigne ne demandait des sous-fonctions que
+    pour le détail d'une exigence, et il n'y en a pas en S1). Correction demandée à l'agent SA, sans blocage ; S2
+    n'est pas concerné (mesures du benchmark inchangées)."""
+    s1 = {k: v for k, v in VALIDE.items() if k not in ("exigences", "liens")} | {"scenario": "S1"}
+    r = controler(etat(**s1))
+    anos = [a for a in r.anomalies if a.code == "DECOMPOSITION_ABSENTE"]
+    assert len(anos) == 1 and "2 à 5 sous-fonctions" in anos[0].message and not r.bloquant
+    deux_niveaux = s1["fonctions"] + [{"id": "FCT-003", "nom": "Lire le GNSS", "parent": "FCT-001"}]
+    assert "DECOMPOSITION_ABSENTE" not in codes(controler(etat(**(s1 | {"fonctions": deux_niveaux}))))
+    assert "DECOMPOSITION_ABSENTE" not in codes(controler(etat()))   # S2 sur un niveau : rien
+
+
 # Cadrage tuteur du 28/09 : exigences non fonctionnelles = contraintes ; capacités décrites par des chaînes
 CONTRAINTE = {"id": "CTR-001", "nom": "Fiabilité", "texte": "Taux de panne < 1e-5 /h.", "origine": "REQ-002",
               "elements": ["Systeme", "CAP-001"]}
@@ -164,3 +177,14 @@ def test_decomposition_cyclique_bloque():
     cycliques = {a.element for a in r.anomalies if a.code == "DECOMPOSITION_CYCLIQUE"}
     assert r.bloquant and cycliques == {"FCT-001", "FCT-002", "FCT-003"}
     assert "DECOMPOSITION_CYCLIQUE" not in codes(controler(etat()))
+
+
+def test_boucle_dit_quoi_changer():
+    """29/11 : « source et cible identiques » restait sans correction sur 4 tours (gemini-lite, AIDA S2), puis Capella
+    refusait l'export (DCOM_23). Le message nomme la fonction, la règle et le champ à changer."""
+    exc = VALIDE["echanges"] + [{"id": "EXC-002", "nom": "Rapport", "source_fct": "FCT-002", "cible_fct": "FCT-002"}]
+    r = controler(etat(echanges=exc))
+    boucle = next(a for a in r.anomalies if a.code == "BOUCLE")
+    assert boucle.element == "EXC-002" and boucle.niveau == "tracabilite"
+    assert "FCT-002 « Calculer trajectoire »" in boucle.message and "DCOM_23" in boucle.message
+    assert "source_fct ou cible_fct" in boucle.message

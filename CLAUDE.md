@@ -36,8 +36,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - **Le LLM ne touche jamais au XML Capella** : il produit un JSON validé, le code écrit le modèle via
   `capellambse`, sur une **copie** du modèle par défaut ; import direct dans le projet de l'ingénieur
   seulement après son accord et une sauvegarde complète du projet (`--en-place`).
-- Exécution locale ; seul appel sortant : le LLM. **Mistral en priorité** (consigne du tuteur), budget
-  école nul donc offres gratuites (Mistral free, Groq, Gemini, Ollama) : benchmark en cours.
+- Exécution locale ; seul appel sortant : le LLM. Mistral en priorité (consigne du tuteur) jusqu'au 29/11 : son offre
+  gratuite « Experiment » n'existe plus (402 `billing_no_api_budget_configured` sans facturation à l'usage) et le
+  budget école est nul. **LLM par défaut depuis le 29/11 : `gemini-lite`** (gemini-3.5-flash-lite, gratuit), décision
+  de l'équipe après mesure (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole, résultats) ; tuteur prévenu
+  dans la note de livraison ; `codestral` reste disponible avec une clé Mistral facturée.
+  29/11 : `gemini-lite` (gemini-3.5-flash-lite, gratuit) au moins équivalent à codestral sur 17 runs (aida_liens F1
+  liens 0,92, aida_s2 0,58 / 0,47, ife_s3, aida_s1, ife_s1), 2 à 6 fois moins de tokens ; analyse complète AIDA S2
+  refusée par Capella (2 échanges en boucle, message `BOUCLE` corrigé), relancée : exportée, 0 erreur Capella.
 - Budget total 200 € TTC.
 
 ## Services fonctionnels et responsables
@@ -70,6 +76,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Structure aussi : `DECOMPOSITION_CYCLIQUE` (parent en boucle), `SA_VIDE` (aucune fonction du Système). S2 :
   `EXIGENCE_FOURNIE_MODIFIEE` (texte d'une exigence fournie réécrit). S3 : `ELEMENT_IMPORTE_MODIFIE` (nom, texte,
   parent ou allocation d'un élément importé changés : l'export ne les applique pas), `LIEN_IMPORTE_SUPPRIME`.
+  S1 : `DECOMPOSITION_ABSENTE` (traçabilité, aucune sous-fonction du Système ; recette du 24/11, SA sur un niveau).
+  `BOUCLE` (échange d'une fonction vers elle-même, règle Capella DCOM_23) : message qui nomme la fonction et le champ à
+  changer depuis le 29/11 (gemini-lite, AIDA S2 : 2 boucles inchangées sur 4 tours puis refusées par Capella).
   Le niveau 3 (sens métier) reste une revue humaine.
 - `sf3/reparation.py` : avant validation, réparation des écarts de forme sans ambiguïté des LLM (texte autour
   du JSON, virgules finales, identifiants `FCT-1` -> `FCT-001` et leurs références, fonction citée par son nom
@@ -107,9 +116,17 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   défaut (`CAPELLA_DIAGRAMMES=1`) : `sf5/diagrammes_capella.py` écrit dans la **copie** seulement un « [SAB]
   Architecture SA (Agentic MBSE) » et un « [SDFB] Fonctions et échanges (Agentic MBSE) » natifs (XML Sirius/GMF
   calqué sur le modèle test7_0 de capellambse, mappings de `context.odesign`), remplacés à chaque export ; défaut
-  détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Relus et dessinés par capellambse,
-  **jamais ouverts dans le vrai Capella** : 8 points à vérifier sous Windows (`docs/verification_capella.md`
-  section 6) avant de l'activer par défaut.
+  détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Recette Windows du 21/11 dans Capella
+  7.0.1 (`docs/verification_capella.md` section 6) : 6 points sur 8 OK, réserves D4 (noms d'échanges superposés) et
+  D5 (contraste) corrigées le 28/11 ; recette des 29-30/11 : D4 OK (après F5), D5 encore KO avec le thème sombre de
+  Capella (vert foncé illisible sur fond sombre) : diagrammes laissés désactivés par défaut. 28/11 : nom de chaque
+  échange posé à une place libre (`disposition.etiquettes`, partagée avec les images : candidats le long du trajet,
+  retenu celui qui recouvre le moins fonctions, ports, autres noms et son propre trait, puis le moins traversé) et
+  écrit en position GMF du nœud 6001 (`decalage_etiquette` : écart au point à mi-longueur du trajet, dans le repère
+  du segment, comme capellambse le relit ; avant, aucune position : nom sur le trait, IFE 19 paires superposées et 8
+  noms sur une fonction, drone 1 et 1) ; écart entre colonnes d'après le nom d'échange le plus long (110 à 240) ;
+  libellés en vert foncé 0,60,30 (`LIBELLE` : 5,8:1 sur le bas du dégradé du Système contre 3,7:1 pour le vert de
+  Capella) déclarés dans `<customFeatures>labelColor</customFeatures>` pour qu'un rafraîchissement Sirius les garde.
   Chaque copie reçoit un nom de projet unique dans son `.project` (`<dossier>_<run>`) pour être importable.
   Noms de fichiers encodés en URL dans le `.aird` (« In-Flight%20Entertainment%20System.capella ») gérés à la copie.
   Reprise S3 : fonction importée devenue mère désallouée, échange importé rebranché (nouveau port, l'ancien reste
@@ -176,7 +193,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   ajoute une exigence ou une contrainte pour chaque point du besoin qu'aucune exigence fournie ne couvre (numérotée
   après la dernière fournie ; liens notés sur les seules exigences de la référence, F1 non faussé).
   En S1 et S2, l'agent SA construit une SA à deux niveaux (4 à 10 fonctions principales, sous-fonctions ;
-  `prompts.CONSIGNE_NIVEAUX`, sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
+  `prompts.CONSIGNE_NIVEAUX` ; en S1, `CONSIGNE_S1` demande la décomposition, que le besoin détaille faute d'exigence,
+  28/11, S2 inchangé ; sans fonction « Échanger ... » : un échange avec un acteur est un échange fonctionnel ;
   SF3 le fait respecter, anomalie de traçabilité `FONCTION_ECHANGE` sur une fonction système « Échanger ... ») ;
   une référence sans décomposition (AIDA) est comparée aux seules fonctions principales ; fonctions appariées
   parmi celles du Système seulement (`comparateur.fonctions_comparees`). Exigence d'interface reliée aux fonctions
@@ -236,18 +254,19 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Reprise (SF4) : `run.py --differer` (ou « plus tard ») s'arrête à la pause humaine ; checkpointer SQLite
   `sorties/reprise.sqlite` et paramètres du run dans `sorties/reprise/<id>.json` ; `--reprendre <id>`
   reprend sans rappeler les agents.
-- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `codestral`, soit
-  `codestral-latest`, retenu le 25/09 sur 12/12 validations et F1 liens 0,92 sur `aida_liens` ; chiffre à citer : 0,94,
-  5 runs du 06/10 ; secours `ministral-14b`) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
+- `orchestration/llm.py` (SF7) : `creer_llm(nom)` (défaut `PAR_DEFAUT` de `benchmark/fournisseurs.py` = `gemini-lite`
+  depuis le 29/11 ; avant, `codestral` = `codestral-latest`, retenu le 25/09 sur 12/12 validations, F1 liens 0,94 sur
+  `aida_liens` en 5 runs le 06/10, chiffre historique) renvoie le faux LLM ou un `ChatOpenAI` pointé sur l'API
   compatible OpenAI du fournisseur (`benchmark/fournisseurs.py`), JSON forcé.
   Tout modèle d'une plateforme se teste sans modifier le code avec `plateforme:modele` (`resoudre()`, ex.
   `groq:qwen/qwen3.8-27b`, `mistral:magistral-small-latest`) ; plateformes mistral, groq, gemini, nvidia, openrouter,
   cerebras, github (GitHub Models, jeton GitHub en CI) ; `sf8.diagnostic --modeles groq` liste les modèles réels.
   Clés dans `.env` (modèle : `.env.exemple`) ; `GROQ_MODELE`, `GEMINI_MODELE`, `OLLAMA_*` lus à la résolution
-  (`REGLAGES_ENV`, après `load_dotenv`). Mistral : appels espacés à 1 par seconde (offre gratuite), 6 nouvelles
-  tentatives sur 429, message clair si la limite persiste (`erreur_api`). Premier run réel (24/09) :
+  (`REGLAGES_ENV`, après `load_dotenv`). Mistral : appels espacés à 1 par seconde (ancienne offre gratuite), 6 nouvelles
+  tentatives sur 429, message clair si la limite persiste (`erreur_api` ; 402 = facturation Mistral non activée,
+  29/11, jamais retenté). Premier run réel (24/09) :
   S2 exporté avec `groq-gptoss` (openai/gpt-oss-120b, 0 correction, 2 appels) et `ministral-14b` (3 corrections,
-  8 appels, 2 min 30) ; copie Capella relue OK. Offre gratuite Mistral : mistral-small refusé (429), mistral-large
+  8 appels, 2 min 30) ; copie Capella relue OK. Ancienne offre gratuite Mistral : mistral-small refusé (429), mistral-large
   hors offre (403), ministral-8b trop faible (référence inconnue jamais corrigée). Gemini : 5 requêtes par minute, 503.
 - `interface/` (SF4, à valider avec Gautier) : interface Streamlit en conversation, `streamlit run interface/app.py`.
   `session.py` = logique testable sans navigateur (lancer, décider, lire, cas tiré du premier message : puces (suivies
@@ -263,7 +282,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (`session.anomalies_groupees`, 30/09) ;
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; dictée vocale (`interface/voix.py` : micro de `st.chat_input(accept_audio=True)`, transcription Voxtral de
-  Mistral avec la même clé, une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
+  Mistral avec la même clé, quel que soit le LLM choisi (avec un LLM non Mistral ou « faux », la barre latérale le
+  rappelle, 28/11 ; sans clé Mistral, aucun micro et la barre latérale dit « Pas de micro », 30/11), une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
   jamais envoyée directement : la transcription revient dans la zone de saisie (`voix.depouiller`, clé `saisie`)
   pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; dépôt d'un document
   (`interface/document.py` : trombone de `st.chat_input(accept_file="multiple")`, PDF via pypdf, Word .docx via
@@ -296,7 +316,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `st.graphviz_chart`, Système et acteurs, sous-fonctions dans leur fonction principale, chaîne mise en évidence) ;
   au-delà de 15 fonctions, vue repliée sur les fonctions principales (`session.replier`). Tests : `tests/test_interface.py` (AppTest).
   Audit du 29/09 : run courant dans l'adresse (`?run=`) et repris après rechargement, run interrompu poursuivi
-  (`session.etat_run`, `poursuivre`), un message envoyé pendant le travail des agents n'est jamais une décision ;
+  (`session.etat_run`, `poursuivre`) ; un seul déroulé par run (28/11, `session._ACTIFS` sous verrou, `RunEnCours` :
+  page rechargée pendant un appel au LLM ou second onglet, état `en_cours`, la page attend la fin de l'étape sans
+  boutons de décision, `app.attendre_les_agents` ; avant, le run était exécuté deux fois et son historique scindé) ;
+  un message envoyé pendant le travail des agents n'est jamais une décision ;
   une question (« oui ? », « oui ？ ») n'est jamais un accord, ni un refus quand elle n'est faite que de mots d'accord
   (`session.question_d_accord` : décision redemandée, rien relancé, 25/11) ; « merci » après l'export ne relance rien ; LLM « faux » par
   défaut sans clé ; une valeur vide de `.env` n'efface pas une clé du terminal ; schéma en `st.fragment` ;
@@ -330,7 +353,10 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   d'export : phrase claire, nom du dossier, chemin complet dans un dépliant.
 - `sf8/diagnostic.py` (SF8) : `python -m sf8.diagnostic [--appel codestral] [--modeles groq-gptoss]` vérifie Python, dépendances,
   clés API, Capella pour l'import automatique (installation complète, 7.0, add-on Requirements compilé, workspace
-  libre ; avertissements non bloquants) et, en option, un appel réel. Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
+  libre ; avertissements non bloquants) et, en option, un appel réel (30/11 : une seule tentative, sans espacement,
+  délai 120 s, car chaque tentative compte dans le quota du jour de Gemini ; un échec dit si le fournisseur a répondu,
+  statut HTTP et délai des en-têtes, `reponse_recue` ; aussi utilisé par le test de clé de l'interface, qui enregistre
+  une clé acceptée par une réponse 200 même si le modèle est trop lent). Installation de Capella : README. Installation en une commande : `installer.sh` (Linux, macOS) et
   `installer.ps1` (Windows) : Python 3.11/3.12/3.13 (3.12 préféré ; 3.13 vérifié le 25/09 : tests, démos, installation), `.venv`, dépendances, `.env` (jamais écrasé), diagnostic, démo S2
   hors ligne ; idempotents. Installation pas à pas gardée en alternative dans `README.md`. Versions figées dans
   `constraints.txt` (`pip install -r requirements.txt -c constraints.txt`, vérifié le 29/09 sous 3.11, 3.12, 3.13
@@ -339,8 +365,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   (Windows, CRLF, `.gitattributes`) et `.command` (macOS, exécutable dans git) : installeur appelé au premier lancement
   ou si `requirements.txt`/`constraints.txt` ont changé (copie témoin dans `.venv/installe/` ; `AGENTIC_LANCEUR=1`
   abrège sa fin), puis `streamlit run` sans invite e-mail, navigateur ouvert. Clé API dans l'interface
-  (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans clé Mistral (ou « Changer de clé » dans la barre
-  latérale), appel de test `sf8.diagnostic.appel_test`, puis seule la ligne `MISTRAL_API_KEY` de `.env` réécrite (créé
+  (`interface/cle_api.py`) : encart « Configurer l'accès au LLM » sans aucune clé (ou « Changer de clé » dans la barre
+  latérale) ; fournisseur au choix (29/11, `cle_api.ACCES` : Mistral payant à l'usage, Gemini et Groq gratuits ; 402
+  expliqué ; Gemini testé avec `gemini-lite` = gemini-3.5-flash-lite, seul à répondre le 29/11 : gemini-3.8-flash
+  de `gemini-flash` muet 120 s, gemini-2.5-flash 404 pour les nouveaux comptes, gemma-4-31b-it 503), appel de test `sf8.diagnostic.appel_test` avec son LLM, puis seule la ligne de sa clé dans `.env` réécrite
+  (Gemini en premier depuis le 29/11 ; LLM du lancement : le premier de `ACCES` dont la clé est définie, `llm_par_defaut`) (créé
   depuis `.env.exemple`, commentaires et fins de ligne gardés, écriture atomique) ; clé jamais affichée (champ masqué,
   messages d'erreur masqués) ; « Continuer sans clé » garde le faux LLM. Non testé sur un vrai Windows ni un vrai Mac.
 - CI : `.github/workflows/tests.yml` (Ubuntu 3.11, 3.12 et 3.13, Windows 3.12 ; ignorée si seule la doc change ; un push
@@ -352,8 +381,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   avec un vrai LLM ; clés en secrets GitHub ; résumé lisible dans la page du run (`sf8/resume_ci.py`) et
   artefact `sorties`.
 - Livraison au tuteur Thales (07/11, version 1.0.0, `sf8.VERSION`, affichée par le diagnostic) : `docs/livraison_tuteur.md`,
-  `docs/questionnaire_tuteur.docx` (généré par `docs/questionnaire_tuteur.py`), `docs/notes_version_1.0.md`. Rapport d'usage anonyme (`sf8/rapport_usage.py`,
-  `python -m sf8.rapport_usage`, encart « Rapport d'usage pour l'équipe » de la barre latérale) : par analyse, durées
+  `docs/questionnaire_tuteur.docx` (généré par `docs/questionnaire_tuteur.py` : A4, case « non essayé », confiance,
+  relecture et corrections par analyse, rapport d'usage joint), `docs/notes_version_1.0.md`. Documents remis mis à jour
+  après la recette Windows (28/11 : import direct, dictée qui part chez Mistral même avec `ollama-qwen`, S1 sur deux
+  niveaux demandé et contrôlé, chiffres datés ; captures `docs/fiche_prise_en_main/etape4_*.png` refaites ; PDF de la
+  note par pandoc (docx) puis LibreOffice, PDF de la fiche par Chromium). Rapport d'usage anonyme (`sf8/rapport_usage.py`,
+  `python -m sf8.rapport_usage`, encart « Rapport d'usage pour l'équipe » de la barre latérale ; 28/11 : téléchargement
+  sans réexécution de la page, fichier daté, heure de préparation affichée, statut `en_pause`/`interrompu` au lieu
+  du « en_cours » du graphe, `rapport_usage.FINAUX`) : par analyse, durées
   de travail des agents et de relecture humaine (intervalles de l'historique LangGraph partant de la pause humaine),
   corrections, refus, réparations, anomalies restantes (codes), taille du modèle, appels et tokens, validation
   Capella ; aucun contenu (besoin, titre, noms, textes, chemins), commentaires des refus seulement sur option ;
@@ -368,12 +403,12 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (447 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (468 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
 Livrer la version 1.0.0 au tuteur Thales pour recueillir des données d'usage réelles (rapport d'usage, questionnaire,
-retours avant le 30/11) et s'en servir à la soutenance finale du **16/12**. Avant la livraison : séance
+retours demandés avant le 07/12) et s'en servir à la soutenance finale du **16/12**. Avant la livraison : séance
 `docs/seance_validation.md` (critère 4 par un tiers, régression `capellac` depuis le 15/10, diagrammes natifs, en-têtes
 de quota Mistral, benchmark sur le code actuel), puis tag `v1.0.0` et release GitHub. Ensuite : qualité de la SA
 générée seule (F1 fonctions 0,50, seuil à fixer avec le tuteur), modifications d'éléments importés en S3.

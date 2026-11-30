@@ -92,18 +92,55 @@ def verifier_capella() -> list[tuple[bool, str]]:
     return res
 
 
-def appel_test(nom: str) -> tuple[bool, str]:
+DELAI_APPEL = 120   # secondes : un modèle qui raisonne avant de répondre peut dépasser une minute (offre gratuite)
+
+
+def appel_test(nom: str, **options) -> tuple[bool, str]:
+    """Un seul appel réel : ni nouvelle tentative ni espacement, car une offre gratuite compte chaque tentative dans
+    son quota du jour (Gemini : environ 20 requêtes ; avant le 30/11, jusqu'à 7 tentatives par test). En cas d'échec,
+    dit si le fournisseur a répondu (statut HTTP, délai des en-têtes, orchestration.quota.capter) : un timeout après
+    une réponse 200 = modèle lent, pas réseau. options : transmises à creer_llm (tests)."""
     from langchain_core.messages import HumanMessage
+    from orchestration import quota
     from orchestration.llm import creer_llm, extraire_json
     import json
+    plateforme = _plateforme(nom)
+    if plateforme:   # seule une réponse de cet appel comptera (sous Windows, l'horloge avance par paliers de 15 ms)
+        quota.DERNIERES.pop(plateforme, None)
+    t0 = time.monotonic()
     try:
-        llm = creer_llm(nom, timeout=60)
-        t0 = time.perf_counter()
+        llm = creer_llm(nom, timeout=DELAI_APPEL, max_retries=0, rate_limiter=None, **options)
         texte = llm.invoke([HumanMessage('Réponds uniquement par ce JSON : {"ok": true}')]).content
         json.loads(extraire_json(texte))
-        return True, f"{nom} répond en {time.perf_counter() - t0:.1f} s"
+        return True, f"{nom} répond en {time.monotonic() - t0:.1f} s"
     except Exception as e:   # le diagnostic doit afficher l'erreur, pas planter
-        return False, f"{nom} : {type(e).__name__} : {e}"
+        return False, f"{nom} : {type(e).__name__} : {e}{reponse_recue(plateforme, t0, e)}"
+
+
+def _plateforme(nom: str) -> str | None:
+    from benchmark.fournisseurs import resoudre
+    from orchestration import quota
+    try:
+        return quota.plateforme(resoudre(nom)["url"])
+    except ValueError:
+        return None
+
+
+def reponse_recue(plateforme: str | None, t0: float, erreur: Exception) -> str:
+    """Précision ajoutée à un échec de appel_test : ce que le fournisseur a renvoyé pendant cet appel (appel_test
+    oublie la réponse précédente de la plateforme avant d'appeler)."""
+    from orchestration import quota
+    if not plateforme:
+        return ""
+    vu = quota.DERNIERES.get(plateforme)
+    duree = f"après {time.monotonic() - t0:.0f} s"
+    if not vu:
+        return f" ({duree}, aucune réponse du fournisseur)"
+    texte = f" ({duree} ; réponse HTTP {vu['statut']} reçue en {max(0.0, vu['recu'] - t0):.1f} s"
+    if vu["statut"] == 200 and "Timeout" in type(erreur).__name__:
+        texte += (f" : le fournisseur a accepté la requête mais n'a pas fini sa réponse en {DELAI_APPEL} s, modèle "
+                  "lent, surchargé ou qui raisonne longtemps")
+    return texte + ")"
 
 
 def entetes_de_limite(nom: str) -> str | None:

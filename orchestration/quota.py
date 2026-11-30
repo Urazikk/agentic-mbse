@@ -16,6 +16,7 @@ import json
 import os
 import pathlib
 import re
+import time
 import urllib.parse
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
@@ -153,7 +154,9 @@ def capter(reponse) -> None:
     try:
         nom = plateforme(str(reponse.request.url))
         if nom:
-            DERNIERES[nom] = {**lire_entetes(reponse.headers), "noms": sorted({k.lower() for k in reponse.headers})}
+            # statut et heure de réception des en-têtes : le diagnostic distingue un fournisseur muet d'un modèle lent
+            DERNIERES[nom] = {**lire_entetes(reponse.headers), "noms": sorted({k.lower() for k in reponse.headers}),
+                              "statut": reponse.status_code, "recu": time.monotonic()}
             enregistrer_entetes(nom, reponse.headers)
     except Exception:
         pass

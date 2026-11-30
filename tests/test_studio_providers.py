@@ -245,3 +245,12 @@ def test_ollama_probe_checks_installed_model_without_generating(monkeypatch, sta
     result = providers.ollama_availability(providers.settings("ollama-qwen", {}))
     assert result["available"] is available
     assert len(calls) == 1 and calls[0].method == "GET" and calls[0].url.path == "/api/tags"
+
+
+def test_gemini_lite_single_definition_shared_with_engine():
+    """Fusion du 30/11 : gemini-lite vient du moteur de l'équipe, le Studio n'y ajoute que son affichage."""
+    profile = providers.CATALOGUE["gemini-lite"]
+    assert list(providers.CATALOGUE).count("gemini-lite") == 1
+    assert {k: profile[k] for k in FOURNISSEURS["gemini-lite"]} == FOURNISSEURS["gemini-lite"]
+    assert profile["label"] == "Google Gemini · Flash-Lite" and profile["console_url"]
+    assert providers.settings("gemini-lite", {})["studio_no_redirect"] is True

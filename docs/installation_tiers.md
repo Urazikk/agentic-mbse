@@ -55,14 +55,16 @@ Word s'ouvre. Fermer ensuite l'interface avec Ctrl+C dans PowerShell.
 
 ## 4. Facultatif : avec un vrai LLM
 
-Créer **votre propre** clé gratuite sur https://console.mistral.ai (ne nous demandez pas la nôtre), l'écrire dans
-le fichier `.env` du dossier (`MISTRAL_API_KEY=...`), puis :
+Créer **votre propre** clé (ne nous demandez pas la nôtre) : Gemini (gratuit, https://aistudio.google.com/apikey,
+`GEMINI_API_KEY=...`) ou Groq (gratuit, https://console.groq.com/keys, `GROQ_API_KEY=...`) ; Mistral
+(https://console.mistral.ai, `MISTRAL_API_KEY=...`) n'a plus d'offre gratuite et demande d'activer la facturation à
+l'usage. L'écrire dans le fichier `.env` du dossier, puis (avec le nom du LLM de la clé) :
 
 ```
-.venv\Scripts\python -m sf8.diagnostic --appel codestral
+.venv\Scripts\python -m sf8.diagnostic --appel gemini-lite
 ```
 
-**Réussi si** la dernière ligne est `[OK] codestral répond en ... s`. Relancer alors l'interface (étape 3) avec LLM `codestral`.
+**Réussi si** la dernière ligne est `[OK] gemini-lite répond en ... s`. Relancer alors l'interface (étape 3) avec LLM `gemini-lite`.
 
 ## 5. Facultatif : avec Capella
 

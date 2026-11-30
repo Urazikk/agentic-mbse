@@ -22,6 +22,7 @@ from interface import session
 from sf8 import VERSION
 
 ANOMALIES_SF3 = re.compile(r"^SF3 : (\d+) anomalie")
+FINAUX = ("exporte", "export_incomplet", "refuse", "echec")   # statuts d'une analyse finie (sinon : etat_run)
 
 
 def _chronologie(graphe, config) -> tuple[float, float, int]:
@@ -59,7 +60,9 @@ def resumer(run_id: str, sortie: pathlib.Path | None = None, commentaires: bool 
         "date": session._resume_run(sortie, run_id, graphe)["date"].isoformat(timespec="seconds"),
         "scenario": etat.get("scenario") or cas.get("scenario"),
         "llm": meta.get("llm"),
-        "statut": valeurs.get("statut") or session.etat_run(run_id, sortie),
+        # le graphe dit « en_cours » tant que rien n'est fini : une analyse en pause ou interrompue l'est vraiment
+        "statut": (valeurs.get("statut") if valeurs.get("statut") in FINAUX
+                   else session.etat_run(run_id, sortie)),
         "duree_agents_s": machine,
         "duree_relecture_s": humain,
         "decisions": [d.get("verdict") for d in decisions] or nb_decisions,

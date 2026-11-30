@@ -13,13 +13,13 @@ from benchmark.fournisseurs import FOURNISSEURS
 
 
 CATALOGUE = {
+    # Adresse, modèle et débit repris du moteur de l'équipe (une seule définition de gemini-lite).
     "gemini-lite": {
-        "label": "Google Gemini · Flash-Lite", "modele": "gemini-3.5-flash-lite",
-        "url": "https://generativelanguage.googleapis.com/v1beta/openai", "cle": "GEMINI_API_KEY",
-        "debit": 4 / 60, "console_url": "https://aistudio.google.com/apikey",
+        **FOURNISSEURS["gemini-lite"],
+        "label": "Google Gemini · Flash-Lite", "console_url": "https://aistudio.google.com/apikey",
         "description": "Modèle retenu par l’équipe après ses essais du 29 novembre. Quotas selon votre compte.",
     },
-    **{name: dict(value) for name, value in FOURNISSEURS.items()},
+    **{name: dict(value) for name, value in FOURNISSEURS.items() if name != "gemini-lite"},
     "openai": {
         "label": "OpenAI", "modele": "gpt-4.1-mini", "url": "https://api.openai.com/v1",
         "cle": "OPENAI_API_KEY", "console_url": "https://platform.openai.com/api-keys",

@@ -30,7 +30,7 @@ DEMO_CASES = [{"id": "drone_s2_provisoire", "label": "Drone de surveillance",
 LABELS = {"faux": "Démo hors ligne", "codestral": "Mistral · Codestral",
           "ministral-14b": "Mistral · Ministral 14B", "ministral-8b": "Mistral · Ministral 8B",
           "mistral-small": "Mistral Small", "mistral-large": "Mistral Large",
-          "groq-gptoss": "Groq", "gemini-flash": "Google Gemini", "ollama-qwen": "Ollama · local"}
+          "groq-gptoss": "Groq", "gemini-flash": "Google Gemini · Flash", "ollama-qwen": "Ollama · local"}
 STATUS = {"exporte": "exported", "export_incomplet": "export_incomplete", "refuse": "rejected",
           "echec": "failed", "interrompu": "interrupted", "en_pause": "awaiting_review"}
 SECRETS_ENV = {f["cle"] for f in [*FOURNISSEURS.values(), *PLATEFORMES.values()] if f.get("cle")}
@@ -138,8 +138,10 @@ class StudioService:
         self.config_values: dict[str, str] = {}
         for name in SECRETS_ENV | DISABLED_ENV:
             os.environ.pop(name, None)
-        # Diagrammes natifs vérifiés sur une copie dans Capella 7.0.1 sur ce Mac.
-        os.environ["CAPELLA_DIAGRAMMES"] = "1"
+        # Diagrammes natifs Sirius/GMF ([SAB], [SDFB]) désactivés pour les nouveaux exports : fonction expérimentale,
+        # recette D1-D8 de docs/verification_capella.md §6 incomplète (D5 encore KO avec le thème sombre de Capella
+        # au 30/11). Les vues SVG/PNG, la section 4.3 de la spécification et la vue du modèle restent produites.
+        os.environ["CAPELLA_DIAGRAMMES"] = "0"
         os.environ["CAPELLA_OUVRIR"] = "0"
         # Lecture d'un format env restreint, sans interpolation ni chargement du .env du dépôt.
         if self.config_file.exists():
