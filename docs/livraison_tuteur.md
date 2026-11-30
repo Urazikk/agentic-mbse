@@ -124,8 +124,8 @@ Idéalement **avant le 07/12**, pour que nous puissions en tenir compte avant la
 
 Dans le dossier du projet, lancez `.venv\Scripts\python -m sf8.diagnostic` (Mac : `.venv/bin/python -m
 sf8.diagnostic`) et envoyez-nous sa sortie ; sa première ligne donne la version (« Agentic MBSE 1.0.0 »). Voir
-aussi la fiche, section « En cas de problème », et le README, « Problèmes fréquents ». Contact : Simon Gallais
-(installation), **[adresse e-mail à compléter avant l'envoi]**.
+aussi la fiche, section « En cas de problème », et le README, « Problèmes fréquents ». Pour toute question,
+répondez simplement au message qui accompagne cette livraison.
 
 Merci pour votre temps et pour ce sujet.
 
