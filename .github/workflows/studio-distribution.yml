@@ -9,7 +9,7 @@ on:
         default: false
   push:
     branches: [feat/studio-v2-plug-and-play]
-    paths: ["studio/**", "requirements*.txt", "constraints.txt", ".github/workflows/studio-distribution.yml"]
+    paths: ["studio/**", "tests/**", "requirements*.txt", "constraints.txt", ".github/workflows/studio-distribution.yml"]
 
 permissions:
   contents: read
