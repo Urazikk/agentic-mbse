@@ -79,7 +79,7 @@ Workspace : un chemin court (`C:\Users\<nom>\capella-workspace-70`). Avec un che
 Faire une capture de l'écran après l'étape 4 et des points 2, 7 et 8, les ranger dans `docs/captures/capella/`,
 et noter le résultat de chaque ligne de la grille dans la PR ou le compte rendu d'étape.
 
-## 6. Diagrammes écrits par l'export (essai `CAPELLA_DIAGRAMMES=1`, recette du 21/11 : 6 points OK, D4 et D5 corrigés le 28/11, à revérifier)
+## 6. Diagrammes écrits par l'export (essai `CAPELLA_DIAGRAMMES=1`, recette du 21/11 : 6 points OK ; D4 vérifié le 29/11, D5 KO en thème sombre le 30/11)
 
 Contexte et choix techniques : `docs/diagrammes_capella.md`. Tant que ces 8 points ne sont pas OK, l'essai reste
 désactivé par défaut (critère 1 : le modèle doit se rouvrir sans erreur). Compter 15 minutes, sous Windows.
@@ -116,6 +116,12 @@ Résultat du 21/11 (recette Windows, Capella 7.0.1) : D1, D2, D3, D6, D7 et D8 O
   (3,7:1 sur le bas du dégradé du Système) au vert foncé 0,60,30 (5,8:1 au pire, 10,9:1 sur une fonction), déclaré
   dans les `customFeatures` du style pour qu'un rafraîchissement Sirius ne remette pas la couleur du mapping. Traits
   et bords gardent le vert de Capella.
+
+Recette des 29 et 30/11 (Windows, Capella 7.0.1, thème sombre) : D4 OK sur le drone, sans chevauchement, y compris
+après F5 ; déplacement d'une fonction (D6) et copie IFE non revérifiés. D5 toujours KO : noms d'échanges presque
+illisibles sur le fond sombre, même après F5 (le vert foncé 0,60,30 a été choisi pour un fond clair). Les
+diagrammes restent désactivés par défaut. Une copie AIDA S2 avec `gemini-lite` est validée par Capella (0 erreur,
+61 avertissements).
 
 À revérifier dans Capella (D4, D5), avec la copie du drone et, si possible, une copie IFE (`cas/references/ife_sa.json`
 exporté vers le modèle vide) : noms à côté de leur trait et non superposés à l'ouverture, puis après **F5** (Refresh)

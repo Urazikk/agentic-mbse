@@ -36,7 +36,7 @@ ci-dessous.
   sur un vrai Mac.
 - Diagrammes Capella natifs en essai, désactivés par défaut ; projet lié à une bibliothèque Capella non pris en
   charge.
-- La dictée part chez Mistral, même avec un LLM local.
+- La dictée part chez Mistral, même avec un LLM local, et demande une clé Mistral facturée.
 
 Liste complète et chiffres de référence : [`docs/notes_version_1.0.md`](docs/notes_version_1.0.md).
 
@@ -311,7 +311,7 @@ affiche `SF7 : alerte : ... risque de troncature`. Prévoir assez de mémoire po
 ## Rapport d'usage
 
 Pour renvoyer à l'équipe des mesures sur vos analyses (durées, corrections, anomalies, validation Capella) sans
-aucun contenu : barre latérale de l'interface, « Rapport d'usage pour l'équipe », ou
+aucun contenu par défaut (texte des demandes de correction seulement sur option) : barre latérale de l'interface, « Rapport d'usage pour l'équipe », ou
 
 ```bash
 python -m sf8.rapport_usage            # écrit sorties/rapport_usage_<date>.json (à renvoyer) et .md

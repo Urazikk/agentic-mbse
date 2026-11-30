@@ -118,7 +118,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   calqué sur le modèle test7_0 de capellambse, mappings de `context.odesign`), remplacés à chaque export ; défaut
   détecté par `controler()` = `.aird` restauré, export valable sans diagramme. Recette Windows du 21/11 dans Capella
   7.0.1 (`docs/verification_capella.md` section 6) : 6 points sur 8 OK, réserves D4 (noms d'échanges superposés) et
-  D5 (contraste) corrigées le 28/11, à revérifier dans Capella avant de l'activer par défaut. 28/11 : nom de chaque
+  D5 (contraste) corrigées le 28/11 ; recette des 29-30/11 : D4 OK (après F5), D5 encore KO avec le thème sombre de
+  Capella (vert foncé illisible sur fond sombre) : diagrammes laissés désactivés par défaut. 28/11 : nom de chaque
   échange posé à une place libre (`disposition.etiquettes`, partagée avec les images : candidats le long du trajet,
   retenu celui qui recouvre le moins fonctions, ports, autres noms et son propre trait, puis le moins traversé) et
   écrit en position GMF du nœud 6001 (`decalage_etiquette` : écart au point à mi-longueur du trajet, dans le repère
@@ -282,7 +283,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   boutons « Valider et exporter » (= « ok ») et « Demander une correction » (commentaire obligatoire = refus commenté),
   raccourcis du chat qui reste utilisable (clés `valider-|corriger-|envoyer-<run>-<n° de bulle>`) ; dictée vocale (`interface/voix.py` : micro de `st.chat_input(accept_audio=True)`, transcription Voxtral de
   Mistral avec la même clé, quel que soit le LLM choisi (avec un LLM non Mistral ou « faux », la barre latérale le
-  rappelle, 28/11), une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
+  rappelle, 28/11 ; sans clé Mistral, aucun micro et la barre latérale dit « Pas de micro », 30/11), une phrase par ligne pour que des exigences dictées donnent S2 ; une dictée n'est
   jamais envoyée directement : la transcription revient dans la zone de saisie (`voix.depouiller`, clé `saisie`)
   pour être relue, corrigée ou complétée, puis envoyée par Entrée ; `.env` relu à chaque interaction) ; dépôt d'un document
   (`interface/document.py` : trombone de `st.chat_input(accept_file="multiple")`, PDF via pypdf, Word .docx via
@@ -402,7 +403,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (467 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (468 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

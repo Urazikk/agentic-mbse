@@ -109,8 +109,9 @@ def tableau(entetes, lignes, largeurs):
 titre("Agentic MBSE 1.0.0 : questionnaire de retour", 16)
 d.add_paragraph("Merci de répondre après vos essais (10 à 15 minutes), dans ce fichier Word. Questions notées : une "
                 "case par ligne, 1 = pas du tout, 5 = tout à fait, « non essayé » si vous n'avez pas utilisé la "
-                "fonction. Joignez-y si possible le rapport d'usage (fichier rapport_usage_agentic_mbse.json) : il "
-                "donne les durées et les corrections mesurées par l'outil, ce questionnaire donne votre avis.")
+                "fonction. Joignez-y si possible le rapport d'usage (fichier rapport_usage_agentic_mbse_<date>.json, sans "
+                "contenu par défaut) : il donne les durées et les corrections mesurées par l'outil, ce questionnaire "
+                "donne votre avis.")
 titre("Votre profil")
 for ligne in ["Années d'expérience en ingénierie système : ......",
               "Pratique de Capella / ARCADIA :   ☐ quotidienne   ☐ régulière   ☐ occasionnelle",

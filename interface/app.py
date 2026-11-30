@@ -583,6 +583,9 @@ with st.sidebar:
         # la transcription (Voxtral) part chez Mistral quel que soit le LLM choisi : à dire avec un LLM local
         st.caption(":material/mic: La dictée est transcrite par Mistral (Voxtral) : le son quitte ce poste, même "
                    "avec ce LLM. Pour des données internes, tapez plutôt que de dicter.")
+    elif not voix.disponible() and llm != "faux":   # recette du 30/11 : avec Gemini seul, le micro disparaissait
+        st.caption(":material/mic_off: Pas de micro : la dictée passe par Mistral et demande une clé Mistral facturée "
+                   "(MISTRAL_API_KEY), en plus de celle de ce LLM.")
     utilisation_llm(llm)
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")

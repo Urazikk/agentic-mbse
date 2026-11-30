@@ -127,3 +127,20 @@ def test_dictee_signalee_avec_un_llm_local(tmp_path, monkeypatch):
     assert dictee()
     at.sidebar.selectbox(key="llm").set_value("codestral").run()
     assert not dictee()
+
+
+def test_dictee_absente_expliquee_avec_gemini_seul(tmp_path, monkeypatch):
+    """Recette du 30/11 : avec une clé Gemini seule (LLM par défaut), le micro n'apparaît pas, sans explication. La
+    barre latérale dit pourquoi ; rien avec le LLM « faux »."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    from interface import cle_api
+    monkeypatch.setattr(cle_api, "ENV", tmp_path / ".env")   # le .env d'un poste de développement est ignoré
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "cle-de-test")
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    sans_micro = lambda: any("Pas de micro" in c.value for c in at.sidebar.caption)   # noqa: E731
+    assert at.sidebar.selectbox(key="llm").value == "gemini-lite" and sans_micro() and not at.exception
+    at.sidebar.selectbox(key="llm").set_value("faux").run()
+    assert not sans_micro()

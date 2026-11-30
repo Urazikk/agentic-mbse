@@ -27,7 +27,8 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 
 - Rapport d'usage (barre latérale de l'interface, « Télécharger le rapport (JSON) » ; en secours
   `python -m sf8.rapport_usage`) : durées de travail des agents et de relecture par l'ingénieur, corrections,
-  anomalies restantes, validation Capella, sans aucun contenu.
+  anomalies restantes, validation Capella, sans aucun contenu par défaut (texte des demandes de correction seulement
+  si l'option est cochée).
 - Avertissement dans l'interface : avec un LLM distant, le texte saisi sort du poste ; LLM local conseillé pour
   des données internes.
 - Interface joignable depuis ce poste seulement (audit du 08/11), dépendances à jour des correctifs de sécurité
@@ -53,7 +54,8 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
   pause ».
 - Dictée : avec un LLM local (ou le LLM « faux »), l'interface rappelle que l'audio part chez Mistral.
 - Schémas (images de la spécification, et diagrammes natifs en essai) : noms d'échanges placés à côté de leur trait,
-  sans se recouvrir ni recouvrir une fonction ; contraste des libellés relevé (D4, D5, à revérifier dans Capella).
+  sans se recouvrir ni recouvrir une fonction (D4, vérifié dans Capella le 29/11) ; libellés en vert foncé (D5),
+  presque illisibles avec le thème sombre de Capella (30/11).
 
 ## Constaté en recette Windows
 
@@ -63,7 +65,7 @@ Version destinée au tuteur Thales, en recette sous Windows du 17 au 28/11/2026 
 | Clé API saisie et testée dans l'interface | OK | 17-28/11 |
 | S2, cahier AIDA déposé en PDF puis en Word | 27 exigences sur 27 | après le 25/11 |
 | Validation par les règles de Capella 7.0.1, avec et sans diagrammes | 0 erreur, 38 avertissements | 24/11 |
-| Diagrammes natifs (essai) : points de vérification D1 à D8 | 6 sur 8 (D4 libellés superposés, D5 contraste) | 17-28/11 |
+| Diagrammes natifs (essai) : points de vérification D1 à D8 | D4 vérifié après correction ; D5 KO en thème sombre | 21-30/11 |
 | S3, projet IFE déposé | aucun doublon de nom, aucune erreur Capella nouvelle | 28/11 |
 | Import direct dans un projet | sauvegarde créée, messages et marche à suivre corrects | 17-28/11 |
 
@@ -103,11 +105,13 @@ Avec `codestral` (Mistral, sur l'ancienne offre gratuite), avant la 1.0.0 (06/10
   vrai Mac.
 - Import direct : le projet doit être fermé dans Capella pendant l'écriture, puis rechargé à la main.
 - Projet lié à une bibliothèque Capella : refusé avec un message clair, pas encore pris en charge.
-- Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`) : D4 et D5 corrigés le
-  28/11 (noms d'échanges à côté de leur trait, sans recouvrement ; vert plus foncé), à revérifier dans Capella.
+- Diagrammes Capella natifs en essai, désactivés par défaut (`CAPELLA_DIAGRAMMES=1`) : D4 vérifié le 29/11 (noms
+  d'échanges à côté de leur trait, sans recouvrement, y compris après F5) ; D5 encore KO le 30/11 : noms d'échanges
+  presque illisibles avec le thème sombre de Capella. Déplacement d'une fonction et copie IFE non revérifiés.
 - En S3, l'agent modifie parfois des éléments importés : signalé, jamais appliqué à l'export.
 - Dictée : l'audio part chez Mistral (transcription Voxtral) même avec le LLM local `ollama-qwen` ; l'interface le
-  rappelle sous le choix du LLM depuis le 28/11. Sans facturation Mistral activée, la dictée est indisponible (402).
+  rappelle sous le choix du LLM depuis le 28/11. Elle demande une clé Mistral facturée : sans clé Mistral (Gemini
+  seul), le micro n'apparaît pas et le panneau de gauche le dit ; avec une clé non facturée, message d'erreur 402.
 - LLM : l'offre gratuite « Experiment » de Mistral n'existe plus (constaté le 29/11, erreur 402
   `billing_no_api_budget_configured`) ; `codestral` demande d'activer la facturation à l'usage. `gemini-lite`
   (gratuit) le remplace par défaut depuis le 29/11 ; Google retire vite ses modèles (gemini-2.5-flash est déjà

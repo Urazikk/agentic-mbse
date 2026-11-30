@@ -80,7 +80,7 @@ découvrir l'outil avec des réponses enregistrées. Pour saisir la clé plus ta
   sauvegardé puis modifié ; suivez la marche à suivre affichée (F5, rouvrir le `.aird`, Validate Model).
 - **Historique** : panneau de gauche ; un clic rouvre une analyse, **Nouvelle analyse** en commence une autre ;
   renommer ou supprimer dans **Cette analyse**, ou corbeille au survol. Vidéo `capsule_historique.mp4`.
-- **Dictée** (micro) : l'audio part chez Mistral quel que soit le LLM choisi, même local : rien de confidentiel.
+- **Dictée** (micro) : seulement avec une clé Mistral facturée ; l'audio part chez Mistral : rien de confidentiel.
 - Vidéos (`docs/videos/`, tournées le 16/10, quelques boutons ont changé) : `agentic_mbse_presentation_musique.mp4`
   (présentation et démarrage, 1 min 42, avec musique), `capsule_cle_api.mp4` (clé API).
 

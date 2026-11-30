@@ -70,10 +70,11 @@ Sans clé, **Continuer sans clé (faux LLM)** permet de découvrir l'outil avec 
 Pour saisir la clé plus tard : panneau de gauche, **Configurer la clé API** (**Changer de clé** une fois une clé
 enregistrée).
 
-**Vos données.** Avec un LLM Mistral, ce que vous saisissez ou déposez part chez Mistral : aucune donnée
-confidentielle. Pour des données internes, choisir le LLM local `ollama-qwen` (README, « Modèles locaux (Ollama) »).
-La **dictée** (micro de la zone de saisie) est transcrite chez Mistral avec la même clé, quel que soit le LLM
-choisi, même local : ne rien dicter de confidentiel.
+**Vos données.** Avec un LLM en ligne (Gemini par défaut, Mistral ou Groq), ce que vous saisissez ou déposez part
+chez son fournisseur : aucune donnée confidentielle. Pour des données internes, choisir le LLM local `ollama-qwen`
+(README, « Modèles locaux (Ollama) »). La **dictée** (micro de la zone de saisie) est transcrite chez Mistral, quel
+que soit le LLM choisi, même local : elle demande une clé Mistral facturée, en plus de celle du LLM (sans elle, le
+micro n'apparaît pas et le panneau de gauche le dit). Ne rien dicter de confidentiel.
 
 ## 4. Lancer une première analyse
 

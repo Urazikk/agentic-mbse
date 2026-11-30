@@ -28,8 +28,9 @@ Ce que nous vous demandons :
   « Modèles locaux (Ollama) ») : le texte saisi ou déposé reste alors sur le poste, mais **ne dictez pas** : la
   dictée part chez Mistral même dans ce cas (l'interface le rappelle sous le choix du LLM). Nous n'avons pas mesuré la
   qualité des propositions avec ce modèle local.
-- Le rapport d'usage que nous vous demandons (section 4) ne contient aucun contenu : seulement des durées, des
-  compteurs et des codes d'anomalie.
+- Le rapport d'usage que nous vous demandons (section 4) ne contient, par défaut, aucun contenu : seulement des
+  durées, des compteurs et des codes d'anomalie. Le texte de vos demandes de correction n'y figure que si vous cochez
+  l'option correspondante.
 
 ## 2. Démarrer (environ 15 minutes)
 
@@ -112,10 +113,10 @@ Idéalement **avant le 07/12**, pour que nous puissions en tenir compte avant la
 - Un projet lié à une bibliothèque Capella (autre projet du workspace) n'est pas encore pris en charge : l'outil le
   dit et n'écrit rien.
 - En S3, l'agent modifie parfois un élément importé : c'est signalé, et jamais appliqué à l'export.
-- Les diagrammes Capella natifs sont en essai et désactivés par défaut : 6 points de vérification sur 8 validés
-  dans Capella ; libellés superposés et contraste corrigés le 28/11, à revérifier dans Capella. Des schémas de la
-  SA sont fournis en images dans la spécification.
-- La dictée part chez Mistral, même avec le LLM local (section 1).
+- Les diagrammes Capella natifs sont en essai et restent désactivés par défaut. Plus aucun nom d'échange superposé
+  (vérifié dans Capella le 29/11, y compris après F5), mais ces noms sont presque illisibles avec le thème sombre de
+  Capella (30/11). Des schémas de la SA sont fournis en images dans la spécification.
+- La dictée passe toujours par Mistral : elle demande une clé Mistral facturée, en plus de la clé Gemini (section 1).
 - Mistral n'a plus d'offre gratuite ; les offres gratuites de Gemini et Groq ont un quota par jour qui peut bloquer
   jusqu'au lendemain. L'interface affiche la consommation du mois.
 
