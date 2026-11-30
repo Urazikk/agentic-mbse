@@ -1,4 +1,7 @@
-﻿#ifndef Payload
+﻿#if Ver < EncodeVer(7, 1, 1)
+  #error Inno Setup 7.1.1 ou plus est requis : Inno 6 ne gère pas les chemins Capella de plus de 260 caractères.
+#endif
+#ifndef Payload
   #error La variable Payload doit désigner le dossier Windows prêt à distribuer.
 #endif
 #ifndef Output

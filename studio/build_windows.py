@@ -48,7 +48,7 @@ def build(engine: Path, capella: Path, bootstrapper: Path, compiler: Path) -> Pa
     if not (capella / "capella.exe").is_file() or not list(capella.rglob("org.polarsys.capella.vp.requirements_*.jar")):
         raise ValueError("Capella Windows et Requirements doivent être présents avant le packaging.")
     if not bootstrapper.is_file() or not compiler.is_file():
-        raise ValueError("Le programme WebView2 vérifié et le compilateur Inno Setup sont requis.")
+        raise ValueError("Le programme WebView2 vérifié et le compilateur Inno Setup 7 sont requis.")
     # Contrôle Authenticode du bootstrapper avant de le redistribuer. Aucun script distant n'est exécuté.
     command, environment = verification_command(bootstrapper)
     subprocess.run(command, env=environment, check=True)

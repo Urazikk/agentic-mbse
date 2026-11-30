@@ -31,11 +31,33 @@ def data_root() -> Path:
     return Path(os.environ["LOCALAPPDATA"]) / "Atelier MBSE V2"
 
 
+def extended_path(path: str) -> str:
+    """Forme Win32 étendue (\\\\?\\) d'un chemin absolu : lettre de lecteur ou UNC, déjà étendu inchangé."""
+    if path.startswith("\\\\?\\"):
+        return path
+    normalized = ntpath.normpath(path)
+    drive = ntpath.splitdrive(normalized)[0]
+    if drive.startswith("\\\\") and ntpath.isabs(normalized):
+        return "\\\\?\\UNC\\" + normalized[2:]
+    if len(drive) == 2 and drive[1] == ":" and ntpath.isabs(normalized):
+        return "\\\\?\\" + normalized
+    raise ValueError(f"Chemin absolu attendu : {path}")
+
+
+def file_operations_path(path: Path) -> Path:
+    """Chemin pour les seules opérations fichiers : Capella dépasse MAX_PATH (260) sans LongPathsEnabled.
+    Jamais transmis au moteur ni enregistré ; inchangé hors Windows."""
+    if sys.platform != "win32":
+        return path
+    return Path(extended_path(os.path.abspath(path)))
+
+
 def prepare_tools(included: Path, root: Path) -> None:
     """Installation atomique des seuls outils livrés ; ne remplace jamais un workspace ou une clé."""
     root.mkdir(parents=True, exist_ok=True)
-    tools = root / "Outils"
+    tools = file_operations_path(root / "Outils")
     tools.mkdir(exist_ok=True)
+    included = file_operations_path(included)
     if not included.is_dir():
         return
     for source in included.iterdir():

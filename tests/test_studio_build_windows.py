@@ -23,3 +23,26 @@ def test_windows_powershell_does_not_inherit_powershell_7_modules(monkeypatch):
     assert command[0] == "powershell.exe"
     assert "-ExecutionPolicy" not in command
     assert not any(name.upper() == "PSMODULEPATH" for name in environment)
+
+
+PACKAGING = build_windows.ROOT / "studio/packaging"
+
+
+def test_script_refuses_inno_6_which_cannot_write_long_capella_paths():
+    # Échec réel en CI : Inno Setup 6 du runner s'arrêtait sur un fichier Capella de 269 caractères.
+    script = (PACKAGING / "atelier-windows.iss").read_text(encoding="utf-8-sig")
+    assert script.index("#if Ver < EncodeVer(7, 1, 1)") < script.index("[Setup]")
+    assert "PrivilegesRequired=lowest" in script
+
+
+def test_inno_7_is_pinned_verified_before_running_and_installed_without_admin():
+    preparation = (PACKAGING / "prepare_inno.ps1").read_text(encoding="utf-8")
+    assert "releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" in preparation
+    assert "8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0" in preparation
+    assert "14336568" in preparation and "Pyrsys B\\.V\\." in preparation
+    assert preparation.index("Get-AuthenticodeSignature") < preparation.index("Start-Process")
+    assert "'/CURRENTUSER'" in preparation
+    assert not any(mot in preparation for mot in ("LongPathsEnabled", "HKLM", "RunAs"))
+    workflow = (build_windows.ROOT / ".github/workflows/studio-distribution.yml").read_text(encoding="utf-8")
+    assert "Inno Setup 6" not in workflow and '--iscc "${{ steps.inno.outputs.iscc }}"' in workflow
+    assert "-lt 269" in workflow and "ATELIER_INSTALLE }}/Backend/AtelierEngine.exe" in workflow

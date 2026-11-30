@@ -50,24 +50,39 @@ jobs:
           ./studio/packaging/verify_microsoft.ps1 -Path build/MicrosoftEdgeWebview2Setup.exe
       - name: Embarquer Python et le moteur
         run: python -m studio.build_engine
+      - name: Installer Inno Setup 7.1.1 vérifié (utilisateur courant)
+        id: inno
+        shell: pwsh
+        run: |
+          $Compiler = ./studio/packaging/prepare_inno.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'Inno7') | Select-Object -Last 1
+          "iscc=$Compiler" >> $env:GITHUB_OUTPUT
       - name: Construire l'installeur avec ses raccourcis
+        run: python -m studio.build_windows --engine build/distribution/AtelierEngine --capella build/capella-windows --webview2 build/MicrosoftEdgeWebview2Setup.exe --iscc "${{ steps.inno.outputs.iscc }}"
+      - name: Installer le paquet dans un dossier au chemin long
         shell: pwsh
         run: |
-          $Compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-          if (-not (Test-Path $Compiler)) { throw 'Inno Setup manque sur le runner Windows.' }
-          python -m studio.build_windows --engine build/distribution/AtelierEngine --capella build/capella-windows --webview2 build/MicrosoftEdgeWebview2Setup.exe --iscc "$Compiler"
-      - name: Vérifier le paquet autonome sans clé API
-        run: python -m studio.packaging.smoke_engine "build/windows/Atelier MBSE/Backend/AtelierEngine.exe" --tools "build/windows/Atelier MBSE/Outils"
-      - name: Installer le paquet sur le runner
-        shell: pwsh
-        run: |
+          # Dossier utilisateur plus long que celui par défaut : des fichiers Capella dépassent alors 269 caractères.
+          $Dir = Join-Path $env:LOCALAPPDATA 'Programs\Atelier MBSE - controle des chemins longs Windows'
           $Package = Resolve-Path 'build/installers/Atelier-MBSE-Windows-x64-Setup.exe'
-          $Install = Start-Process $Package -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=build/installers/installation.log' -Wait -PassThru
+          $Install = Start-Process $Package -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=build/installers/installation.log',"/DIR=`"$Dir`"" -Wait -PassThru
           if ($Install.ExitCode -ne 0) { throw "Installation échouée : $($Install.ExitCode)" }
-          $Installed = Join-Path $env:LOCALAPPDATA 'Programs\Atelier MBSE\Atelier MBSE.exe'
-          if (-not (Test-Path $Installed)) { throw 'Application installée introuvable.' }
-          $Desktop = [Environment]::GetFolderPath('Desktop')
-          if (-not (Test-Path (Join-Path $Desktop 'Atelier MBSE.lnk'))) { throw 'Raccourci Bureau absent.' }
+          $Exe = Join-Path $Dir 'Atelier MBSE.exe'
+          if (-not (Test-Path -LiteralPath $Exe)) { throw 'Application installée introuvable.' }
+          $Installes = Get-ChildItem -LiteralPath $Dir -Recurse -File | Where-Object {
+            -not ($_.DirectoryName -eq $Dir -and $_.Name -match '^unins\d+\.(exe|dat|msg)$')
+          }
+          $Attendus = Get-ChildItem -LiteralPath 'build/windows/Atelier MBSE' -Recurse -File
+          if ($Installes.Count -ne $Attendus.Count) { throw "Fichiers installés : $($Installes.Count) sur $($Attendus.Count)." }
+          $Plus = ($Installes | ForEach-Object { $_.FullName.Length } | Measure-Object -Maximum).Maximum
+          if ($Plus -lt 269) { throw "Chemin installé le plus long : $Plus caractères, le contrôle n'atteint pas 269." }
+          Write-Output "Chemin installé le plus long : $Plus caractères, $($Installes.Count) fichiers."
+          $Raccourci = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Atelier MBSE.lnk'
+          if (-not (Test-Path -LiteralPath $Raccourci)) { throw 'Raccourci Bureau absent.' }
+          $Cible = (New-Object -ComObject WScript.Shell).CreateShortcut($Raccourci).TargetPath
+          if ($Cible -ne $Exe) { throw "Le raccourci Bureau vise $Cible au lieu de $Exe." }
+          "ATELIER_INSTALLE=$Dir" >> $env:GITHUB_ENV
+      - name: Vérifier le moteur installé et Capella installé sans clé API
+        run: python -m studio.packaging.smoke_engine "${{ env.ATELIER_INSTALLE }}/Backend/AtelierEngine.exe" --tools "${{ env.ATELIER_INSTALLE }}/Outils"
       - name: Calculer l'empreinte de l'installeur
         shell: pwsh
         run: Get-FileHash 'build/installers/*Setup.exe' -Algorithm SHA256 | Format-List | Out-File build/installers/SHA256.txt

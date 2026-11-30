@@ -61,6 +61,57 @@ def test_partial_tools_copy_never_becomes_a_valid_installation(tmp_path, monkeyp
     assert not list((root / "Outils").iterdir())
 
 
+@pytest.mark.parametrize("path, expected", [
+    ("C:\\Users\\a\\..\\Atelier MBSE V2\\Outils", "\\\\?\\C:\\Users\\Atelier MBSE V2\\Outils"),
+    ("d:/Outils/./Capella", "\\\\?\\d:\\Outils\\Capella"),
+    ("\\\\serveur\\partage\\x\\..\\Outils", "\\\\?\\UNC\\serveur\\partage\\Outils"),
+    ("\\\\?\\C:\\deja\\..\\etendu", "\\\\?\\C:\\deja\\..\\etendu"),
+    ("\\\\?\\UNC\\serveur\\partage\\Outils", "\\\\?\\UNC\\serveur\\partage\\Outils")])
+def test_windows_extended_paths_for_drive_letters_and_unc(path, expected):
+    assert windows_launcher.extended_path(path) == expected
+
+
+@pytest.mark.parametrize("path", ["Outils\\Capella", "\\sans\\lecteur", "C:relatif"])
+def test_windows_extended_paths_refuse_relative_paths(path):
+    with pytest.raises(ValueError, match="Chemin absolu"):
+        windows_launcher.extended_path(path)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="MAX_PATH réel seulement sous Windows")
+def test_windows_tools_copy_beyond_max_path_with_resume_and_cleanup(tmp_path, monkeypatch):
+    included, root = tmp_path / "included", tmp_path / "user"
+    deep = "/".join(["plugins_org.polarsys.capella.core.sirius.analysis_7.0.1"] * 6)
+    extended = windows_launcher.file_operations_path
+    source = extended(included / "Capella" / deep)
+    source.mkdir(parents=True)
+    (source / "plugin.jar").write_text("jar")
+    assert len(str(root / "Outils/Capella" / deep / "plugin.jar")) > 260
+    leftover = extended(root / "Outils/.installation-Capella" / deep)
+    leftover.mkdir(parents=True)
+    (leftover / "partial").write_text("interrupted")
+    original_copy = windows_launcher.shutil.copytree
+
+    def broken_copy(source, destination):
+        # copytree se rappelle récursivement : le patch simule seulement l’échec de la copie extérieure.
+        monkeypatch.setattr(windows_launcher.shutil, "copytree", original_copy)
+        original_copy(source, destination)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(windows_launcher.shutil, "copytree", broken_copy)
+    with pytest.raises(OSError, match="disk full"):
+        prepare_tools(included, root)
+    assert not list((root / "Outils").iterdir())
+    monkeypatch.setattr(windows_launcher.shutil, "copytree", original_copy)
+    prepare_tools(included, root)
+    copied = extended(root / "Outils/Capella" / deep / "plugin.jar")
+    assert copied.read_text() == "jar"
+    copied.write_text("user version")
+    prepare_tools(included, root)
+    assert copied.read_text() == "user version"
+    assert [path.name for path in (root / "Outils").iterdir()] == ["Capella"]
+    assert inherited_environment(root)["PFE_MBSE_ROOT"] == str(root)
+
+
 @pytest.mark.parametrize("name", ["../escape", "/absolute", "C:/Windows/escape", "dir\\escape"])
 def test_archive_paths_are_validated_before_any_extraction(tmp_path, name):
     archive = tmp_path / "tools.zip"
