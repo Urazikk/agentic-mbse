@@ -47,6 +47,18 @@ tokens. Une clé enregistrée n’est pas présentée comme une connexion vérif
 Les clés sont conservées localement, jamais retournées à l’interface ni incluses
 dans les archives de diffusion. Aucun compte ou crédit n’est fourni avec l’app.
 
+## Consignes des agents
+
+L’écran **Agents** donne accès au contexte de l’agent SA, de l’agent Exigences
+et de l’agent documentaire. Les boutons et les commandes `/aide`, `/sa`,
+`/exigences`, `/documentaire` offrent les mêmes actions. L’ajout d’une consigne
+et sa réinitialisation restent séparés de l’analyse et de son approbation.
+
+Les consignes sont communes à cette V2 et appliquées aux nouvelles analyses
+et aux prochaines reprises. Elles ne modifient pas les propositions déjà calculées.
+Leur effet n’est pas mesuré automatiquement par le benchmark. Une portée limitée
+à une seule session n’est pas encore proposée.
+
 ## Distribution en quelques actions
 
 - **Mac** : ouvrir le DMG correspondant à l’architecture, glisser Atelier MBSE
@@ -104,7 +116,7 @@ de son serveur ; les fichiers sont publiés sans écraser un export existant.
 
 ## Recette du 30 novembre 2026
 
-- 516 tests Python et Ruff passent sur Mac ; les tests de fabrication supplémentaires
+- 529 tests Python et Ruff passent sur Mac ; les tests de fabrication supplémentaires
   sont suivis dans le workflow de distribution Windows.
 - Parcours de démonstration testé dans le navigateur et fenêtre native affichée.
 - Bundle final démarré hors dépôt avec un environnement minimal ; exports Word,

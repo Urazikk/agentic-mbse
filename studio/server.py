@@ -10,7 +10,7 @@ from email.parser import BytesParser
 from email.policy import default
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from studio import VERSION
 from studio.service import APIError, StudioService
@@ -160,6 +160,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     return self._json(service.test_connection(data))
                 if parts == ["api", "sessions"]:
                     return self._json(service.create_session(data), 202)
+                if parts == ["api", "commands"]:
+                    return self._json(service.command(data))
                 if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "capella":
                     return self._json(service.validate_capella(parts[2], data), 202)
                 if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in {"decision", "resume"}:
@@ -170,6 +172,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                                        "data_root": str(service.base.resolve())})
                 if parts == ["api", "config"]:
                     return self._json(service.config())
+                if parts == ["api", "agents"]:
+                    query = parse_qs(urlsplit(self.path).query)
+                    if set(query) - {"session_id"} or len(query.get("session_id", [])) > 1:
+                        raise APIError(400, "invalid_fields", "Seul le paramètre session_id est accepté.")
+                    return self._json(service.agents(query.get("session_id", [None])[0]))
                 if parts == ["api", "sessions"]:
                     return self._json(service.list_sessions())
                 if len(parts) == 3 and parts[:2] == ["api", "sessions"]:

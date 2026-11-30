@@ -22,6 +22,7 @@ const state = {
   dernierEnvoi: null,
   envoi: false,
   stopPoll: null,
+  agentsUi: { data: null, onglet: null, brouillons: {}, commande: '', resultat: null },
 };
 let navToken = 0;
 const vue = document.getElementById('vue');
@@ -346,6 +347,8 @@ const api = {
   decision: (id, corps) => requete('POST', `/api/sessions/${enc(id)}/decision`, corps),
   capella: (id, revision) => requete('POST', `/api/sessions/${enc(id)}/capella`, { revision, open: true }),
   reprendre: (id, revision) => requete('POST', `/api/sessions/${enc(id)}/resume`, { revision }),
+  agents: () => requete('GET', '/api/agents'),
+  commande: (corps) => requete('POST', '/api/commands', corps),
 };
 
 async function chargerConfig() {
@@ -616,6 +619,12 @@ function parseRoute() {
   if (parts[0] === 'preparation' && parts[1]) return { nom: 'preparation', jobId: parts[1] };
   if (parts[0] === 'analyse' && parts[1]) return { nom: 'analyse', id: parts[1], etape: ONGLETS.includes(parts[2]) ? parts[2] : null };
   if (parts[0] === 'reglages') return { nom: 'reglages' };
+  if (parts[0] === 'agents') {
+    // #/agents?analyse=<id> : écran ouvert depuis une analyse.
+    let sessionId = null;
+    try { sessionId = new URLSearchParams(brut.split('?')[1] || '').get('analyse'); } catch { sessionId = null; }
+    return { nom: 'agents', sessionId: sessionId || null };
+  }
   return { nom: 'introuvable' };
 }
 
@@ -655,7 +664,7 @@ function suivre(fn, { delai = POLL_MS, surErreur } = {}) {
 }
 
 function majNav(r) {
-  const section = r.nom === 'reglages' ? 'reglages' : 'analyses';
+  const section = r.nom === 'reglages' || r.nom === 'agents' ? r.nom : 'analyses';
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -686,6 +695,7 @@ function render() {
     case 'preparation': vuePreparation(r.jobId); break;
     case 'analyse': vueAnalyse(r); break;
     case 'reglages': vueReglages(); break;
+    case 'agents': vueAgents(r); break;
     default:
       titreDocument('Page introuvable');
       vue.append(lienRetour(), h('h1', { class: 'titre-page' }, 'Page introuvable'),
@@ -1342,7 +1352,9 @@ function renderAnalyse() {
       h('div', { class: 'analyse-tete-texte' },
         h('div', { class: 'analyse-tete-ligne' }, h('h1', { class: 'titre-page' }, titre), badgeStatut(sess)),
         meta && h('p', { class: 'analyse-meta' }, meta)),
-      m && (m.fonctions || []).length ? h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: ouvrirModele }, icone('modele'), 'Voir le modèle') : null),
+      h('div', { class: 'analyse-tete-actions' },
+        h('a', { class: 'bouton bouton-discret', href: `#/agents?analyse=${enc(state.sessionId)}` }, 'Consignes des agents'),
+        m && (m.fonctions || []).length ? h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: ouvrirModele }, icone('modele'), 'Voir le modèle') : null)),
     noticeDemo(sess),
     banniereStatut(sess),
     h('div', { id: 'progression', class: 'zone-progression', hidden: true }),
@@ -2670,6 +2682,616 @@ function sectionAPropos() {
     h('p', { class: 'muet' }, [c.app || 'Atelier MBSE', c.version ? `version ${c.version}` : null].filter(Boolean).join(' · ')));
 }
 
+/* ---------- Agents ---------- */
+
+const CONSIGNE_MIN = 5;
+const CONSIGNE_MAX = 2000;
+const POLL_AGENTS_MS = 5000;
+
+const TITRES_ACTION = {
+  help: 'Aide des commandes',
+  add: 'Consigne ajoutée',
+  reset: 'Consignes réinitialisées',
+  unknown: 'Commande non reconnue',
+};
+
+const SYNTAXE_COMMANDES = 'Commandes : /aide, /sa, /exigences, /documentaire, /<agent> ajoute : <consigne>, /<agent> reinitialiser.';
+
+function idSur(v) {
+  return String(v).replace(/[^\w-]/g, '_');
+}
+
+function sectionsDe(v) {
+  return (Array.isArray(v) ? v : [])
+    .filter((x) => x && typeof x === 'object' && (x.title || x.text))
+    .map((x) => ({ titre: texte(x.title) || 'Section', texte: texte(x.text) }));
+}
+
+function listeAgents(d) {
+  return (Array.isArray(d?.agents) ? d.agents : [])
+    .filter((a) => a && a.id != null && String(a.id).trim())
+    .map((a) => ({
+      id: String(a.id),
+      nom: texte(a.label) || `/${a.id}`,
+      role: texte(a.role),
+      consignes: (Array.isArray(a.instructions) ? a.instructions : []).map(texte).filter((x) => x.trim()),
+      texte: texte(a.text),
+      sections: sectionsDe(a.sections),
+    }));
+}
+
+/* Lecture locale d'une commande, pour la confirmation et l'envoi de la révision ; le backend reste seul juge. */
+function lireCommande(brut) {
+  const m = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(brut.trim());
+  if (!m) return null;
+  const reste = (m[2] || '').trim();
+  const ajout = /^ajoute[rz]?\b\s*:?\s*([\s\S]*)$/i.exec(reste);
+  return {
+    agent: m[1].toLowerCase(),
+    modifie: reste.length > 0,
+    reinit: /^r[ée]initiali[sz]er\b/i.test(reste),
+    ajout: ajout ? ajout[1].trim() : null,
+  };
+}
+
+function normaliserConsigne(t) {
+  return String(t).replace(/\s+/g, ' ').trim();
+}
+
+function resultatDe(rep, commande) {
+  return {
+    command: texte(rep?.command) || commande,
+    action: String(rep?.action || ''),
+    agent: rep?.agent != null ? String(rep.agent) : null,
+    changed: rep?.changed,
+    text: texte(rep?.text),
+    sections: sectionsDe(rep?.sections),
+  };
+}
+
+function blocTexte(t, libelle) {
+  return h('div', { class: 'agent-texte texte-long', tabindex: '0', role: 'region', 'aria-label': libelle }, t);
+}
+
+function depliantsContexte(sections, texteBrut, libelle) {
+  if (sections.length) {
+    return sections.map((x) => h('details', { class: 'accordeon accordeon-compact' },
+      h('summary', null, x.titre),
+      x.texte ? blocTexte(x.texte, x.titre) : h('p', { class: 'muet' }, 'Section vide.')));
+  }
+  if (texteBrut) {
+    return h('details', { class: 'accordeon accordeon-compact' }, h('summary', null, libelle), blocTexte(texteBrut, libelle));
+  }
+  return null;
+}
+
+async function vueAgents(r) {
+  titreDocument('Agents');
+  const jeton = navToken;
+  const ui = state.agentsUi;
+  const sid = r.sessionId;
+  ui.resultat = null;
+  const corps = h('div', { class: 'agents' }, chargement('Chargement des agents…'));
+  vue.append(
+    sid ? h('a', { class: 'retour', href: `#/analyse/${enc(sid)}` }, icone('retour'), 'Retour à l’analyse') : lienRetour(),
+    h('header', { class: 'page-tete page-tete-simple' },
+      h('div', { class: 'page-tete-texte' },
+        h('h1', { class: 'titre-page' }, 'Agents'),
+        h('p', { class: 'sous-titre' }, 'Trois agents IA préparent chaque proposition : l’agent SA construit l’analyse système, l’agent Exigences relie les exigences aux fonctions, l’agent documentaire rédige la spécification. Consultez leur rôle et leur contexte, et ajoutez-leur des consignes si besoin.'))),
+    corps);
+  focusTitre();
+
+  const vivant = () => jeton === navToken;
+  const agents = () => listeAgents(ui.data);
+  const occupe = () => !!ui.data?.busy;
+  let enSuivi = false;
+
+  /* Repeint la page en gardant le focus et les brouillons (conservés dans ui). */
+  const peindre = () => {
+    if (!vivant()) return;
+    const actif = document.activeElement;
+    const idFocus = actif && corps.contains(actif) && actif.id ? actif.id : null;
+    const liste = agents();
+    if (!liste.some((a) => a.id === ui.onglet)) ui.onglet = liste[0]?.id ?? null;
+    const courant = liste.find((a) => a.id === ui.onglet) || null;
+    remplacer(corps,
+      noteAnalyse(),
+      portee(),
+      occupe() && banniereOccupe(),
+      courant
+        ? [ongletsAgents(liste), panneauAgent(courant)]
+        : etatSimple('Aucun agent n’est déclaré', 'L’application n’a transmis aucun agent. Actualisez ; si le problème persiste, redémarrez l’atelier.', boutonActualiser()),
+      sectionCommandes(liste, courant));
+    majResultat();
+    if (idFocus) document.getElementById(idFocus)?.focus({ preventScroll: true });
+  };
+
+  /* Ne repeint que si les consignes ou l'état occupé ont changé, sauf demande explicite. */
+  const appliquer = (d, forcer) => {
+    const avant = ui.data;
+    ui.data = d && typeof d === 'object' ? d : {};
+    const change = !avant || avant.revision !== ui.data.revision || !!avant.busy !== !!ui.data.busy;
+    if (avant?.busy && !ui.data.busy) annoncer('Le calcul est terminé : les consignes peuvent de nouveau être modifiées.');
+    if (forcer || change) peindre();
+  };
+
+  const surveiller = () => {
+    if (!occupe()) {
+      if (enSuivi) { arreterSuivi(); enSuivi = false; }
+      return;
+    }
+    if (enSuivi) return;
+    enSuivi = true;
+    suivre(async (actifSuivi) => {
+      const d = await api.agents();
+      if (!actifSuivi()) return false;
+      appliquer(d, false);
+      if (!d?.busy) { enSuivi = false; return false; }
+      return true;
+    }, { delai: POLL_AGENTS_MS, surErreur: (e, n) => { if (n >= 5) { enSuivi = false; return false; } return true; } });
+  };
+
+  const recharger = async () => {
+    try {
+      const d = await api.agents();
+      if (!vivant()) return;
+      appliquer(d, true);
+      surveiller();
+    } catch (e) {
+      if (vivant()) notifier(e.message, 'erreur');
+    }
+  };
+
+  const recevoir = async (rep) => {
+    if (rep && Array.isArray(rep.agents)) {
+      appliquer(rep, true);
+      surveiller();
+    } else {
+      await recharger();
+    }
+  };
+
+  /* 409 : rien n'est renvoyé automatiquement, la version actuelle est rechargée. */
+  const conflit = async () => {
+    notifier('Les consignes ont changé depuis l’affichage de cette page, ou un calcul a démarré. La version actuelle vient d’être rechargée et rien n’a été renvoyé : vérifiez-la, puis renouvelez votre demande si elle est toujours utile.', 'ambre');
+    await recharger();
+  };
+
+  const envoyer = (command, modifie) => {
+    const corpsReq = { command };
+    if (sid) corpsReq.session_id = sid;
+    if (modifie && ui.data?.revision != null) corpsReq.revision = ui.data.revision;
+    return api.commande(corpsReq);
+  };
+
+  const nomDe = (agentId) => {
+    const a = agents().find((x) => x.id === agentId);
+    return a ? `« ${a.nom} »` : `/${agentId}`;
+  };
+
+  const notifierModification = (rep, action, agentId) => {
+    if (rep?.changed === false) {
+      notifier(texte(rep.text) || 'Aucune modification n’a été enregistrée.', 'ambre');
+    } else if (action === 'reset') {
+      notifier(`Consignes de ${nomDe(agentId)} réinitialisées. Les consignes par défaut s’appliqueront aux nouvelles analyses et aux prochaines reprises.`, 'succes');
+    } else {
+      notifier(`Consigne ajoutée à ${nomDe(agentId)}. Elle s’appliquera aux nouvelles analyses et aux prochaines reprises ; son effet n’est pas mesuré par le benchmark.`, 'succes');
+    }
+  };
+
+  /* Commande de lecture (raccourci, champ) ou d'ajout saisie dans le champ. */
+  const executerCommande = async (commande, modifie, declencheur, depuisChamp) => {
+    if (state.envoi) return;
+    state.envoi = true;
+    occuper(declencheur, modifie ? 'Envoi…' : 'Lecture…');
+    try {
+      const rep = await envoyer(commande, modifie);
+      if (!vivant()) return;
+      ui.resultat = resultatDe(rep, commande);
+      if (depuisChamp) ui.commande = '';
+      state.envoi = false;
+      liberer(declencheur);
+      const action = ui.resultat.action;
+      if ((action === 'add' || action === 'reset') && rep?.changed !== false) {
+        await recevoir(rep);
+        notifierModification(rep, action, ui.resultat.agent);
+      } else {
+        if (rep && Array.isArray(rep.agents)) appliquer(rep, false);
+        if (action === 'add' || action === 'reset') notifierModification(rep, action, ui.resultat.agent);
+      }
+      if (!vivant()) return;
+      const champ = document.getElementById('commande-agents');
+      if (champ && depuisChamp) champ.value = '';
+      majResultat(true);
+    } catch (err) {
+      if (!vivant()) return;
+      liberer(declencheur);
+      if (err.status === 409) {
+        state.envoi = false;
+        await conflit();
+        return;
+      }
+      ui.resultat = { erreur: err.message, command: commande, modifie };
+      majResultat(true);
+    } finally {
+      state.envoi = false;
+    }
+  };
+
+  const confirmerReinit = (agentId, declencheur, commande) => {
+    if (state.envoi) return;
+    if (occupe()) {
+      notifier('Une analyse est en cours de calcul : la réinitialisation sera possible à la fin du calcul.', 'ambre');
+      return;
+    }
+    const a = agents().find((x) => x.id === agentId) || null;
+    const nom = nomDe(agentId);
+    const n = a ? a.consignes.length : null;
+    const cmd = commande || `/${agentId} reinitialiser`;
+    const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
+    const confirmer = h('button', { type: 'submit', class: 'bouton bouton-danger' }, 'Réinitialiser');
+    const annuler = h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => dialogue.close() }, 'Annuler');
+    const idRetour = declencheur?.id || null;
+    const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'reinit-titre', 'aria-describedby': 'reinit-texte' },
+      h('form', { class: 'modale-corps', novalidate: true, onsubmit: async (e) => {
+        e.preventDefault();
+        if (state.envoi) return;
+        state.envoi = true;
+        annuler.disabled = true;
+        erreur.hidden = true;
+        occuper(confirmer, 'Réinitialisation…');
+        try {
+          const rep = await envoyer(cmd, true);
+          state.envoi = false;
+          dialogue.close();
+          if (!vivant()) return;
+          if (commande) {
+            ui.commande = '';
+            ui.resultat = resultatDe(rep, cmd);
+          }
+          await recevoir(rep);
+          notifierModification(rep, 'reset', agentId);
+          if (commande) majResultat(false);
+        } catch (err) {
+          state.envoi = false;
+          if (!vivant()) return;
+          if (err.status === 409) {
+            dialogue.close();
+            await conflit();
+            return;
+          }
+          erreur.textContent = err.message;
+          erreur.hidden = false;
+          liberer(confirmer);
+          annuler.disabled = false;
+        } finally {
+          state.envoi = false;
+        }
+      } },
+      h('div', { class: 'modale-tete' },
+        h('h2', { id: 'reinit-titre', class: 'modale-titre' }, 'Réinitialiser les consignes ?'),
+        h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => dialogue.close() }, icone('fermer'))),
+      h('p', { id: 'reinit-texte' }, n == null
+        ? `Les consignes ajoutées à ${nom} seront retirées, pour toutes les analyses de cette V2.`
+        : n === 0
+          ? `${nom} n’a aucune consigne ajoutée : la réinitialisation ne changera rien.`
+          : `${pluriel(n, 'consigne ajoutée sera retirée', 'consignes ajoutées seront retirées')} de ${nom}, pour toutes les analyses de cette V2.`),
+      n ? h('ol', { class: 'consignes consignes-recap' }, a.consignes.map((c) => h('li', null, tronque(c, 160)))) : null,
+      h('p', { class: 'muet modale-note' }, 'L’agent reprendra ses consignes par défaut pour les nouvelles analyses et les prochaines reprises. Cette commande ne lance aucune analyse et ne vaut ni accord ni refus.'),
+      erreur,
+      h('div', { class: 'actions actions-fin' }, annuler, confirmer)));
+    dialogue.addEventListener('cancel', (e) => { if (state.envoi) e.preventDefault(); });
+    dialogue.addEventListener('close', () => {
+      dialogue.remove();
+      if (!vivant()) return;
+      const cible = (declencheur?.isConnected ? declencheur : null)
+        || (idRetour ? document.getElementById(idRetour) : null)
+        || document.getElementById('agent-panneau');
+      cible?.focus();
+    });
+    document.body.append(dialogue);
+    dialogue.showModal();
+    annuler.focus();
+  };
+
+  const boutonActualiser = () => {
+    const b = h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: async () => {
+      occuper(b, 'Actualisation…');
+      await recharger();
+      liberer(b);
+    } }, 'Actualiser');
+    return b;
+  };
+
+  const noteAnalyse = () => {
+    if (!sid) return null;
+    const titre = state.session && String(state.sessionId) === String(sid) ? titreSession(state.session) : null;
+    return h('p', { class: 'note-fournisseur agents-note' }, icone('info'),
+      h('span', null,
+        titre ? `Ouvert depuis l’analyse « ${titre} ». ` : 'Ouvert depuis une analyse. ',
+        'Les consignes restent communes à toutes les analyses ; celle-ci en tiendra compte à sa prochaine reprise. ',
+        h('a', { href: `#/analyse/${enc(sid)}` }, 'Revenir à l’analyse'), '.'));
+  };
+
+  const portee = () => {
+    const point = (ic, fort, suite) => h('li', { class: ic === 'alerte' ? 'portee-ambre' : null }, icone(ic),
+      h('span', null, h('strong', null, fort), suite));
+    return h('section', { class: 'agents-portee', 'aria-labelledby': 'portee-titre' },
+      h('h2', { id: 'portee-titre', class: 'titre-section' }, 'Portée des consignes'),
+      h('ul', { class: 'agents-portee-liste', role: 'list' },
+        point('info', 'Communes à cette V2.', ' Une consigne vaut pour toutes les analyses de cet atelier, même ajoutée depuis une analyse précise.'),
+        point('info', 'Appliquées aux nouvelles analyses et aux prochaines reprises.', ' Une proposition déjà calculée n’est pas modifiée rétroactivement.'),
+        point('alerte', 'Aucune validation automatique par le benchmark.', ' L’effet d’une consigne n’est pas mesuré : relisez avec attention les propositions qui en tiennent compte.')));
+  };
+
+  const banniereOccupe = () => h('section', { class: 'banniere banniere-ambre' }, icone('alerte'),
+    h('div', { class: 'banniere-corps' },
+      h('p', { class: 'banniere-titre' }, 'Une analyse est en cours de calcul'),
+      h('p', { id: 'agents-occupe-texte' }, 'L’ajout et la réinitialisation des consignes sont suspendus jusqu’à la fin du calcul. La consultation et les commandes de lecture restent disponibles ; cette page se met à jour d’elle-même.'),
+      h('div', { class: 'actions' }, boutonActualiser())));
+
+  const ongletsAgents = (liste) => {
+    const ids = liste.map((a) => a.id);
+    const choisir = (id, focus) => {
+      ui.onglet = id;
+      peindre();
+      if (focus) document.getElementById(`agent-onglet-${idSur(id)}`)?.focus();
+    };
+    return h('div', { class: 'etapes-analyse agents-onglets', role: 'tablist', 'aria-label': 'Agents', onkeydown: (e) => {
+      const i = ids.indexOf(ui.onglet);
+      let cible = null;
+      if (e.key === 'ArrowRight') cible = ids[(i + 1) % ids.length];
+      else if (e.key === 'ArrowLeft') cible = ids[(i + ids.length - 1) % ids.length];
+      else if (e.key === 'Home') cible = ids[0];
+      else if (e.key === 'End') cible = ids[ids.length - 1];
+      if (cible != null) { e.preventDefault(); choisir(cible, true); }
+    } }, liste.map((a) => {
+      const actif = a.id === ui.onglet;
+      return h('button', { type: 'button', role: 'tab', id: `agent-onglet-${idSur(a.id)}`, class: 'etape-onglet', 'aria-selected': String(actif), 'aria-controls': 'agent-panneau', tabindex: actif ? '0' : '-1', onclick: () => choisir(a.id, false) },
+        h('span', { class: 'etape-libelle' }, a.nom),
+        h('span', { class: 'etape-compte' }, a.consignes.length ? pluriel(a.consignes.length, 'consigne', 'consignes') : 'par défaut'));
+    }));
+  };
+
+  const reglagesIA = () => {
+    const d = ui.data || {};
+    const p = d.provider != null && d.provider !== '' ? fournisseur(d.provider) : null;
+    const max = Number(d.max_corrections);
+    const faits = [
+      ['Fournisseur', d.provider != null && d.provider !== '' ? (p ? libelleFournisseur(p) : String(d.provider)) : 'Non communiqué'],
+      ['Modèle', d.model ? String(d.model) : (estExemple(p) ? 'Aucun (mode exemple)' : 'Non communiqué')],
+      ['Corrections automatiques', d.max_corrections != null && Number.isFinite(max) ? `${max} au plus` : 'Non communiqué'],
+    ];
+    return h('div', null,
+      h('dl', { class: 'faits' }, faits.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+      h('p', { class: 'aide' }, 'Réglages communs aux trois agents, utilisés par les nouvelles analyses. ', h('a', { href: '#/reglages' }, 'Modifier dans Réglages'), '.'));
+  };
+
+  const panneauAgent = (a) => {
+    const s = idSur(a.id);
+    const bloque = occupe();
+    const n = a.consignes.length;
+    const reinit = n ? h('button', { type: 'button', class: 'bouton bouton-discret bouton-discret-danger', id: `reinit-${s}`, disabled: bloque,
+      'aria-describedby': bloque ? 'agents-occupe-texte' : null, onclick: (e) => confirmerReinit(a.id, e.currentTarget) }, 'Réinitialiser les consignes') : null;
+
+    const apercu = h('code', { class: 'commande-code' });
+    const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', id: `consigne-erreur-${s}`, hidden: true });
+    const majApercu = () => { apercu.textContent = `/${a.id} ajoute : ${normaliserConsigne(zone.value) || '…'}`; };
+    const zone = h('textarea', { id: `consigne-${s}`, class: 'champ champ-texte agent-consigne', rows: 3, maxlength: String(CONSIGNE_MAX), value: ui.brouillons[a.id] || '',
+      'aria-describedby': `consigne-aide-${s} consigne-apercu-${s}`, oninput: () => { ui.brouillons[a.id] = zone.value; erreur.hidden = true; majApercu(); } });
+    const ajouterBtn = h('button', { type: 'submit', class: 'bouton bouton-principal', id: `ajouter-${s}`, disabled: bloque, 'aria-describedby': bloque ? 'agents-occupe-texte' : null }, 'Ajouter la consigne');
+    majApercu();
+
+    const signaler = (msg) => { erreur.textContent = msg; erreur.hidden = false; zone.focus(); };
+    const formulaire = h('form', { class: 'agent-ajout', novalidate: true, 'aria-labelledby': `ajout-titre-${s}`, onsubmit: async (e) => {
+      e.preventDefault();
+      if (state.envoi) return;
+      if (occupe()) return signaler('Une analyse est en cours de calcul : la consigne pourra être ajoutée à la fin du calcul. Votre texte est conservé.');
+      const t = normaliserConsigne(zone.value);
+      if (t.length < CONSIGNE_MIN) return signaler(`Rédigez la consigne en quelques mots (${CONSIGNE_MIN} caractères au moins).`);
+      if (t.length > CONSIGNE_MAX) return signaler(`La consigne dépasse ${CONSIGNE_MAX} caractères : raccourcissez-la.`);
+      state.envoi = true;
+      erreur.hidden = true;
+      occuper(ajouterBtn, 'Ajout…');
+      try {
+        const rep = await envoyer(`/${a.id} ajoute : ${t}`, true);
+        if (!vivant()) return;
+        state.envoi = false;
+        if (rep?.changed === false) {
+          liberer(ajouterBtn);
+          if (rep && Array.isArray(rep.agents)) appliquer(rep, false);
+          const zoneErreur = document.getElementById(`consigne-erreur-${s}`);
+          if (zoneErreur) { zoneErreur.textContent = texte(rep.text) || 'Aucune consigne n’a été ajoutée.'; zoneErreur.hidden = false; }
+          return;
+        }
+        ui.brouillons[a.id] = '';
+        await recevoir(rep);
+        notifierModification(rep, 'add', a.id);
+      } catch (err) {
+        if (!vivant()) return;
+        liberer(ajouterBtn);
+        if (err.status === 409) {
+          state.envoi = false;
+          await conflit();
+          return;
+        }
+        erreur.textContent = err.message;
+        erreur.hidden = false;
+      } finally {
+        state.envoi = false;
+      }
+    } },
+    h('h3', { id: `ajout-titre-${s}`, class: 'titre-section' }, 'Ajouter une consigne'),
+    h('label', { class: 'etiquette', for: `consigne-${s}` }, `Consigne pour ${a.nom}`),
+    zone,
+    h('p', { class: 'aide', id: `consigne-aide-${s}` }, 'Une instruction courte et vérifiable, par exemple : « Nommer chaque fonction par un verbe à l’infinitif. » Les retours à la ligne sont remplacés par des espaces.'),
+    h('p', { class: 'aide', id: `consigne-apercu-${s}` }, 'Commande envoyée : ', apercu),
+    erreur,
+    h('div', { class: 'envoi' },
+      h('p', { class: `aide-envoi${bloque ? ' aide-envoi-bloque' : ''}` }, bloque
+        ? 'Ajout suspendu pendant le calcul en cours.'
+        : 'Commune à toutes les analyses de cette V2. Non mesurée par le benchmark.'),
+      ajouterBtn));
+
+    return h('section', { id: 'agent-panneau', class: 'agent-panneau', role: 'tabpanel', 'aria-labelledby': `agent-onglet-${s}`, tabindex: '-1' },
+      h('header', { class: 'agent-tete' },
+        h('div', { class: 'agent-tete-texte' },
+          h('h2', { class: 'agent-titre' }, a.nom),
+          a.role ? h('p', { class: 'agent-role' }, a.role) : h('p', { class: 'muet' }, 'Rôle non communiqué par l’application.')),
+        h('code', { class: 'commande-code', title: `Commande de consultation de ${a.nom}` }, `/${a.id}`)),
+      h('section', { class: 'agent-bloc', 'aria-labelledby': `consignes-titre-${s}` },
+        h('div', { class: 'agent-bloc-tete' },
+          h('h3', { id: `consignes-titre-${s}`, class: 'titre-section' }, 'Consignes ajoutées', h('span', { class: 'compte' }, String(n))),
+          reinit),
+        n
+          ? h('ol', { class: 'consignes' }, a.consignes.map((c) => h('li', null, c)))
+          : h('p', { class: 'muet' }, 'Aucune consigne ajoutée : l’agent suit ses consignes par défaut.')),
+      formulaire,
+      h('div', { class: 'agent-depliants' },
+        h('details', { class: 'accordeon accordeon-compact' }, h('summary', null, 'Réglages IA'), reglagesIA()),
+        h('div', { class: 'agent-contexte' },
+          h('h3', { class: 'titre-section' }, 'Contexte détaillé'),
+          h('p', { class: 'aide' }, 'Ce que l’agent reçoit en plus de vos données. Ouvrez une section pour la lire.'),
+          depliantsContexte(a.sections, a.texte, 'Contexte complet') || h('p', { class: 'muet' }, 'Aucun contexte n’a été transmis pour cet agent.'))));
+  };
+
+  const rendreResultat = (r) => {
+    if (r.erreur) {
+      return blocErreur(r.erreur, r.modifie ? null : () => executerCommande(r.command, false, null, false));
+    }
+    const ag = agents().find((a) => a.id === r.agent) || null;
+    const modif = r.action === 'add' || r.action === 'reset';
+    const inconnue = r.action === 'unknown' || !r.action;
+    const sansEffet = modif && r.changed === false;
+    const ton = inconnue || sansEffet ? 'ambre' : (modif ? 'vert' : 'neutre');
+    const titre = r.action === 'context' ? `Contexte de ${ag ? ag.nom : 'l’agent'}` : (TITRES_ACTION[r.action] || 'Résultat de la commande');
+    return h('article', { class: `commande-resultat commande-resultat-${ton}`, 'aria-labelledby': 'commande-resultat-titre' },
+      h('div', { class: 'commande-resultat-tete' },
+        h('div', { class: 'commande-resultat-titres' },
+          h('h3', { id: 'commande-resultat-titre', class: 'titre-section', tabindex: '-1' }, titre),
+          h('code', { class: 'commande-code' }, r.command)),
+        h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Effacer le résultat', onclick: () => {
+          ui.resultat = null;
+          majResultat(false);
+          document.getElementById('commande-agents')?.focus();
+        } }, icone('fermer'))),
+      inconnue && [
+        h('p', null, r.text || 'Cette commande n’est pas reconnue. Rien n’a été modifié.'),
+        h('p', { class: 'aide' }, SYNTAXE_COMMANDES)],
+      sansEffet && h('p', null, r.text || 'Aucune modification n’a été enregistrée.'),
+      modif && !sansEffet && [
+        r.text && h('p', { class: 'texte-long' }, r.text),
+        h('p', { class: 'aide' }, 'Commune à toutes les analyses de cette V2, appliquée aux nouvelles analyses et aux prochaines reprises. Non mesurée par le benchmark.')],
+      r.action === 'context' && [
+        depliantsContexte(r.sections, r.text, 'Contexte complet') || h('p', { class: 'muet' }, 'Aucun contexte transmis.'),
+        ag && ag.id !== ui.onglet && h('div', { class: 'actions' }, h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: () => {
+          ui.onglet = ag.id;
+          peindre();
+          document.getElementById('agent-panneau')?.focus();
+        } }, `Ouvrir la fiche de ${ag.nom}`))],
+      // Aide, ou action que cette version de l'interface ne connaît pas encore : texte brut.
+      !inconnue && !modif && r.action !== 'context' && [
+        r.text && h('p', { class: 'texte-long' }, r.text),
+        r.sections.length ? depliantsContexte(r.sections, '', '') : null]);
+  };
+
+  /* La zone de résultat est recréée à chaque peinture : on la remplit après coup. */
+  const majResultat = (montrer) => {
+    const z = document.getElementById('agents-resultat');
+    if (!z) return;
+    remplacer(z, ui.resultat ? rendreResultat(ui.resultat) : null);
+    if (montrer && ui.resultat) {
+      const r = ui.resultat;
+      annoncer(r.erreur ? `La commande ${r.command} a échoué.` : `Résultat de la commande ${r.command} affiché.`);
+      z.scrollIntoView({ behavior: mouvementReduit() ? 'auto' : 'smooth', block: 'nearest' });
+    }
+  };
+
+  const sectionCommandes = (liste, courant) => {
+    const d = ui.data || {};
+    const erreur = h('p', { id: 'commande-erreur', class: 'erreur-formulaire', role: 'alert', hidden: true });
+    const champ = h('input', { id: 'commande-agents', class: 'champ', type: 'text', value: ui.commande, autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off',
+      placeholder: '/aide', 'aria-describedby': 'commande-aide', oninput: (e) => { ui.commande = e.target.value; erreur.hidden = true; } });
+    const executer = h('button', { type: 'submit', class: 'bouton bouton-principal bouton-compact', id: 'commande-executer' }, 'Exécuter');
+    const signaler = (msg) => { erreur.textContent = msg; erreur.hidden = false; champ.focus(); };
+    const remplir = (t) => {
+      ui.commande = t;
+      champ.value = t;
+      erreur.hidden = true;
+      champ.focus();
+      champ.setSelectionRange(t.length, t.length);
+    };
+
+    const raccourcis = [['/aide', 'Afficher l’aide des commandes'], ...liste.map((a) => [`/${a.id}`, `Afficher le contexte de ${a.nom}`])];
+    const puces = raccourcis.map(([cmd, libelle], i) => {
+      const b = h('button', { type: 'button', class: 'puce', id: `raccourci-${i}`, title: libelle, 'aria-label': `${cmd} : ${libelle}`, onclick: () => executerCommande(cmd, false, b, false) }, cmd);
+      return b;
+    });
+    const modeles = courant ? [
+      h('button', { type: 'button', class: 'puce puce-modele', id: 'modele-ajout', onclick: () => remplir(`/${courant.id} ajoute : `) }, `/${courant.id} ajoute : …`),
+      h('button', { type: 'button', class: 'puce puce-modele', id: 'modele-reinit', onclick: () => remplir(`/${courant.id} reinitialiser`) }, `/${courant.id} reinitialiser`),
+    ] : [];
+
+    const formulaire = h('form', { class: 'commande-form', novalidate: true, onsubmit: (e) => {
+      e.preventDefault();
+      if (state.envoi) return;
+      const t = champ.value.trim();
+      if (!t) return signaler('Saisissez une commande, par exemple /aide.');
+      if (!t.startsWith('/')) return signaler('Une commande commence par « / », par exemple /aide. Ce champ ne lance pas d’analyse : pour analyser un système, utilisez « Nouvelle analyse ».');
+      if (t.length > CONSIGNE_MAX + 40) return signaler('Cette commande est trop longue.');
+      const c = lireCommande(t);
+      if (!c) return signaler(`Commande illisible. ${SYNTAXE_COMMANDES}`);
+      if (c.modifie && occupe()) return signaler('Une analyse est en cours de calcul : les consignes ne peuvent pas être modifiées pour l’instant. Les commandes de lecture restent disponibles.');
+      if (c.reinit) { confirmerReinit(c.agent, executer, t); return; }
+      if (c.ajout !== null && normaliserConsigne(c.ajout).length < CONSIGNE_MIN) return signaler('Ajoutez le texte de la consigne après « : », en quelques mots au moins.');
+      erreur.hidden = true;
+      executerCommande(t, c.modifie, executer, true);
+    } },
+    h('label', { class: 'etiquette', for: 'commande-agents' }, 'Commande'),
+    h('div', { class: 'champ-groupe' }, champ, executer),
+    h('p', { class: 'aide', id: 'commande-aide' }, `${SYNTAXE_COMMANDES} Une réinitialisation demande toujours confirmation.`),
+    erreur);
+
+    const aide = d.help;
+    const aideComplete = aide && (typeof aide === 'string' ? aide.trim() : true)
+      ? h('details', { class: 'accordeon accordeon-compact' }, h('summary', null, 'Aide complète des commandes'),
+        Array.isArray(aide)
+          ? h('ul', { class: 'liste-simple' }, aide.map((x) => h('li', null, texte(x))))
+          : blocTexte(texte(aide), 'Aide complète des commandes'))
+      : null;
+
+    return h('section', { class: 'carte agents-commandes', 'aria-labelledby': 'commandes-titre' },
+      h('h2', { id: 'commandes-titre', class: 'carte-titre' }, 'Commandes'),
+      h('p', { class: 'muet' }, 'Les mêmes actions avec la syntaxe du chat. Une commande ne lance jamais d’analyse et ne vaut ni accord ni refus d’une proposition.'),
+      h('div', { class: 'raccourcis' },
+        h('p', { class: 'raccourcis-titre', id: 'raccourcis-lecture' }, 'Consulter'),
+        h('div', { class: 'puces', role: 'group', 'aria-labelledby': 'raccourcis-lecture' }, puces),
+        modeles.length ? [
+          h('p', { class: 'raccourcis-titre', id: 'raccourcis-modeles' }, `Préparer une commande pour ${courant.nom}`),
+          h('div', { class: 'puces', role: 'group', 'aria-labelledby': 'raccourcis-modeles' }, modeles)] : null),
+      formulaire,
+      aideComplete,
+      h('div', { id: 'agents-resultat', class: 'agents-resultat' }));
+  };
+
+  try {
+    const d = await api.agents();
+    if (!vivant()) return;
+    appliquer(d, true);
+    surveiller();
+  } catch (e) {
+    if (!vivant()) return;
+    corps.replaceChildren(blocErreur(e.message, () => render()));
+  }
+}
+
+/* Le lien « Agents » de la navigation principale, ajouté ici pour ne pas toucher index.html. */
+function installerNavAgents() {
+  const nav = document.querySelector('.nav');
+  if (!nav || nav.querySelector('[data-nav="agents"]')) return;
+  nav.insertBefore(h('a', { href: '#/agents', 'data-nav': 'agents' }, 'Agents'), nav.querySelector('[data-nav="reglages"]'));
+}
+
 /* ---------- Démarrage ---------- */
 
 async function demarrer() {
@@ -2683,6 +3305,7 @@ async function demarrer() {
   render();
 }
 
+installerNavAgents();
 window.addEventListener('hashchange', render);
 document.getElementById('lien-evitement').addEventListener('click', (e) => {
   e.preventDefault();

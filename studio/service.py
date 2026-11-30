@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import threading
 import time
 import uuid
@@ -18,7 +19,7 @@ from types import SimpleNamespace
 
 from benchmark.fournisseurs import FOURNISSEURS, PLATEFORMES
 from interface import document, session
-from orchestration import quota
+from orchestration import prompts, quota
 from sf5 import import_capella as ic
 from studio import providers as provider_settings
 
@@ -37,6 +38,32 @@ SECRETS_ENV |= provider_settings.SECRET_KEYS
 DISABLED_ENV = {"CAPELLA_HOME", "CAPELLA_WORKSPACE", "CAPELLA_DIAGRAMMES", "CAPELLA_OUVRIR",
                 "GROQ_MODELE", "GEMINI_MODELE", "OLLAMA_URL", "OLLAMA_NUM_CTX",
                 "MISTRAL_REQUETES_MINUTE", "LIMITE_TOKENS_MOIS"}
+# Commandes « / » des agents : bornes contre l'accumulation de consignes dans les prompts système.
+MAX_COMMANDE = 6000
+MAX_CONSIGNES_AGENT = 20
+MAX_CONSIGNES_TOTAL = 40
+MAX_CONSIGNES_CARACTERES = 20_000
+AIDE_V2 = f"""**Commandes des agents**
+
+| Commande | Effet |
+|---|---|
+| `/aide` | cette liste |
+| `/sa` | contexte de l'agent SA : rôle, réglages, consignes |
+| `/exigences` | contexte de l'agent Exigences |
+| `/documentaire` | contexte de l'agent documentaire |
+| `/sa ajoute : <consigne>` | ajoute une consigne personnalisée à l'agent SA |
+| `/sa reinitialiser` | retire ses consignes personnalisées : retour aux consignes par défaut |
+
+`ajoute` et `reinitialiser` valent aussi pour `/exigences` et `/documentaire` (raccourcis : `/req`, `/doc`).
+
+Une consigne personnalisée est ajoutée à la fin du prompt système de l'agent pour les prochaines analyses de \
+l'atelier V2 et pour les corrections d'une analyse en pause. Elle est enregistrée sur ce poste, dans les données \
+de la V2 uniquement : la version de l'équipe, `run.py` et le benchmark gardent les consignes par défaut.
+
+Au plus {MAX_CONSIGNES_AGENT} consignes par agent et {MAX_CONSIGNES_TOTAL} au total. Les ajouts et \
+réinitialisations attendent la fin d'une analyse ou d'un test de connexion en cours.
+
+Une commande ne lance jamais d'analyse, ne vaut ni accord ni refus d'une proposition et ne produit aucun export."""
 
 
 class APIError(Exception):
@@ -68,6 +95,14 @@ def _inside(path: Path, parent: Path) -> Path:
     if not resolved.is_relative_to(parent.resolve()):
         raise APIError(400, "invalid_path", "Le fichier sort du dossier de travail autorisé.")
     return resolved
+
+
+def _not_command(text: str) -> str:
+    """Un texte « / » est une commande d'agent : jamais un besoin, ni un commentaire de décision."""
+    if session.est_commande(text):
+        raise APIError(400, "command_not_allowed", "Les commandes « / » (/aide, /sa, /exigences, /documentaire) "
+                       "se tapent dans l'espace Agents : elles ne lancent jamais d'analyse et ne valent pas décision.")
+    return text
 
 
 def _fields(data: dict, allowed: set[str]) -> None:
@@ -227,8 +262,11 @@ class StudioService:
             values["STUDIO_PROVIDER"] = provider
         return provider, values
 
+    def _is_busy(self) -> bool:
+        return self.testing_connection or any(j["state"] in {"queued", "running"} for j in self.jobs.values())
+
     def _settings_available(self):
-        if self.testing_connection or any(j["state"] in {"queued", "running"} for j in self.jobs.values()):
+        if self._is_busy():
             raise APIError(409, "busy", "Attendez la fin de l’opération avant de modifier ou tester les réglages.")
 
     def configure(self, data: dict) -> dict:
@@ -274,7 +312,7 @@ class StudioService:
                 self.testing_connection = False
 
     def upload(self, files: list[tuple[str, bytes]], text: str = "") -> dict:
-        text = _text(text)
+        text = _not_command(_text(text))
         if not files or len(files) > 20 or sum(len(data) for _, data in files) > 20 * 1024 * 1024:
             raise APIError(400, "upload_limit", "Déposez 1 à 20 fichiers, de 20 Mo au total maximum.")
         wrappers = []
@@ -370,7 +408,8 @@ class StudioService:
             provider = data.get("provider", self.config_values.get("STUDIO_PROVIDER", "faux"))
             if not isinstance(provider, str) or provider not in {"faux", *provider_settings.CATALOGUE}:
                 raise APIError(400, "invalid_provider", "Fournisseur inconnu.")
-            text, title = _text(data.get("text", "")), _text(data.get("title", ""), 160)
+            text, title = _not_command(_text(data.get("text", ""))), _text(data.get("title", ""), 160)
+            self._instructions_file()  # le moteur lira les consignes : jamais hors des données V2
             limit = data.get("max_corrections", 3)
             if type(limit) is not int or not 0 <= limit <= 5:
                 raise APIError(400, "invalid_limit", "Le nombre de corrections doit être compris entre 0 et 5.")
@@ -461,6 +500,7 @@ class StudioService:
             return json.loads(json.dumps(job))
 
     def _validate_engine_meta(self, run_id):
+        self._instructions_file()  # session._graphe lit les consignes à chaque lecture ou reprise
         meta = session._meta(self.runs, run_id)
         case = Path(meta["cas"])
         if case.resolve() not in {(session.DEFINITIONS / f"{c['id']}.json").resolve() for c in DEMO_CASES}:
@@ -527,7 +567,7 @@ class StudioService:
             elif not current["view"]["en_pause"]:
                 raise APIError(409, "not_paused", "Cette analyse n'attend pas de validation.")
             verdict = data.get("verdict")
-            comment = _text(data.get("comment", ""), 6000)
+            comment = _not_command(_text(data.get("comment", ""), 6000))
             if not resume and (verdict not in {"accord", "refus"} or (verdict == "refus" and not comment)):
                 raise APIError(400, "invalid_decision", "Choisissez accord ou refus ; "
                                "précisez les corrections en cas de refus.")
@@ -610,6 +650,180 @@ class StudioService:
 
             self._submit(job, action)
             return {"job_id": job["id"], "session_id": run_id}
+
+    # Commandes « / » des agents : mêmes commandes que l'interface de l'équipe (session.commande), consignes rangées
+    # dans Donnees/analyses, là où session._graphe les relit à chaque lancement, correction ou reprise.
+
+    def _instructions_file(self) -> Path:
+        """Fichier des consignes V2 ; refusé s'il est (ou passe par) un lien, ou sort des données V2."""
+        path = self.runs / prompts.FICHIER_CONSIGNES
+        if (self.runs.is_symlink() or path.is_symlink() or (path.exists() and not path.is_file())
+                or not self.runs.resolve().is_relative_to(self.data.resolve())
+                or not path.resolve().is_relative_to(self.data.resolve())):
+            raise APIError(409, "unsafe_instructions", "Le fichier des consignes des agents n'est pas un fichier "
+                           "ordinaire des données V2. Retirez ce lien de Donnees/analyses avant de continuer.")
+        return path
+
+    @staticmethod
+    def _instructions_revision(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes() if path.is_file() else b"").hexdigest()[:32]
+
+    @staticmethod
+    def _write_instructions(path: Path, consignes: dict[str, list[str]]) -> None:
+        """Même format que prompts._ecrire_consignes, en écriture atomique et privée (600 sous POSIX)."""
+        clean = {agent: values for agent, values in consignes.items() if values}
+        if not clean:  # plus aucune consigne : fichier retiré, retour exact aux prompts par défaut
+            path.unlink(missing_ok=True)
+            return
+        temporary = path.with_name(path.name + ".tmp")
+        if temporary.is_symlink() or temporary.exists():
+            temporary.unlink()
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(clean, ensure_ascii=False, indent=2))
+        temporary.chmod(0o600)
+        temporary.replace(path)
+
+    def _agent_settings(self, run_id: str | None) -> tuple[str, str, int]:
+        """Fournisseur, modèle et tours de correction : ceux épinglés par l'analyse, sinon les réglages par défaut."""
+        if run_id is None:
+            provider = self.config_values.get("STUDIO_PROVIDER", "faux")
+            if provider not in provider_settings.CATALOGUE:
+                return "faux", "", 3
+            return provider, provider_settings.settings(provider, self.config_values)["modele"], 3
+        meta = self._sidecar(run_id)
+        provider = meta.get("provider", "faux")
+        try:
+            engine = session._meta(self.runs, run_id)
+        except (OSError, ValueError):
+            engine = {}
+        model = "" if provider == "faux" else (meta.get("provider_config") or {}).get("modele", "")
+        if provider != "faux" and not model:  # analyses antérieures aux profils : nom du moteur
+            model = FOURNISSEURS.get(engine.get("llm", ""), {}).get("modele", "")
+        limit = engine.get("max_corrections", 3)
+        return provider, model, limit if type(limit) is int else 3
+
+    @staticmethod
+    def _provider_label(provider: str) -> str:
+        if provider == "faux":
+            return LABELS["faux"]
+        return provider_settings.CATALOGUE.get(provider, {}).get("label", LABELS.get(provider, provider))
+
+    def _adapt(self, text: str, provider: str, model: str, run_id: str | None) -> str:
+        """Textes de l'interface de l'équipe adaptés à la V2 : aide, ligne du LLM, sans icônes Streamlit."""
+        if provider == "faux":
+            llm = "Démo hors ligne (réponses enregistrées, sans réseau ni clé)"
+        else:
+            llm = self._provider_label(provider) + (f" (`{model}`)" if model else "")
+        origin = ("épinglé pour cette analyse" if run_id
+                  else "fournisseur par défaut des prochaines analyses, modifiable dans les réglages")
+        text = text.replace(session.AIDE, AIDE_V2).replace(":material/warning: ", "**Attention :** ")
+        text = re.sub(r"^- LLM : .*$", lambda _: f"- LLM : {llm}, {origin}", text, count=1, flags=re.M)
+        return re.sub(r":material/[a-z_]+:\s*", "", text)
+
+    def _agents_view(self, run_id: str | None) -> dict:
+        path = self._instructions_file()
+        consignes = prompts.lire_consignes(path)
+        provider, model, limit = self._agent_settings(run_id)
+        agents = []
+        for agent, info in session.AGENTS_COMMANDES.items():
+            context = session.contexte_agent(agent, "faux", limit, consignes)
+            agents.append({"id": agent, "label": info["nom"], "role": info["role"],
+                           "instructions": list(consignes.get(agent, [])),
+                           "text": self._adapt(context["texte"], provider, model, run_id),
+                           "sections": [{"title": t, "text": x} for t, x in context["depliants"]]})
+        return {"agents": agents, "help": AIDE_V2, "provider": provider, "model": model,
+                "max_corrections": limit, "scope": "v2", "revision": self._instructions_revision(path),
+                "busy": self._is_busy()}
+
+    def agents(self, run_id: str | None = None) -> dict:
+        """Lecture seule, sans clé ni appel distant, permise pendant une analyse."""
+        with self.lock:
+            return self._redact(self._agents_view(None if run_id is None else _identifier(run_id)))
+
+    def command(self, data: dict) -> dict:
+        """Exécute une commande « / ». Ne lance, ne reprend ni ne décide jamais une analyse : seul le fichier des
+        consignes V2 peut changer, et pas pendant une analyse ou un test de connexion."""
+        _fields(data, {"command", "session_id", "revision"})
+        raw = data.get("command")
+        if not isinstance(raw, str) or not raw.strip() or len(raw) > MAX_COMMANDE or "\x00" in raw:
+            raise APIError(400, "invalid_command", f"Commande attendue, limitée à {MAX_COMMANDE} caractères.")
+        message = raw.strip()
+        if not session.est_commande(message):
+            raise APIError(400, "not_a_command", "Une commande commence par « / », par exemple /aide. Pour décrire "
+                           "un besoin, lancez une nouvelle analyse.")
+        run_id = data.get("session_id")
+        if run_id is not None:
+            _identifier(run_id)
+        revision = data.get("revision")
+        if revision is not None and not isinstance(revision, str):
+            raise APIError(400, "invalid_revision", "La révision des consignes doit être une chaîne.")
+        # Même lecture que session.commande, pour connaître l'action avant d'écrire quoi que ce soit.
+        name, _, rest = message[1:].partition(" ")
+        agent = session.ALIAS_COMMANDES.get(name.strip().lower())
+        rest = rest.strip()
+        addition = session.AJOUT.match(rest) if agent not in {None, "aide"} and rest else None
+        if agent is None:
+            action = "unknown"
+        elif agent == "aide":
+            action = "help"
+        elif not rest:
+            action = "context"
+        elif addition:
+            action = "add"
+        elif session.REINITIALISER.match(rest):
+            action = "reset"
+        else:
+            action = "unknown"
+        with self.lock:
+            path = self._instructions_file()
+            provider, model, limit = self._agent_settings(run_id)
+            before = prompts.lire_consignes(path)
+            changed = False
+            if action in {"add", "reset"}:
+                if self._is_busy():
+                    raise APIError(409, "busy", "Attendez la fin de l'analyse ou du test de connexion en cours avant "
+                                   "de modifier les consignes des agents. Leur contexte reste consultable.")
+                if revision is not None and revision != self._instructions_revision(path):
+                    raise APIError(409, "stale_revision", "Les consignes des agents ont changé depuis leur lecture. "
+                                   "Rechargez l'espace Agents puis recommencez.")
+                consigne = " ".join(addition.group(1).split()) if addition else ""
+                if consigne:
+                    label = session.AGENTS_COMMANDES[agent]["nom"]
+                    if len(before.get(agent, [])) >= MAX_CONSIGNES_AGENT:
+                        raise APIError(409, "instructions_limit", f"{label} a déjà {MAX_CONSIGNES_AGENT} consignes "
+                                       f"personnalisées. Regroupez-les après /{agent} reinitialiser.")
+                    if sum(map(len, before.values())) >= MAX_CONSIGNES_TOTAL:
+                        raise APIError(409, "instructions_limit", f"Les agents ont déjà {MAX_CONSIGNES_TOTAL} "
+                                       "consignes personnalisées au total. Réinitialisez celles d'un agent d'abord.")
+                    if sum(len(c) for v in before.values() for c in v) + len(consigne) > MAX_CONSIGNES_CARACTERES:
+                        raise APIError(409, "instructions_limit", "Les consignes personnalisées dépasseraient "
+                                       f"{MAX_CONSIGNES_CARACTERES} caractères au total. Raccourcissez-les ou "
+                                       "réinitialisez celles d'un agent.")
+                # session.commande écrit dans un dossier de travail privé des données V2 ; le résultat remplace
+                # ensuite le fichier des consignes d'un seul coup.
+                staging = self.data / f".commande-{uuid.uuid4().hex}"
+                staging.mkdir(mode=0o700)
+                try:
+                    if before:
+                        (staging / prompts.FICHIER_CONSIGNES).write_text(json.dumps(before, ensure_ascii=False),
+                                                                         encoding="utf-8")
+                    result = session.commande(message, "faux", limit, sortie=staging)
+                    after = prompts.lire_consignes(staging / prompts.FICHIER_CONSIGNES)
+                finally:
+                    shutil.rmtree(staging, ignore_errors=True)
+                changed = after != before
+                if changed:
+                    self._write_instructions(path, after)
+            else:
+                result = session.commande(message, "faux", limit, sortie=self.runs)
+            view = self._agents_view(run_id)
+            return self._redact(view | {
+                "command": message, "session_id": run_id,
+                "agent": agent if agent in session.AGENTS_COMMANDES else None,
+                "action": action, "changed": changed,
+                "text": self._adapt(result["texte"], provider, model, run_id),
+                "sections": [{"title": t, "text": x} for t, x in result["depliants"]]})
 
     def _artifact_sources(self, run_id, view):
         root = self.runs / run_id

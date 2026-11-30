@@ -56,6 +56,31 @@ Origine : `http://127.0.0.1:18741`. JSON UTF-8. Les mutations exigent
   de téléchargement du rapport HTML réel. Un job terminé peut avoir une validation Capella `failed`.
   La configuration ajoute `capella.version` et `capella.requirements` (module présent).
 
+- `GET /api/agents[?session_id=]` → `{agents:[{id,label,role,instructions:[string],text,sections:[{title,text}]}],
+  help,provider,model,max_corrections,scope:"v2",revision,busy}`. Agents `sa`, `exigences`, `documentaire`.
+  `text` : contexte Markdown (rôle, réglages, consignes personnalisées) ; `sections` : prompt système complet
+  (consignes comprises) et consignes par défaut, à afficher repliées. `help` : aide des commandes en Markdown.
+  Sans `session_id` : fournisseur et modèle par défaut, `max_corrections:3`. Avec `session_id` : fournisseur,
+  modèle et `max_corrections` épinglés par cette analyse, même si le défaut a changé depuis. Jamais de clé.
+  `revision` : empreinte du fichier des consignes. `busy` : analyse en file ou en cours, ou test de connexion.
+  Lecture seule, sans réseau ni clé, permise pendant une analyse.
+- `POST /api/commands` : `{command, session_id?, revision?}` → HTTP 200, mêmes champs que `GET /api/agents`
+  (état actualisé) + `{command,session_id,agent,action:"help"|"context"|"add"|"reset"|"unknown",changed,text,
+  sections}` ; ici `text`/`sections` sont la réponse à la commande. Commandes de l'interface de l'équipe :
+  `/aide` (`/help`, `/`), `/sa`, `/exigences` (`/req`), `/documentaire` (`/doc`), `/<agent> ajoute : <consigne>`,
+  `/<agent> reinitialiser` (`reset`). Une commande ne lance, ne reprend ni ne décide jamais une analyse et ne
+  produit aucun export ; seul le fichier `Donnees/analyses/consignes_personnalisees.json` peut changer (écriture
+  atomique, 600 sous POSIX ; fichier retiré quand il n'en reste aucune). Les consignes s'ajoutent à la fin du
+  prompt système des agents pour les analyses V2 suivantes et pour les corrections d'une analyse en pause (relues à
+  chaque reprise). Erreurs : 400 `invalid_command` (vide, plus de 6 000 caractères), `not_a_command` (sans « / »),
+  `invalid_fields`, `invalid_revision`, `invalid_id` ; 404 analyse inconnue ; 409 `busy` (ajout ou
+  réinitialisation pendant une analyse en file ou en cours ou un test de connexion), `stale_revision` (`revision`
+  fournie et périmée), `instructions_limit` (20 consignes par agent, 40 au total, 20 000 caractères au total),
+  `unsafe_instructions` (fichier des consignes lien symbolique ou hors des données V2 : refusé aussi par la
+  lecture des agents, le lancement, le détail et la reprise d'une analyse).
+- Un texte commençant par « / » est refusé comme besoin (`POST /api/sessions`, champ `text` de
+  `POST /api/uploads`) et comme commentaire de décision : 400 `command_not_allowed`, à taper dans l'espace Agents.
+
 Statuts d’analyse : `running`, `awaiting_review`, `exported`, `export_incomplete`,
 `rejected`, `failed`, `interrupted`. Erreurs : `{error:{code,message}}`.
 L’état `model` est le contrat `EtatSRD` existant (capacites, fonctions, echanges,

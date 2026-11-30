@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -22,6 +23,23 @@ def make_icon(path: Path) -> None:
     image.save(path, sizes=[(16, 16), (32, 32), (48, 48), (128, 128), (256, 256)])
 
 
+def verification_command(bootstrapper: Path) -> tuple[list[str], dict[str, str]]:
+    """Commande du contrôle Authenticode : PowerShell 7 s'il est installé, sinon Windows PowerShell.
+
+    Lancé depuis PowerShell 7, Windows PowerShell hérite d'un PSModulePath qui pointe vers les modules de
+    PowerShell 7 et ne peut plus charger Microsoft.PowerShell.Security : sans la variable, il reprend ses
+    chemins par défaut.
+    """
+    environment = dict(os.environ)
+    shell = shutil.which("pwsh")
+    if shell is None:
+        shell = "powershell.exe"
+        for name in [name for name in environment if name.upper() == "PSMODULEPATH"]:
+            del environment[name]
+    verification = ROOT / "studio/packaging/verify_microsoft.ps1"
+    return [shell, "-NoProfile", "-NonInteractive", "-File", str(verification), "-Path", str(bootstrapper)], environment
+
+
 def build(engine: Path, capella: Path, bootstrapper: Path, compiler: Path) -> Path:
     if platform.system() != "Windows":
         raise RuntimeError("Le paquet Windows doit être construit sur Windows (voir le workflow dédié).")
@@ -32,9 +50,8 @@ def build(engine: Path, capella: Path, bootstrapper: Path, compiler: Path) -> Pa
     if not bootstrapper.is_file() or not compiler.is_file():
         raise ValueError("Le programme WebView2 vérifié et le compilateur Inno Setup sont requis.")
     # Contrôle Authenticode du bootstrapper avant de le redistribuer. Aucun script distant n'est exécuté.
-    verification = ROOT / "studio/packaging/verify_microsoft.ps1"
-    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(verification),
-                    "-Path", str(bootstrapper)], check=True)
+    command, environment = verification_command(bootstrapper)
+    subprocess.run(command, env=environment, check=True)
     distribution = ROOT / "build/windows"
     distribution.mkdir(parents=True, exist_ok=True)
     icon = distribution / "Atelier.ico"

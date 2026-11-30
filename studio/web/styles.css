@@ -1248,6 +1248,160 @@ select.champ {
 .bandeau-ia-texte { flex: 1; min-width: 0; color: var(--encre-2); }
 .bandeau-ia-titre { font-weight: 600; color: var(--encre); }
 
+/* ---------- Agents ---------- */
+
+.analyse-tete-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; flex: none; }
+
+.agents { display: flex; flex-direction: column; gap: 18px; }
+.agents > .agents-onglets { margin-bottom: 0; }
+.agents > .banniere { margin-bottom: 0; }
+.agents-note { margin-top: 0; }
+
+.agents-portee {
+  padding: 16px 18px;
+  border: 1px solid #D4E3E7;
+  border-radius: var(--r-m);
+  background: var(--petrole-voile);
+}
+.agents-portee .titre-section { margin-bottom: 8px; }
+.agents-portee-liste { display: flex; flex-direction: column; gap: 6px; color: var(--encre-2); }
+.agents-portee-liste li { display: flex; gap: 10px; }
+.agents-portee-liste .icone { color: var(--petrole); margin-top: 2px; }
+.agents-portee-liste strong { color: var(--encre); font-weight: 600; }
+.agents-portee-liste .portee-ambre .icone { color: var(--ambre); }
+
+.agent-panneau {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 22px 24px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.agent-panneau:focus-visible { outline-offset: 4px; }
+.agent-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.agent-tete-texte { min-width: 0; }
+.agent-tete > .commande-code { flex: none; }
+.agent-titre { font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -.015em; }
+.agent-role { margin-top: 4px; max-width: 680px; color: var(--encre-2); white-space: pre-wrap; }
+
+.agent-bloc-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.agent-bloc-tete .bouton-discret-danger { margin-top: 0; }
+
+.consignes { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.consignes li { padding-left: 4px; white-space: pre-wrap; }
+.consignes li::marker { color: var(--encre-3); font-size: 13px; }
+.consignes-recap {
+  margin-top: 12px;
+  max-height: 200px;
+  overflow: auto;
+  color: var(--encre-2);
+  font-size: 13.5px;
+}
+.modale-note { margin-top: 12px; font-size: 13.5px; }
+
+.agent-ajout { padding-top: 18px; border-top: 1px solid var(--ligne-douce); }
+.agent-ajout .etiquette { margin-top: 10px; }
+.agent-ajout .champ-texte { min-height: 76px; }
+.agent-ajout .envoi { margin-top: 12px; }
+
+.agent-depliants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ligne-douce);
+}
+.agent-contexte { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.agent-contexte > .aide { margin-top: -4px; }
+
+.accordeon-compact { border-radius: var(--r-m); }
+.accordeon-compact > summary { padding: 11px 16px; border-radius: var(--r-m); font-size: 14px; }
+.accordeon-compact > :not(summary) { padding: 0 16px 14px; }
+.agent-depliants .accordeon + .accordeon,
+.agent-contexte .accordeon + .accordeon,
+.commande-resultat .accordeon + .accordeon { margin-top: 0; }
+.accordeon > .agent-texte { margin: 0 16px 14px; padding: 12px 14px; }
+
+.agent-texte {
+  max-height: 420px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: var(--r-s);
+  background: var(--ivoire);
+  color: var(--encre-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.commande-code {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ivoire-2);
+  color: var(--encre);
+  font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.raccourcis { display: flex; flex-direction: column; gap: 6px; }
+.raccourcis-titre {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--encre-3);
+}
+.puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.puces + .raccourcis-titre { margin-top: 6px; }
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--ligne);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--petrole-fonce);
+  font: 13px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+.puce:hover:not(:disabled) { border-color: var(--petrole); background: var(--petrole-voile); }
+.puce:disabled { opacity: .6; cursor: progress; }
+.puce > span { font-family: var(--police); }
+.puce-modele { border-style: dashed; color: var(--encre-2); }
+
+.commande-form .etiquette { margin-top: 6px; }
+.agents-commandes .champ-groupe { max-width: none; }
+
+.agents-resultat:empty { display: none; }
+.commande-resultat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--ligne);
+  border-left: 3px solid var(--petrole);
+  border-radius: var(--r-m);
+  background: var(--surface);
+}
+.commande-resultat-vert { border-left-color: var(--vert); }
+.commande-resultat-ambre { border-left-color: var(--ambre-vif); background: var(--ambre-pale); }
+.commande-resultat-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.commande-resultat-titres { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.commande-resultat .actions { margin-top: 0; }
+
 /* ---------- Notifications ---------- */
 
 .notifications {
@@ -1329,6 +1483,11 @@ select.champ {
   .demarrage-etape .bouton { width: 100%; }
   .ia-choisi { flex-direction: column; }
   .ia-test-ligne .bouton { width: 100%; }
+  .analyse-tete-actions { justify-content: flex-start; }
+  .agent-panneau { padding: 18px 16px; }
+  .agent-tete { flex-direction: column; }
+  .agents-onglets .etape-onglet { flex: none; }
+  .agent-ajout .envoi .bouton { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
