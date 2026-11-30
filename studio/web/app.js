@@ -347,7 +347,8 @@ const api = {
   decision: (id, corps) => requete('POST', `/api/sessions/${enc(id)}/decision`, corps),
   capella: (id, revision) => requete('POST', `/api/sessions/${enc(id)}/capella`, { revision, open: true }),
   reprendre: (id, revision) => requete('POST', `/api/sessions/${enc(id)}/resume`, { revision }),
-  agents: () => requete('GET', '/api/agents'),
+  // Avec une analyse : réglages IA épinglés de cette analyse ; sans : réglages généraux.
+  agents: (sessionId) => requete('GET', sessionId ? `/api/agents?session_id=${enc(sessionId)}` : '/api/agents'),
   commande: (corps) => requete('POST', '/api/commands', corps),
 };
 
@@ -2720,16 +2721,23 @@ function listeAgents(d) {
     }));
 }
 
-/* Lecture locale d'une commande, pour la confirmation et l'envoi de la révision ; le backend reste seul juge. */
+/* Alias et réinitialisation reconnus par le backend (interface/session.py : ALIAS_COMMANDES, REINITIALISER). */
+const ALIAS_AGENTS = { sa: 'sa', exigences: 'exigences', exigence: 'exigences', req: 'exigences', documentaire: 'documentaire', doc: 'documentaire' };
+const REINITIALISER = /^(?:r[ée]initialiser?|r[ée]initialise|reset|d[ée]faut|par d[ée]faut)\s*$/i;
+
+/* Lecture locale d'une commande, pour la confirmation et l'envoi de la révision ; le backend reste seul juge.
+   agent est canonisé (/req -> exigences) pour le dialogue seulement : la commande envoyée reste celle saisie. */
 function lireCommande(brut) {
   const m = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(brut.trim());
   if (!m) return null;
   const reste = (m[2] || '').trim();
   const ajout = /^ajoute[rz]?\b\s*:?\s*([\s\S]*)$/i.exec(reste);
+  const nom = m[1].toLowerCase();
+  const canonique = Object.prototype.hasOwnProperty.call(ALIAS_AGENTS, nom) ? ALIAS_AGENTS[nom] : null;
   return {
-    agent: m[1].toLowerCase(),
+    agent: canonique || nom,
     modifie: reste.length > 0,
-    reinit: /^r[ée]initiali[sz]er\b/i.test(reste),
+    reinit: canonique != null && REINITIALISER.test(reste),
     ajout: ajout ? ajout[1].trim() : null,
   };
 }
@@ -2823,7 +2831,7 @@ async function vueAgents(r) {
     if (enSuivi) return;
     enSuivi = true;
     suivre(async (actifSuivi) => {
-      const d = await api.agents();
+      const d = await api.agents(sid);
       if (!actifSuivi()) return false;
       appliquer(d, false);
       if (!d?.busy) { enSuivi = false; return false; }
@@ -2833,7 +2841,7 @@ async function vueAgents(r) {
 
   const recharger = async () => {
     try {
-      const d = await api.agents();
+      const d = await api.agents(sid);
       if (!vivant()) return;
       appliquer(d, true);
       surveiller();
@@ -3064,7 +3072,9 @@ async function vueAgents(r) {
     ];
     return h('div', null,
       h('dl', { class: 'faits' }, faits.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
-      h('p', { class: 'aide' }, 'Réglages communs aux trois agents, utilisés par les nouvelles analyses. ', h('a', { href: '#/reglages' }, 'Modifier dans Réglages'), '.'));
+      sid
+        ? h('p', { class: 'aide' }, 'Réglages de cette analyse, épinglés à son lancement : fournisseur, modèle et corrections automatiques restent ceux-ci pour elle. Changer les réglages généraux ne vaut que pour les nouvelles analyses. ', h('a', { href: '#/reglages' }, 'Réglages généraux'), '.')
+        : h('p', { class: 'aide' }, 'Réglages communs aux trois agents, utilisés par les nouvelles analyses. ', h('a', { href: '#/reglages' }, 'Modifier dans Réglages'), '.'));
   };
 
   const panneauAgent = (a) => {
@@ -3148,7 +3158,7 @@ async function vueAgents(r) {
           : h('p', { class: 'muet' }, 'Aucune consigne ajoutée : l’agent suit ses consignes par défaut.')),
       formulaire,
       h('div', { class: 'agent-depliants' },
-        h('details', { class: 'accordeon accordeon-compact' }, h('summary', null, 'Réglages IA'), reglagesIA()),
+        h('details', { class: 'accordeon accordeon-compact' }, h('summary', null, sid ? 'Réglages IA de cette analyse' : 'Réglages IA'), reglagesIA()),
         h('div', { class: 'agent-contexte' },
           h('h3', { class: 'titre-section' }, 'Contexte détaillé'),
           h('p', { class: 'aide' }, 'Ce que l’agent reçoit en plus de vos données. Ouvrez une section pour la lire.'),
@@ -3275,7 +3285,7 @@ async function vueAgents(r) {
   };
 
   try {
-    const d = await api.agents();
+    const d = await api.agents(sid);
     if (!vivant()) return;
     appliquer(d, true);
     surveiller();
