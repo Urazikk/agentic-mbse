@@ -1,6 +1,6 @@
 # Atelier MBSE V2 — installer et tester
 
-**[Télécharger la version de test 2.1](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.1.0-preview.1)**
+**[Télécharger la version de test 2.1](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.1.0-preview.2)**
 
 Cette page est le point d'entrée de la nouvelle application. Le code V2 est sur
 `feat/studio-v2-plug-and-play`, avec l'interface dans [`studio`](../studio).
@@ -12,8 +12,8 @@ d'installer Python pour essayer les paquets ci-dessous.
 
 | Ordinateur | Fichier à télécharger | État |
 |---|---|---|
-| Windows 10/11, processeur x64 Intel ou AMD | [Atelier-MBSE-Windows-x64-Setup.exe](https://github.com/Urazikk/agentic-mbse/releases/download/v2.1.0-preview.1/Atelier-MBSE-Windows-x64-Setup.exe) — environ 731 Mo | Installation et moteur installé vérifiés automatiquement sur Windows ; essai utilisateur attendu |
-| Mac à puce Apple M1, M2, M3 ou ultérieure | [Atelier-MBSE-Mac-ARM.dmg](https://github.com/Urazikk/agentic-mbse/releases/download/v2.1.0-preview.1/Atelier-MBSE-Mac-ARM.dmg) — environ 828 Mo | Application native et moteur essayés sur le Mac de développement |
+| Windows 10/11, processeur x64 Intel ou AMD | [Atelier-MBSE-Windows-x64-Setup.exe](https://github.com/Urazikk/agentic-mbse/releases/download/v2.1.0-preview.2/Atelier-MBSE-Windows-x64-Setup.exe) — environ 731 Mo | Installation et moteur installé vérifiés automatiquement sur Windows ; essai utilisateur attendu |
+| Mac à puce Apple M1, M2, M3 ou ultérieure | [Atelier-MBSE-Mac-ARM.dmg](https://github.com/Urazikk/agentic-mbse/releases/download/v2.1.0-preview.2/Atelier-MBSE-Mac-ARM.dmg) — environ 828 Mo | Application native et moteur essayés sur le Mac de développement |
 | Ancien Mac Intel ou Windows ARM | Pas de paquet validé dans cette livraison | Ne pas utiliser le paquet d'une autre architecture comme preuve de compatibilité |
 
 Se connecter à GitHub avec un compte autorisé sur ce dépôt si les liens affichent
@@ -71,8 +71,8 @@ Capella reste partielle : zéro erreur parmi les règles exécutées, 38 avertis
 sur le cas de démonstration, et `REQ_Relation_02` non évaluée.
 L'affichage des quotas reste à compléter. L'écran **Rapport d'usage** permet de
 prévisualiser puis télécharger les mesures ; les commentaires sont exclus par défaut.
-Ce rapport est ajouté au code après la première préversion téléchargeable et exige
-un paquet reconstruit pour être disponible dans l'application installée. Une démonstration enregistrée ne prouve pas la qualité
+Ce rapport est inclus à partir de la préversion 2 ; les anciens installateurs
+de la préversion 1 ne le proposent pas. Une démonstration enregistrée ne prouve pas la qualité
 d'une analyse produite par un fournisseur réel.
 
 Les données et réglages restent dans le compte utilisateur :
@@ -87,10 +87,10 @@ lancement, les étapes ci-dessus réussies, et le texte exact d'une erreur avec
 une capture si nécessaire. Tester aussi l'ouverture de la copie dans Capella.
 Ne pas joindre de clé API ni de modèle confidentiel.
 
-Le paquet Windows provient du [workflow vérifié](https://github.com/Urazikk/agentic-mbse/actions/runs/46421440034) :
-556 tests réussis, un ignoré, installation réelle, raccourci contrôlé et cinq
+Le paquet Windows provient du [workflow vérifié](https://github.com/Urazikk/agentic-mbse/actions/runs/46449003358) :
+594 tests réussis, un ignoré, installation réelle, raccourci contrôlé et cinq
 exports générés depuis le moteur installé. Les tests Mac comptent également
-556 réussites et un test Windows ignoré. La recette graphique sur un autre PC
+594 réussites et un test Windows ignoré. La recette graphique sur un autre PC
 et l'installation autonome par un tiers restent précisément l'objet de cet essai.
 
 Pour la recette sur un PC extérieur et le passage à une version stable :
