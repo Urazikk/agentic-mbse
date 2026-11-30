@@ -125,8 +125,9 @@ de son serveur ; les fichiers sont publiés sans écraser un export existant.
 
 ## Recette du 30 novembre 2026
 
-- 529 tests Python et Ruff passent sur Mac ; les tests de fabrication supplémentaires
-  sont suivis dans le workflow de distribution Windows.
+- Après intégration de l’équipe : 556 tests Python passent sur Mac, un test propre
+  à Windows est ignoré sur Mac ; Ruff passe. La fabrication et l’installation
+  sont aussi vérifiées dans le workflow de distribution Windows.
 - Parcours de démonstration testé dans le navigateur et fenêtre native affichée.
 - Bundle final démarré hors dépôt avec un environnement minimal ; exports Word,
   Markdown, JSON, PNG et archive Capella vérifiés.

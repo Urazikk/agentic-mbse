@@ -21,7 +21,17 @@ $Installation = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
     "/DIR=`"$Destination`"")
 if ($Installation.ExitCode -ne 0) { throw "Installation d'Inno Setup échouée : $($Installation.ExitCode)" }
 $Compiler = Join-Path $Destination 'ISCC.exe'
-if (-not (Test-Path -LiteralPath $Compiler) -or (Get-Item -LiteralPath $Compiler).VersionInfo.ProductVersion -notmatch '^7\.1\.1') {
-    throw "ISCC.exe d'Inno Setup 7.1.1 introuvable dans $Destination."
+# Pas de contrôle de ProductVersion : la ressource d'ISCC de la source officielle (issrc is-7_1_1,
+# Projects/Res/ISCC.versionandicon.res) porte 0.0.0.0. La version est prouvée par l'empreinte et la signature de
+# l'installateur ci-dessus, puis par la garde Ver >= EncodeVer(7, 1, 1) d'atelier-windows.iss à la compilation.
+if (-not (Test-Path -LiteralPath $Compiler -PathType Leaf)) {
+    Write-Host "ISCC.exe trouvés sous $Destination :"
+    Get-ChildItem -LiteralPath $Destination -Recurse -Filter 'ISCC.exe' -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host "  $($_.FullName)" }
+    if (Test-Path -LiteralPath $Journal -PathType Leaf) {
+        Write-Host "Fin du journal d'installation ($Journal) :"
+        Get-Content -LiteralPath $Journal -Tail 40 | ForEach-Object { Write-Host "  $_" }
+    }
+    throw "ISCC.exe absent de $Destination après l'installation d'Inno Setup 7.1.1."
 }
 Write-Output $Compiler

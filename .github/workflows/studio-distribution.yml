@@ -24,6 +24,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Installer Inno Setup 7.1.1 vérifié (utilisateur courant)
+        id: inno
+        shell: pwsh
+        run: |
+          $Compiler = ./studio/packaging/prepare_inno.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'Inno7') | Select-Object -Last 1
+          "iscc=$Compiler" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -50,12 +56,6 @@ jobs:
           ./studio/packaging/verify_microsoft.ps1 -Path build/MicrosoftEdgeWebview2Setup.exe
       - name: Embarquer Python et le moteur
         run: python -m studio.build_engine
-      - name: Installer Inno Setup 7.1.1 vérifié (utilisateur courant)
-        id: inno
-        shell: pwsh
-        run: |
-          $Compiler = ./studio/packaging/prepare_inno.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'Inno7') | Select-Object -Last 1
-          "iscc=$Compiler" >> $env:GITHUB_OUTPUT
       - name: Construire l'installeur avec ses raccourcis
         run: python -m studio.build_windows --engine build/distribution/AtelierEngine --capella build/capella-windows --webview2 build/MicrosoftEdgeWebview2Setup.exe --iscc "${{ steps.inno.outputs.iscc }}"
       - name: Installer le paquet dans un dossier au chemin long

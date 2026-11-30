@@ -43,6 +43,11 @@ def test_inno_7_is_pinned_verified_before_running_and_installed_without_admin():
     assert preparation.index("Get-AuthenticodeSignature") < preparation.index("Start-Process")
     assert "'/CURRENTUSER'" in preparation
     assert not any(mot in preparation for mot in ("LongPathsEnabled", "HKLM", "RunAs"))
+    # Échec réel en CI : la ressource ProductVersion d'ISCC 7.1.1 officiel vaut 0.0.0.0 ; seule l'existence est
+    # contrôlée, la version l'est par l'empreinte, la signature et la garde EncodeVer du script Inno.
+    assert "VersionInfo" not in preparation
+    assert "Test-Path -LiteralPath $Compiler -PathType Leaf" in preparation
+    assert preparation.index("$Journal -Tail") < preparation.index("throw \"ISCC.exe absent")
     workflow = (build_windows.ROOT / ".github/workflows/studio-distribution.yml").read_text(encoding="utf-8")
     assert "Inno Setup 6" not in workflow and '--iscc "${{ steps.inno.outputs.iscc }}"' in workflow
     assert "-lt 269" in workflow and "ATELIER_INSTALLE }}/Backend/AtelierEngine.exe" in workflow
