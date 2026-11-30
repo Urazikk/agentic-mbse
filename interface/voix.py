@@ -1,6 +1,7 @@
 """Dictée vocale dans l'interface : alternative au clavier pour décrire le besoin, dicter des exigences ou
 répondre à une proposition. L'audio enregistré par le micro du navigateur (st.chat_input(accept_audio=True))
-est transcrit par Voxtral de Mistral (même clé que le LLM, offre gratuite, environ 1 s pour une phrase),
+est transcrit par Voxtral de Mistral (même clé que le LLM, environ 1 s pour une phrase ; payant à l'usage depuis
+la fin de l'offre gratuite « Experiment » en 11/2026, 402 sans facturation activée),
 puis remis dans la zone de saisie sans être envoyé : l'ingénieur relit, corrige une erreur de transcription ou
 complète, puis envoie par Entrée (depouiller). Seul appel sortant ajouté : l'audio part chez Mistral, comme le texte
 du message partirait au LLM.
@@ -53,7 +54,11 @@ def transcrire(audio: bytes, nom: str = "dictee.wav", essais: int = 3) -> str:
                               timeout=60)
         except requests.RequestException as e:
             raise DicteeImpossible(f"dictée impossible, Mistral injoignable : {e}") from None
-        if r.status_code == 429:   # offre gratuite : environ 1 requête par seconde
+        if r.status_code == 402:   # 11/2026 : facturation à l'usage non activée sur le compte Mistral
+            raise DicteeImpossible("dictée indisponible : la transcription Mistral est payante à l'usage depuis la "
+                                   "fin de l'offre gratuite « Experiment » (402). Activer « Billing » dans "
+                                   "console.mistral.ai, ou taper le texte")
+        if r.status_code == 429:   # limite de débit du compte
             if essai < essais - 1:
                 time.sleep(2)
                 continue

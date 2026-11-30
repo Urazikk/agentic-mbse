@@ -5,8 +5,8 @@ système ARCADIA (capacités, fonctions, échanges, chaînes) et relient chaque 
 relisez et validez : vous obtenez une spécification Word et une copie de modèle Capella. Rien n'est écrit sans
 votre accord.
 
-**Ce qu'il faut.** Un PC Windows 10 ou 11, ou un Mac récent ; une connexion Internet ; environ 15 minutes la
-première fois ; aucun droit administrateur. **Python 3.12** s'il n'est pas déjà installé :
+**Ce qu'il faut.** Un PC Windows 10 ou 11, ou un Mac récent (lanceur Mac pas encore essayé sur un vrai Mac) ; une
+connexion Internet ; environ 15 minutes la première fois. **Python 3.12** s'il n'est pas déjà installé :
 Windows https://www.python.org/downloads/windows/ (cocher **« Add python.exe to PATH »** au début de
 l'installation), Mac https://www.python.org/downloads/macos/ (installateur officiel).
 
@@ -29,17 +29,17 @@ suivantes, quelques secondes suffisent. **Gardez la fenêtre du lanceur ouverte*
 
 ![Schéma : double-clic sur le lanceur, puis fenêtre du lanceur et ses messages](fiche_prise_en_main/etape2_lanceur.png)
 
-## 3. Coller sa clé Mistral gratuite
+## 3. Coller une clé API
 
-Au premier lancement, l'interface affiche l'encart **Configurer l'accès au LLM**. Cliquez sur **Ouvrir la console
-Mistral**, connectez-vous (compte gratuit), choisissez l'offre gratuite « Experiment » si elle est demandée, puis
-**API Keys** > **Create new key**. Copiez la clé (Mistral ne la montre qu'une fois), collez-la dans le champ, puis
-**Tester et enregistrer**. Un petit appel de test est fait ; si Mistral répond, la clé est enregistrée sur votre
-poste (fichier `.env` du dossier) et n'est envoyée qu'à Mistral. Sans clé, **Continuer sans clé (faux LLM)** fait
-découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus tard : panneau de gauche,
-**Changer de clé**.
+Au premier lancement, l'interface affiche l'encart **Configurer l'accès au LLM**. Gardez **Gemini** (gratuit,
+recommandé, proposé en premier), ou choisissez **Mistral** (payant à l'usage : son offre gratuite « Experiment »
+n'existe plus) ou **Groq**. Cliquez sur **Ouvrir la console**, créez une clé en suivant les étapes affichées,
+collez-la dans le champ, puis **Tester et enregistrer**. Si l'appel de test réussit, la clé est enregistrée sur
+votre poste (fichier `.env` du dossier) et n'est envoyée qu'à ce fournisseur. Sans clé, **Continuer sans clé (faux LLM)** fait
+découvrir l'outil avec des réponses enregistrées. Pour saisir la clé plus tard : panneau de gauche,
+**Configurer la clé API** (**Changer de clé** une fois une clé enregistrée).
 
-![Capture : encart Configurer l'accès au LLM, puis message Clé testée et enregistrée](fiche_prise_en_main/etape3_cle.png)
+![Capture : encart Configurer l'accès au LLM, Gemini choisi parmi les trois fournisseurs](fiche_prise_en_main/etape3_cle.png)
 
 ## 4. Lancer une première analyse
 
@@ -57,9 +57,11 @@ découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus t
 
 3. L'outil répond « J'ai compris : 5 exigences, scénario S2. » ; les agents travaillent 1 à 3 minutes. Relisez
    la proposition : chiffres clés, anomalies détectées, onglets **Schéma**, **Fonctions**, **Exigences**...
-4. **Valider et exporter**, ou **Demander une correction** en décrivant ce qui ne va pas (les agents reprennent).
-5. Après l'export : **Télécharger specification.docx** (la spécification Word) et **Télécharger la copie Capella
-   (.zip)** (à ouvrir dans Capella 7.0 avec l'add-on Requirements).
+4. **Valider et exporter**, ou **Demander une correction** : décrire ce qui ne va pas dans **Ce qu'il faut
+   corriger**, puis **Envoyer la correction** (les agents reprennent).
+5. Après l'export : **Télécharger la spécification (Word)** et **Télécharger la copie Capella (.zip)** (le reste
+   dans **Autres fichiers**). Dans Capella 7.0.1 avec l'add-on Requirements Viewpoint 0.14.0 : **File** >
+   **Import** > **General** > **Existing Projects into Workspace** > **Select archive file**, choisir le zip.
 
 ![Capture : proposition à valider, boutons Valider et exporter et Demander une correction](fiche_prise_en_main/etape4_proposition.png)
 ![Capture : export réussi et boutons de téléchargement](fiche_prise_en_main/etape4_export.png)
@@ -73,10 +75,14 @@ découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus t
   Vidéo `capsule_projet_capella.mp4`.
 - **Commandes du chat** : `/aide` liste les commandes ; `/sa` montre le rôle et les consignes de l'agent SA ;
   `/sa ajoute : <consigne>` lui ajoute une consigne. Vidéo `capsule_commandes.mp4`.
-- **Historique** : panneau de gauche, vos analyses récentes ; un clic en rouvre une, **Nouvelle analyse** en
-  commence une autre ; renommer ou supprimer dans **Cette analyse**. Vidéo `capsule_historique.mp4`.
-- Vidéos (dossier `docs/videos/`) : `agentic_mbse_presentation.mp4` (présentation et démarrage, 1 min 30) et
-  `capsule_cle_api.mp4` (clé API).
+- **Import direct dans votre projet** : chemin du `.aird` dans **Ou votre projet Capella (.aird)**, case **Import
+  direct dans ce projet** ; enregistrez et fermez d'abord le projet dans Capella. Après votre accord, il est
+  sauvegardé puis modifié ; suivez la marche à suivre affichée (F5, rouvrir le `.aird`, Validate Model).
+- **Historique** : panneau de gauche ; un clic rouvre une analyse, **Nouvelle analyse** en commence une autre ;
+  renommer ou supprimer dans **Cette analyse**, ou corbeille au survol. Vidéo `capsule_historique.mp4`.
+- **Dictée** (micro) : seulement avec une clé Mistral facturée ; l'audio part chez Mistral : rien de confidentiel.
+- Vidéos (`docs/videos/`, tournées le 16/10, quelques boutons ont changé) : `agentic_mbse_presentation_musique.mp4`
+  (présentation et démarrage, 1 min 42, avec musique), `capsule_cle_api.mp4` (clé API).
 
 ## En cas de problème
 
@@ -84,8 +90,8 @@ découvrir l'outil avec des réponses enregistrées. Pour changer de clé plus t
 |---|---|
 | « Python est introuvable », ou l'installation n'aboutit pas | Installer Python 3.12 (lien ci-dessus ; Windows : cocher « Add python.exe to PATH ») ; vérifier la connexion (proxy d'entreprise : définir `HTTPS_PROXY`) ; double-cliquer de nouveau : l'installation reprend |
 | La page ne répond plus, la fenêtre du lanceur s'est fermée | L'application est arrêtée : double-cliquer de nouveau sur le lanceur. Message « module absent » : supprimer le dossier `.venv` du projet, puis relancer |
-| « Clé non enregistrée : clé refusée par Mistral (401) » | Recopier la clé en entier, ou en créer une autre dans la console Mistral |
-| « quota momentanément atteint (429) » | Attendre une à quelques minutes et réessayer ; vérifier que l'offre gratuite « Experiment » est activée. En attendant : LLM **faux** dans le panneau de gauche |
+| « clé refusée (401) », « facturation (402) » | 401 : recopier la clé ou en créer une autre. 402 : Mistral n'est plus gratuit, activer « Billing » ou passer à Gemini ou Groq |
+| « quota momentanément atteint (429) » | Attendre quelques minutes, ou le lendemain (quota du jour de Gemini, Groq). En attendant : LLM **faux** |
 | Le navigateur ne s'ouvre pas, ou le port 8501 est déjà pris | Ouvrir l'adresse « Local URL » affichée dans la fenêtre du lanceur (http://localhost:8501, ou 8502 si 8501 est occupé) |
 | Import automatique dans Capella refusé : « utilisé par un Capella ouvert » | Concerne l'import automatique (option du `README.md`). Fermer Capella, puis **Réessayer l'import dans Capella** (les agents ne sont pas rappelés) |
 

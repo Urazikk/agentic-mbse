@@ -16,13 +16,29 @@ Fiche de prise en main sur 2 pages, avec captures : [`docs/fiche_prise_en_main.p
 2. Double-cliquer sur **`Lancer Agentic MBSE.bat`** (Windows) ou **`Lancer Agentic MBSE.command`** (macOS) :
    le premier lancement installe tout (3 à 10 min, via `installer.ps1` / `installer.sh`), puis l'interface s'ouvre
    dans le navigateur. Garder la fenêtre du lanceur ouverte : la fermer arrête l'application.
-3. Coller sa clé Mistral gratuite dans l'encart **Configurer l'accès au LLM** : elle est testée par un petit appel
-   puis enregistrée dans `.env` (« Continuer sans clé » garde le faux LLM ; « Changer de clé » dans le panneau de
-   gauche).
+3. Coller une clé API dans l'encart **Configurer l'accès au LLM** : Gemini (gratuit, LLM par défaut), Mistral
+   (payant à l'usage, son offre gratuite « Experiment » n'existe plus) ou Groq (gratuit). Elle est testée par un petit appel
+   puis enregistrée dans `.env` (« Continuer sans clé » garde le faux LLM ; « Configurer la clé API », ou
+   « Changer de clé » une fois une clé enregistrée, dans le panneau de gauche).
 4. Décrire le système ou coller ses exigences dans le chat, puis valider ou demander une correction.
 
 Guide pas à pas : [`docs/guide_demarrage.md`](docs/guide_demarrage.md). Installation en ligne de commande
 ci-dessous.
+
+## Limites connues (version 1.0.0)
+
+- Couche SA seulement ; la SA générée seule reste éloignée d'une SA d'expert (F1 des fonctions 0,58 depuis les
+  exigences, 0,53 depuis le besoin seul avec `gemini-lite` le 29/11 ; 0,50 et 0,32 avec `codestral` le 06/10) : la
+  relecture de l'ingénieur est indispensable.
+- S1 : SA à deux niveaux de fonctions demandée et contrôlée depuis le 28/11, pas encore revérifiée avec Mistral
+  (un seul niveau au dernier essai).
+- Import et validation automatiques dans Capella testés sous Windows seulement ; lanceur macOS pas encore essayé
+  sur un vrai Mac.
+- Diagrammes Capella natifs en essai, désactivés par défaut ; projet lié à une bibliothèque Capella non pris en
+  charge.
+- La dictée part chez Mistral, même avec un LLM local, et demande une clé Mistral facturée.
+
+Liste complète et chiffres de référence : [`docs/notes_version_1.0.md`](docs/notes_version_1.0.md).
 
 ## Installation
 
@@ -80,19 +96,33 @@ python -m pytest tests -q
 Le diagnostic affiche `[OK]`, `[!!]` (avertissement) ou `[KO]` (à corriger) pour Python, chaque
 dépendance et les clés API. Les tests ne demandent ni réseau ni clé.
 
-## Clé API (LLM gratuit)
+## Clé API
 
 Le plus simple : la coller dans l'interface (encart « Configurer l'accès au LLM » au premier lancement, puis
-« Changer de clé » dans le panneau de gauche), qui la teste et l'écrit dans `.env`. À la main :
+« Configurer la clé API » ou « Changer de clé » dans le panneau de gauche), qui la teste et l'écrit dans `.env`.
+À la main :
 
 ```
 cp .env.exemple .env        # Windows : copy .env.exemple .env
 ```
-Renseigner au moins `MISTRAL_API_KEY` (clé gratuite sur console.mistral.ai). Groq, Gemini et Ollama
-(local, sans clé) sont aussi disponibles, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est
-jamais commité.
+Renseigner au moins une clé :
 
-Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel codestral`. Le diagnostic affiche aussi les
+- `GEMINI_API_KEY` (aistudio.google.com, offre gratuite sans carte) pour `gemini-lite` (gemini-3.5-flash-lite), le
+  LLM par défaut depuis le 29/11 : mesuré au moins au niveau de codestral sur 17 analyses, avec 2 à 6 fois moins de
+  tokens, et une analyse AIDA complète acceptée par Capella
+  ([`docs/benchmark_sans_mistral.md`](docs/benchmark_sans_mistral.md)).
+- `MISTRAL_API_KEY` (console.mistral.ai) pour `codestral`, le LLM mesuré jusqu'en octobre. L'offre gratuite
+  « Experiment » n'existe plus (11/2026) : l'API est payante à l'usage et répond `402`
+  (`billing_no_api_budget_configured`) tant que la facturation n'est pas activée (« Billing »). Ordre de grandeur
+  au tarif affiché en 11/2026 (0,30 $ par million de tokens en entrée, 0,90 $ en sortie) : moins de 0,05 $ par
+  analyse AIDA. La dictée vocale passe toujours par Mistral.
+- `GROQ_API_KEY` (console.groq.com, `groq-gptoss`) : offre gratuite, pas encore mesurée sur nos cas.
+
+L'interface choisit au lancement le premier LLM dont la clé est définie (Gemini, puis Mistral, puis Groq). Ollama (local, sans
+clé) est aussi disponible, voir `benchmark/fournisseurs.py`. Le fichier `.env` n'est jamais commité.
+
+Tester la clé avec un petit appel : `python -m sf8.diagnostic --appel gemini-lite` (ou `codestral`,
+`groq-gptoss`). Le diagnostic affiche aussi les
 en-têtes de limite renvoyés par le fournisseur (noms et valeurs des seuls en-têtes `ratelimit`, puis les noms des
 autres en-têtes reçus ; jamais de clé) : à faire une fois avec une vraie clé pour vérifier les vrais noms.
 
@@ -119,8 +149,9 @@ Pour écrire aussi le résultat dans Capella, ajouter `--modele chemin/vers/mode
 approuvé est écrit dans une copie du projet (`sorties/<run>/<projet>/`), puis relu pour vérifier chaque
 élément et chaque lien exigence-fonction. Le modèle d'origine n'est pas modifié. Import automatique :
 ajouter `--en-place` pour écrire directement dans le projet après l'accord de l'ingénieur ; le projet est
-d'abord sauvegardé dans `sorties/<run>/sauvegarde_<projet>_<date>/`, puis, dans Capella, rafraîchir (F5)
-ou rouvrir le projet pour voir et adapter les éléments. Les exigences non fonctionnelles (sûreté, masse,
+d'abord sauvegardé dans `sorties/<run>/sauvegarde_<projet>_<date>/` (enregistrer et fermer le projet dans Capella
+avant l'accord), puis, dans Capella : sélectionner le projet puis F5 (File > Refresh), fermer et rouvrir le `.aird`,
+recharger sans enregistrer l'ancienne session (elle écraserait l'import), puis Validate Model. Les exigences non fonctionnelles (sûreté, masse,
 performance...) deviennent des « Constraints » Capella allouées au système, aux capacités, chaînes ou
 fonctions. Les éléments créés
 n'apparaissent encore dans aucun diagramme : les ajouter depuis Capella. Les exigences utilisent le
@@ -140,9 +171,10 @@ Options utiles :
 python -m orchestration.run --cas cas/definitions/ife_s1.json
 ```
 Seul le besoin est fourni : l'agent SA en déduit capacités, fonctions, échanges et chaînes, puis
-l'agent Exigences rédige les exigences et les relie aux fonctions.
+l'agent Exigences rédige les exigences et les relie aux fonctions. La SA sur deux niveaux de fonctions est demandée et
+contrôlée depuis le 28/11, pas encore revérifiée avec Mistral.
 
-Chaque run écrit aussi `consommation.json` (appels et tokens par agent) pour suivre les quotas gratuits.
+Chaque run écrit aussi `consommation.json` (appels et tokens par agent) pour suivre les quotas et le coût.
 
 ## Scénario S3 : compléter un modèle existant
 
@@ -181,8 +213,9 @@ Le message envoyé s'affiche tout de suite dans la conversation, avec la mention
 **Dictée** : le bouton micro de la barre de saisie remplace le clavier (besoin, exigences, réponse à une
 proposition). L'audio est transcrit par Voxtral de Mistral (même clé `MISTRAL_API_KEY`, environ 1 s), une phrase
 par ligne : dicter « Le système doit ... . Le système doit ... » donne deux exigences (S2). Le navigateur demande
-l'accès au micro la première fois ; il ne l'accorde que sur http://localhost (ou en HTTPS).
-**Document** : le trombone de la barre de saisie accepte un PDF, un Word (.docx) ou un texte (.txt, .md), 20 Mo
+l'accès au micro la première fois ; il ne l'accorde que sur http://localhost (ou en HTTPS). L'audio part chez
+Mistral même si le LLM choisi est local (`ollama-qwen`) : ne rien dicter de confidentiel.
+**Document** : le bouton **+** de la barre de saisie accepte un PDF, un Word (.docx) ou un texte (.txt, .md), 20 Mo
 au plus ; l'analyse part aussitôt. Le texte est extrait en local (pypdf, python-docx) : les phrases avec
 « doit », « devra », « shall », chaque puce d'une liste introduite par « ... doit ... : », les rangées de tableau
 finies par un niveau (« Temps de réaction : < 3,5 s : Critique ») et les paragraphes commençant par un
@@ -196,7 +229,7 @@ défaut (de même pour `/exigences` et `/documentaire`). Les consignes sont gard
 `sorties/consignes_personnalisees.json` (hors git) et valent pour les analyses lancées depuis l'interface ;
 `run.py` et le benchmark gardent les consignes par défaut : une consigne personnalisée n'est pas mesurée. Une
 commande n'est jamais une analyse ni une réponse à une proposition en pause.
-**Projet Capella (S3, compléter un modèle)** : déposer par le trombone le zip du dossier du projet, ou ses
+**Projet Capella (S3, compléter un modèle)** : déposer par le bouton **+** le zip du dossier du projet, ou ses
 fichiers `.aird`, `.capella` et `.afm` ensemble (le `.aird` seul ne suffit pas : le modèle est dans le
 `.capella`). Le projet est recopié dans `sorties/projets/` ; l'analyse part aussitôt, avec pour besoin le texte
 tapé avec le dépôt (sinon « compléter l'analyse système » du projet). Après l'accord, l'export écrit une **copie**
@@ -207,7 +240,8 @@ leur titre (titre du projet, sinon début du besoin) et leur statut (en pause, e
 interrompu). Un clic rouvre l'analyse sans rappeler le LLM : conversation, proposition, décision et fichiers
 produits ; une proposition en pause reste à valider. « Cette analyse » permet de la renommer ou de la supprimer
 (après confirmation ; seuls ses fichiers dans `sorties/` sont effacés, une sauvegarde d'import direct est gardée).
-Le LLM « faux » permet d'essayer sans clé. Aperçu : `docs/captures/`.
+Le LLM « faux » permet d'essayer sans clé. Captures de l'interface actuelle : fiche de prise en main
+(`docs/fiche_prise_en_main/`).
 
 ## Import automatique dans Capella
 
@@ -216,7 +250,8 @@ tuteur). Capella n'a pas d'API : le code utilise sa ligne de commande (`capellac
 importer la copie dans votre workspace, la migrer si besoin, la **valider avec les règles de Capella**, puis
 ouvrir Capella sur ce workspace. Le modèle d'origine n'est jamais modifié. Cet import concerne la copie ;
 avec l'import direct (`--en-place`, case « Import direct dans ce projet »), le projet de l'ingénieur, déjà
-dans son workspace, est modifié après sauvegarde : rafraîchir (F5) dans Capella. Sans cette configuration, tout
+dans son workspace, est modifié après sauvegarde : le fermer dans Capella avant l'accord, puis suivre la marche
+affichée (F5, fermer et rouvrir le `.aird`, Validate Model). Sans cette configuration, tout
 fonctionne aussi : la copie est écrite dans `sorties/<run>/`, à importer à la main (File > Import).
 
 Installation, une fois par poste (testé sous Windows) :
@@ -245,14 +280,15 @@ demande et du run (`drone_surveillance_autonome_<run>`). Les diagrammes ne sont 
 depuis l'explorateur. Le journal du run affiche le résultat de la validation Capella (erreurs et avertissements) ;
 une erreur arrête l'export avant l'ouverture de Capella (statut `export_incomplet`).
 
-## Comparer les LLM gratuits
+## Comparer les LLM
 
 ```
-python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss gemini-flash --runs 2
+python -m benchmark.graphe --fournisseurs ministral-14b groq-gptoss gemini-lite --runs 2
 ```
 Chaque LLM passe par la chaîne complète jusqu'à la pause humaine, sans rien valider ni écrire. Le tableau
 compare taux de succès, appels, tokens, corrections, réparations, anomalies restantes, exigences liées
 et F1. Depuis GitHub : onglet *Actions* > *benchmark LLM*. `--fournisseurs faux` vérifie l'outil sans clé.
+Sans offre gratuite Mistral, procédure et quotas à prévoir : [`docs/benchmark_sans_mistral.md`](docs/benchmark_sans_mistral.md).
 
 Tout modèle proposé par une plateforme se teste sans modifier le code, avec `plateforme:modele` :
 ```
@@ -275,7 +311,7 @@ affiche `SF7 : alerte : ... risque de troncature`. Prévoir assez de mémoire po
 ## Rapport d'usage
 
 Pour renvoyer à l'équipe des mesures sur vos analyses (durées, corrections, anomalies, validation Capella) sans
-aucun contenu : barre latérale de l'interface, « Rapport d'usage pour l'équipe », ou
+aucun contenu par défaut (texte des demandes de correction seulement sur option) : barre latérale de l'interface, « Rapport d'usage pour l'équipe », ou
 
 ```bash
 python -m sf8.rapport_usage            # écrit sorties/rapport_usage_<date>.json (à renvoyer) et .md
@@ -326,7 +362,7 @@ Copies du modèle vide ouvertes et validées par Capella 7.0.1 le 29/09 (voir Im
 | `sf5/` | export de l'état approuvé dans une copie du modèle Capella, import automatique dans Capella |
 | `sf8/` | diagnostic d'installation |
 | `cas/` | cas d'usage, extracteur Capella, comparateur face à une référence |
-| `benchmark/` | comparaison des LLM gratuits |
+| `benchmark/` | comparaison des LLM |
 | `spikes/` | essais techniques (écriture capellambse) |
 
 Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`.
@@ -338,7 +374,8 @@ Détails : `CLAUDE.md` (contexte projet), `README_sf3_spike.md`, `cas/README.md`
 | `variable MISTRAL_API_KEY absente` | créer `.env` depuis `.env.exemple` |
 | `ModuleNotFoundError` | relancer le script d'installation, ou activer `.venv` puis `pip install -r requirements.txt -c constraints.txt` |
 | Délai dépassé, erreur de connexion | vérifier `HTTPS_PROXY`, ou tester `--llm faux` |
-| `429 Too Many Requests` | quota gratuit atteint : attendre ou changer de fournisseur |
+| `402`, `billing_no_api_budget_configured` | Mistral : l'offre gratuite « Experiment » n'existe plus ; activer la facturation à l'usage (console Mistral, « Billing »), ou choisir `gemini-lite` ou `groq-gptoss` avec leur clé, ou `faux` |
+| `429 Too Many Requests` | quota atteint (offres gratuites : aussi par jour) : attendre ou changer de fournisseur |
 | `export_incomplet`, « utilisé par un autre Capella » | fermer Capella (vérifier aussi qu'aucun `capella.exe` ou `capellac.exe` ne reste dans le gestionnaire des tâches), puis « Réessayer l'import dans Capella » dans l'interface, ou `python -m sf5.import_capella sorties/<run>/<projet> <projet>` ; la sortie de Capella est dans `sorties/<run>/capella_migration.log` et `capella_validation.log` |
 | « Some viewpoints are missing », « Requirements Viewpoint » | installer l'add-on compilé (Import automatique dans Capella, étape 2) |
 | Capella ne démarre pas, dossier de quelques Mo | zip extrait dans un chemin trop long : réextraire dans `C:\Capella70` |

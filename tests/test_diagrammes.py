@@ -11,13 +11,16 @@ from orchestration.faux_llm import REPONSES, depuis_fichier
 from orchestration.graphe import construire_graphe
 from sf3.etat import EtatSRD
 from sf5 import diagrammes_capella, documentaire, images
-from sf5.disposition import Lien, _coupe, couches, disposer, vue_architecture, vue_chaine
+from sf5.disposition import (ECART_X, ECART_X_MAX, Lien, _coupe, couches, disposer, largeur_nom, mi_trajet,
+                              vue_architecture, vue_chaine)
 from sf5.export_capella import exporter
 from sf5.verification import verifier
 
 VIDE = pathlib.Path("cas/modeles/vide/empty.aird")
 CAS = json.loads(pathlib.Path("cas/definitions/drone_s2_provisoire.json").read_text(encoding="utf-8"))
 DRONE = json.loads((REPONSES / "drone_s2.json").read_text(encoding="utf-8"))
+IFE = json.loads(pathlib.Path("cas/references/ife_sa.json").read_text(encoding="utf-8"))
+XMI_TYPE = "{http://www.omg.org/XMI}type"
 
 
 def etat_drone() -> EtatSRD:
@@ -37,6 +40,34 @@ def etat_decompose() -> EtatSRD:
     d["echanges"].append({"id": "EXC-008", "nom": "Alerte batterie", "source_fct": "FCT-007",
                           "cible_fct": "FCT-011"})
     return EtatSRD.model_validate(d)
+
+
+def etat_ife() -> EtatSRD:
+    """Modèle IFE officiel (cas public dense : 41 échanges entre 32 fonctions feuilles), sans ses uuid : exporté
+    comme un état généré."""
+    def sans_uuid(o):
+        if isinstance(o, dict):
+            return {k: sans_uuid(v) for k, v in o.items() if k != "uuid_capella"}
+        return [sans_uuid(v) for v in o] if isinstance(o, list) else o
+    return EtatSRD.model_validate(sans_uuid(IFE))
+
+
+def boite(centre, l: float, h: float) -> tuple[float, float, float, float]:
+    return centre[0] - l / 2, centre[1] - h / 2, centre[0] + l / 2, centre[1] + h / 2
+
+
+def se_recouvrent(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def contraste(a: str, b: str) -> float:
+    """Rapport de contraste WCAG 2 entre deux couleurs « r,v,b » (luminance relative)."""
+    def luminance(c: str) -> float:
+        r, v, b = (x / 255 / 12.92 if x / 255 <= 0.04045 else ((x / 255 + 0.055) / 1.055) ** 2.4
+                   for x in map(int, c.split(",")))
+        return 0.2126 * r + 0.7152 * v + 0.0722 * b
+    clair, sombre = sorted((luminance(a), luminance(b)), reverse=True)
+    return (clair + 0.05) / (sombre + 0.05)
 
 
 def empreinte(dossier: pathlib.Path) -> str:
@@ -101,6 +132,28 @@ def test_vue_chaine_limitee_a_la_chaine():
 def test_vue_vide_sans_erreur():
     d = vue_architecture(EtatSRD(scenario="S1"))
     assert d.boites == {} and d.largeur > 0 and len(d.cadres) == 1
+
+
+def test_ecart_des_colonnes_selon_le_nom_le_plus_long():
+    """28/11 : 110 pixels entre deux colonnes ne laissaient la place qu'à un nom de 14 caractères."""
+    def ecart(nom: str) -> float:
+        d = disposer([("Système", True, [("F1", "Un"), ("F2", "Deux")])], [Lien("EXC-001", nom, "F1", "F2")])
+        return d.boites["F2"].x - d.boites["F1"].x - d.boites["F1"].l
+    assert ecart("Position") == ECART_X
+    assert ecart("Point d'inspection atteint") >= largeur_nom("Point d'inspection atteint")
+    assert ecart("Données de divertissement à la demande des passagers") == ECART_X_MAX
+
+
+@pytest.mark.parametrize("fabrique", [etat_drone, etat_decompose, etat_ife])
+def test_noms_des_images_ni_superposes_ni_sur_une_fonction(fabrique):
+    """28/11 : le nom d'un échange retombait sur le premier candidat, posé sur une fonction (drone : 3 noms, IFE : 11
+    et 4 paires de noms superposés). Chaque nom est maintenant posé là où il recouvre le moins."""
+    d = vue_architecture(fabrique())
+    places = images._etiquettes(d)
+    noms = {x.id: boite(places[x.id], largeur_nom(images._nom_echange(x.nom)), 16) for x in d.liens}
+    fonctions = [(b.x, b.y, b.x + b.l, b.y + b.h) for b in d.boites.values()]
+    assert [(a, b) for a, b in itertools.combinations(noms, 2) if se_recouvrent(noms[a], noms[b])] == []
+    assert [i for i, r in noms.items() if any(se_recouvrent(r, f) for f in fonctions)] == []
 
 
 # --- images de la spécification ------------------------------------------------------------------------------
@@ -239,3 +292,64 @@ def test_controle_detecte_reference_cassee(copie_avec_diagrammes, tmp_path):
     cible = rap.uuids["FCT-001"]
     aird.write_text(texte.replace(f"#{cible}", "#00000000-0000-0000-0000-000000000000"), encoding="utf-8")
     assert any("absent" in p for p in diagrammes_capella.controler(aird))
+
+
+@pytest.fixture(scope="module")
+def copie_ife(tmp_path_factory):
+    srd = etat_ife()
+    return srd, exporter(srd, VIDE, tmp_path_factory.mktemp("ife"), nom="ife_diag", diagrammes=True)
+
+
+def noms_relus(aird) -> dict[str, tuple[list, list]]:
+    """Pour chaque diagramme d'Agentic MBSE relu par capellambse : (boîte du nom de chaque échange, centre relu
+    dans sa position GMF et taille estimée comme à l'écriture ; point de référence du nom, à mi-longueur du trajet)
+    et boîtes des fonctions."""
+    import capellambse
+    from capellambse import diagram as cd
+    vues = {}
+    for diag in capellambse.MelodyModel(str(aird)).diagrams:
+        if diag.name in diagrammes_capella.NOMS:
+            rendu = diag.render(None)
+            noms = [(boite(e.labels[0].center, *diagrammes_capella.taille_etiquette(e.labels[0].label)),
+                     mi_trajet(list(e.points))[0]) for e in rendu if isinstance(e, cd.Edge) and e.labels]
+            fonctions = [(b.pos.x, b.pos.y, b.pos.x + b.size.x, b.pos.y + b.size.y) for b in rendu
+                         if isinstance(b, cd.Box) and b.styleclass == "SystemFunction"]
+            vues[diag.name] = (noms, fonctions)
+    return vues
+
+
+@pytest.mark.parametrize("copie", ["copie_avec_diagrammes", "copie_ife"])
+def test_noms_des_echanges_lisibles_dans_capella(copie, request):
+    """D4 (recette du 21/11) : sans position GMF, Capella posait chaque nom au milieu de son trait (drone : une paire
+    de noms superposés, IFE : 19 paires et 8 noms sur une fonction). Relu par capellambse : aucun nom sur un autre ni
+    sur une fonction, aucun sur son trait."""
+    srd, rap = request.getfixturevalue(copie)[:2]
+    vues = noms_relus(rap.modele)
+    assert set(vues) == set(diagrammes_capella.NOMS)
+    for nom, (noms, fonctions) in vues.items():
+        assert len(noms) == len(vue_architecture(srd).liens) and fonctions, nom
+        assert [(a, b) for (a, _), (b, _) in itertools.combinations(noms, 2) if se_recouvrent(a, b)] == [], nom
+        assert [r for r, _ in noms if any(se_recouvrent(r, f) for f in fonctions)] == [], nom
+        assert [r for r, (x, y) in noms if r[0] <= x <= r[2] and r[1] <= y <= r[3]] == [], nom   # décollé du trait
+
+
+def test_libelles_contrastes_et_gardes_par_sirius(copie_avec_diagrammes):
+    """D5 (recette du 21/11) : chaque libellé a au moins 4,5:1 (WCAG, texte de 8 pt) sur les fonds où il peut se
+    trouver : un nom d'échange sur tout fond du diagramme (Système, acteur, fonction, blanc), un nom de cadre ou de
+    fonction sur son propre fond (noir par défaut). Avant : vert de Capella, 3,7:1 sur le bas du Système. Chaque
+    couleur de libellé est déclarée dans customFeatures, sinon un rafraîchissement Sirius remet celle du mapping."""
+    _, rap, _ = copie_avec_diagrammes
+    diagrammes = [el for el in ET.parse(rap.modele).getroot() if el.tag.endswith("}DSemanticDiagram")]
+    assert len(diagrammes) == 2
+    styles = [el for diag in diagrammes for el in diag.iter()]
+    fonds = {"255,255,255"} | {el.get(a) for el in styles for a in ("backgroundColor", "foregroundColor", "color")
+                               if el.get(a) and el.get(XMI_TYPE) in ("diagram:FlatContainerStyle", "diagram:Square")}
+    noms_echanges = [el.get("labelColor") for el in styles if el.get(XMI_TYPE) == "diagram:CenterLabelStyle"]
+    assert noms_echanges and len(fonds) >= 5
+    assert [(c, f) for c in set(noms_echanges) for f in fonds if contraste(c, f) < 4.5] == []
+    for el in styles:
+        if el.get(XMI_TYPE) in ("diagram:FlatContainerStyle", "diagram:Square"):
+            propre = [el.get(a) for a in ("backgroundColor", "foregroundColor", "color") if el.get(a)]
+            assert all(contraste(el.get("labelColor", "0,0,0"), f) >= 4.5 for f in propre), el.attrib
+        if el.get("labelColor"):
+            assert "labelColor" in [c.text for c in el if c.tag == "customFeatures"], el.attrib

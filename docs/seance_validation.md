@@ -6,7 +6,7 @@ sur le Mac de Simon. Chaque partie dit quoi faire, ce qui est attendu et quoi re
 résultats en fin de document et le pousser dans le dépôt (ou l'envoyer à Simon) avec les fichiers demandés.
 
 Prérequis : `main` à jour (version 1.0.0, affichée en première ligne de `python -m sf8.diagnostic`), une clé
-Mistral personnelle pour les parties C et E.
+Gemini personnelle (gratuite, aistudio.google.com) pour les parties C et E.
 
 ## A. Installation par une personne hors de l'équipe (critère 4) : 30 min, Windows
 
@@ -28,7 +28,8 @@ quand même). Renvoyer : temps total et blocages.
 ## C. Régression de l'export Capella depuis le 15/10 (critère 1) : 25 min, Windows avec Capella
 
 L'export a changé depuis la dernière validation (schémas, nom des copies, diagrammes en essai) : il faut la refaire.
-`.env` contient `MISTRAL_API_KEY`, `CAPELLA_HOME` et `CAPELLA_WORKSPACE` ; Capella est fermé.
+`.env` contient `GEMINI_API_KEY`, `CAPELLA_HOME` et `CAPELLA_WORKSPACE` ; Capella est fermé (LLM par défaut :
+`gemini-lite` depuis le 29/11 ; AIDA S2 exporté avec 0 erreur Capella ce jour-là).
 
 ```
 python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --auto accord --modele cas/modeles/vide/empty.aird
@@ -45,17 +46,21 @@ Suivre `docs/verification_capella.md` section 6 (points D1 à D8, avec `CAPELLA_
 8 points sur 8. Renvoyer : le tableau D1 à D8 rempli, une capture du [SAB] et du [SDFB], l'Error Log en cas de souci.
 Si tout est bon, les diagrammes seront activés par défaut dans la version livrée.
 
-## E. Limite de l'offre Mistral et mesures sur le code actuel : 10 min de manipulation, Mac ou Windows
+## E. Mesures sur le code actuel : fait le 29/11 avec `gemini-lite`
+
+Mistral n'a plus d'offre gratuite (402 sans facturation) : les mesures ont été faites le 29/11 avec `gemini-lite`,
+devenu le LLM par défaut (17 analyses, toutes jusqu'à la validation ; `docs/benchmark_sans_mistral.md`). Pour les
+refaire sur un autre poste :
 
 ```
-python -m sf8.diagnostic --appel codestral
-python -m benchmark.graphe --fournisseurs codestral --runs 5 --cas cas/definitions/aida_s2.json cas/definitions/aida_liens.json
+python -m sf8.diagnostic --appel gemini-lite
+python -m benchmark.graphe --fournisseurs gemini-lite --runs 5 --cas cas/definitions/aida_s2.json cas/definitions/aida_liens.json
 ```
 
-La première commande affiche les en-têtes de limite renvoyés par Mistral (noms et valeurs, jamais la clé) : copier
-tout le bloc « en-têtes de limite ». La seconde tourne seule une trentaine de minutes (10 analyses) et écrit un
-tableau dans `benchmark/resultats/` : renvoyer le fichier `.md` produit. Attendu : 5/5 et 5/5 atteignent la
-validation, F1 des liens proche de 0,94 sur `aida_liens` (mesure du 06/10).
+La seconde commande tourne seule une quinzaine de minutes (10 analyses) et écrit un tableau dans
+`benchmark/resultats/` : renvoyer le fichier `.md` produit. Attendu : 5/5 et 5/5 atteignent la validation, F1 des
+liens proche de 0,92 sur `aida_liens` (29/11). Gemini n'envoie aucun en-tête de limite : la vérification des noms
+d'en-têtes ne vaut que pour Mistral, avec une clé facturée (`--appel codestral`).
 
 ## F. Rapport d'usage : 2 min
 
@@ -69,10 +74,10 @@ renverra : vérifier qu'il se lit bien.
 |---|---|---|---|
 | A. Installation par un tiers (Windows) | | | |
 | B. Installation sur Mac | | | |
-| C. Drone S2 codestral, validation Capella | | | |
-| C. AIDA S2 codestral, validation Capella | | | |
+| C. Drone S2 gemini-lite, validation Capella | | | |
+| C. AIDA S2 gemini-lite, validation Capella (0 erreur le 29/11) | | | |
 | C. Drone S2 faux LLM, validation Capella | | | |
 | D. Diagrammes natifs, points D1 à D8 | /8 | | |
-| E. En-têtes de limite Mistral | | | |
+| E. Mesures gemini-lite (fait le 29/11) | | | |
 | E. Benchmark AIDA S2 et aida_liens | | | |
 | F. Rapport d'usage | | | |

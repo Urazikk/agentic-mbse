@@ -7,14 +7,14 @@ Pillow (déjà installé avec Streamlit) et la police Open Sans fournie par cape
 Capella : fonctions du Système en vert, fonctions d'acteurs en bleu, ports de sortie pleins, d'entrée vides.
 """
 from __future__ import annotations
-import itertools
 import math
 import pathlib
 import re
 from collections.abc import Callable
 from xml.sax.saxutils import escape, quoteattr
 from sf3.etat import EtatSRD
-from sf5.disposition import TAILLE_PORT, Disposition, vue_architecture, vue_chaine
+from sf5.disposition import (TAILLE_PORT, Disposition, etiquettes, largeur_nom, trajet, vue_architecture,
+                             vue_chaine)
 
 COULEURS = {
     "systeme": ("#E3F2FC", "#4A4A97"), "acteur": ("#F2F4F7", "#4A4A97"),
@@ -29,33 +29,9 @@ def _nom_echange(nom: str) -> str:
     return nom if len(nom) <= NOM_ECHANGE_MAX else nom[:NOM_ECHANGE_MAX - 1].rstrip() + "…"
 
 
-def _trajet(d: Disposition, lien) -> list[tuple[float, float]]:
-    return d.trajets.get(lien.id) or [d.ports[(lien.id, "out")].centre, d.ports[(lien.id, "in")].centre]
-
-
-def _largeur_nom(nom: str) -> float:
-    return 6.8 * len(nom) + 10
-
-
 def _etiquettes(d: Disposition) -> dict[str, tuple[float, float]]:
-    """Centre du nom de chaque échange : sur son trajet (segments horizontaux d'abord, du plus long au plus
-    court, au milieu puis aux quarts), à la première place où le nom ne recouvre ni une fonction ni un nom déjà
-    placé ; à défaut, au milieu du plus long segment."""
-    places: dict[str, tuple[float, float]] = {}
-    occupees: list[tuple[float, float, float, float]] = [(b.x - 2, b.y - 2, b.x + b.l + 2, b.y + b.h + 2)
-                                                          for b in d.boites.values()]
-    for x in d.liens:
-        demi_l, demi_h = _largeur_nom(_nom_echange(x.nom)) / 2, 9
-        segments = sorted(itertools.pairwise(_trajet(d, x)),
-                          key=lambda s: (abs(s[0][1] - s[1][1]) >= 1, -math.dist(*s)))
-        candidats = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in segments
-                     for t in (0.5, 0.3, 0.7)]
-        place = next((c for c in candidats if not any(
-            c[0] - demi_l < r[2] and c[0] + demi_l > r[0] and c[1] - demi_h < r[3] and c[1] + demi_h > r[1]
-            for r in occupees)), candidats[0])
-        places[x.id] = place
-        occupees.append((place[0] - demi_l, place[1] - demi_h, place[0] + demi_l, place[1] + demi_h))
-    return places
+    """Centre du nom de chaque échange (sf5.disposition.etiquettes) : sur le trait, le nom ayant un fond blanc."""
+    return etiquettes(d, lambda x: (largeur_nom(_nom_echange(x.nom)), 18))
 
 
 def _fleche(a: tuple[float, float], b: tuple[float, float], taille: float = 9) -> list[tuple[float, float]]:
@@ -90,7 +66,7 @@ def svg(d: Disposition) -> str:
                  f'fill="{bord}">{escape(b.id)}</text>')
     couleur = COULEURS["echange"]
     for x in d.liens:
-        points = _trajet(d, x)
+        points = trajet(d, x)
         pointe = " ".join(f"{px:.1f},{py:.1f}" for px, py in _fleche(*points[-2:]))
         trace = " ".join(f"{px:.1f},{py:.1f}" for px, py in points)
         L.append(f'<polyline points="{trace}" fill="none" stroke="{couleur}" stroke-width="1.4"/>'
@@ -103,7 +79,7 @@ def svg(d: Disposition) -> str:
     for x in d.liens:   # noms en dernier, sur fond blanc, pour rester lisibles
         mx, my = places[x.id]
         nom = _nom_echange(x.nom)
-        largeur = _largeur_nom(nom)
+        largeur = largeur_nom(nom)
         L.append(f'<rect x="{mx - largeur / 2:.0f}" y="{my - 9:.0f}" width="{largeur:.0f}" height="16" rx="3" '
                  f'fill="#FFFFFF" fill-opacity="0.9"/><text x="{mx:.0f}" y="{my + 3:.0f}" text-anchor="middle" '
                  f'font-size="11" fill="{couleur}">{escape(nom)}</text>')
@@ -149,7 +125,7 @@ def png(d: Disposition, chemin: pathlib.Path, largeur_max: int = 3200) -> None:
         dessin.text((k * (b.x + b.l / 2), k * (b.y + 8)), b.id, fill=bord, font=petit, anchor="mm")
     couleur = COULEURS["echange"]
     for x in d.liens:
-        points = _trajet(d, x)
+        points = trajet(d, x)
         dessin.line([(px * k, py * k) for px, py in points], fill=couleur, width=max(1, round(1.4 * k)),
                     joint="curve")
         dessin.polygon([(px * k, py * k) for px, py in _fleche(*points[-2:])], fill=couleur)

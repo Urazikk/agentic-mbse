@@ -60,6 +60,20 @@ def test_anomalie_sa_relance_les_deux_agents(tmp_path):
     assert res["__interrupt__"][0].value["anomalies"] == []
 
 
+def test_s1_sur_un_seul_niveau_corrige_par_l_agent_sa(tmp_path):
+    """Recette Windows du 24/11 : en S1, SA sur un seul niveau. La consigne S1 demande les sous-fonctions, et une SA
+    plate renvoie l'agent SA à la correction avec le contrôle DECOMPOSITION_ABSENTE."""
+    cas = {"scenario": "S1", "besoin": CAS["besoin"]}
+    deux_niveaux = json.loads(SA_OK)
+    deux_niveaux["fonctions"].append({"id": "FCT-010", "nom": "Lire le récepteur GNSS", "parent": "FCT-007"})
+    deux_niveaux["fonctions"].append({"id": "FCT-011", "nom": "Filtrer la position", "parent": "FCT-007"})
+    llm = FauxLLM(reponses={"SA": [SA_OK, json.dumps(deux_niveaux)], "EXIGENCES": [EXIG_OK]})
+    lancer(llm, tmp_path, cas=cas, max_corrections=1)
+    sa = prompts_sa(llm)
+    assert "décompose chaque fonction principale" in sa[0]   # consigne S1
+    assert len(sa) == 2 and "DECOMPOSITION_ABSENTE" in sa[1]
+
+
 def test_correction_sa_sans_echanges_de_chaine(tmp_path):
     """Les échanges d'une chaîne sont déduits par le code : la proposition renvoyée à l'agent SA ne les montre pas
     (06/10 : ils alourdissaient ses corrections, SA de 150 à 200 fonctions sur AIDA S2)."""

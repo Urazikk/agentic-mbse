@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from sf8 import diagnostic
 
@@ -133,3 +134,40 @@ def test_capella_problemes_signales_sans_bloquer(monkeypatch, tmp_path, options,
     problemes = [msg for ok, msg in diagnostic.verifier_capella() if not ok]
     assert any(attendu in m for m in problemes), problemes
     assert all(m.startswith(diagnostic.AVERTISSEMENTS) for m in problemes)
+
+
+class _CorpsLent(httpx.SyncByteStream):
+    """Corps qui n'arrive pas : en-têtes 200 reçus, puis délai dépassé (Gemini gratuit, 29/11)."""
+    def __iter__(self):
+        raise httpx.ReadTimeout("corps non reçu")
+
+
+def test_appel_test_une_seule_tentative_et_reponse_lente_expliquee(monkeypatch):
+    """29/11 : « gemini-flash : Request timed out » sans dire que Gemini avait répondu 200, après jusqu'à 7
+    tentatives comptées dans le quota du jour. Un seul appel, et le message distingue un modèle lent d'un réseau."""
+    from sf8 import diagnostic
+    monkeypatch.setenv("GEMINI_API_KEY", "cle-test")
+    requetes = []
+
+    def lent(req):
+        requetes.append(req)
+        return httpx.Response(200, headers={"content-type": "application/json"}, stream=_CorpsLent())
+    ok, message = diagnostic.appel_test("gemini-flash", http_client=httpx.Client(transport=httpx.MockTransport(lent)))
+    assert not ok and len(requetes) == 1
+    assert "réponse HTTP 200" in message and "modèle lent" in message
+
+    def muet(req):
+        raise httpx.ConnectTimeout("injoignable")
+    ok, message = diagnostic.appel_test("gemini-flash", http_client=httpx.Client(transport=httpx.MockTransport(muet)))
+    assert not ok and "aucune réponse du fournisseur" in message
+
+
+def test_cle_acceptee_mais_modele_lent_enregistree(tmp_path, monkeypatch):
+    from interface import cle_api
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.delenv("GEMINI_API_KEY")   # rétablie à la fin du test (enregistrer() la définit)
+    lent = "gemini-flash : APITimeoutError : Request timed out. (après 120 s ; réponse HTTP 200 reçue en 0.9 s : ...)"
+    ok, message = cle_api.enregistrer("AbCdEfGh0123456789IjKl", "gemini", env=tmp_path / ".env",
+                                      appel=lambda m: (False, lent))
+    assert ok and "modèle lent" in message
+    assert "GEMINI_API_KEY=AbCdEfGh0123456789IjKl" in (tmp_path / ".env").read_text(encoding="utf-8")

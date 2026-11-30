@@ -147,7 +147,8 @@ def test_contenu_en_liste_des_modeles_qui_raisonnent():
     assert json.loads(texte) == {"a": 1}
 
 
-@pytest.mark.parametrize(("code", "attendu"), [(403, "403"), (404, "404"), (400, "400"), (422, "422")])
+@pytest.mark.parametrize(("code", "attendu"), [(402, "Experiment"), (403, "403"), (404, "404"), (400, "400"),
+                                               (422, "422")])
 def test_erreur_api_codes_frequents(code, attendu):
     class ErreurHttp(Exception):
         status_code = code

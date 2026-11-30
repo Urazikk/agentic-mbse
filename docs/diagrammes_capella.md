@@ -95,14 +95,17 @@ même contrôle (point 9).
 
 ## 4. Ce qui ne l'est pas, risques
 
-- **Jamais ouvert dans le vrai Capella.** capellambse lit la même structure que Sirius mais ne l'exécute pas.
+- **Ouvert une seule fois dans le vrai Capella** (recette Windows du 21/11, Capella 7.0.1 : 6 points sur 8 OK,
+  réserves D4 et D5 corrigées le 28/11, à revérifier). capellambse lit la même structure que Sirius mais ne l'exécute pas.
   Risques : style ou mapping refusé par Sirius à l'ouverture, actualisation (F5) qui recalcule les styles (sans
   gravité) ou qui ajoute des éléments, en-tête des cadres mal estimé (fonctions décalées de quelques pixels),
   validation `capellac` qui signale les diagrammes. Le pire cas (session Sirius qui ne s'ouvre pas) toucherait le
   critère 1 : c'est pourquoi l'essai est désactivé par défaut. Procédure : `docs/verification_capella.md`,
   section 6 (8 points, 15 minutes, sous Windows).
-- Noms d'échanges : dans Capella, placés par Capella au milieu du trait, ils peuvent se chevaucher quand deux
-  échanges se croisent (dans les images, ils sont placés hors des fonctions et des autres noms).
+- Noms d'échanges (28/11, réserve D4) : posés par `disposition.etiquettes` à côté de leur trait, hors des fonctions
+  et des autres noms, position écrite dans le nœud GMF 6001 telle que capellambse la relit ; la taille des noms est
+  estimée (Segoe UI 8 pt) et le placement de Capella supposé identique à celui relu par capellambse : à revérifier.
+  Libellés en vert foncé 0,60,30 déclarés dans `customFeatures` (réserve D5).
 - Pas de diagramme de chaîne fonctionnelle natif ([SFCD]) ni de diagramme de capacité ([CC], [MCB]) : les chaînes
   ont leurs images. Pas de diagramme sur le modèle d'origine ni en import direct.
 - Grand modèle (plus de 30 fonctions feuilles) : la vue reste lisible mais large ; aucun repli automatique

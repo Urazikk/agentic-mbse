@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 from pydantic import ValidationError
-from .etat import SYSTEME, EtatSRD
+from .etat import SYSTEME, EtatSRD, Scenario
 
 Niveau = Literal["structure", "tracabilite"]
 
@@ -121,7 +121,13 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
             if f not in fct_ids:
                 anos.append(Anomalie("structure", "REF_INCONNUE", x.id, f"fonction {f} inexistante"))
         if x.source_fct == x.cible_fct:
-            anos.append(Anomalie("tracabilite", "BOUCLE", x.id, "source et cible identiques"))
+            # règle Capella DCOM_23. « source et cible identiques » ne disait pas quoi changer : 29/11, AIDA S2 avec
+            # gemini-lite, 2 boucles inchangées sur 4 tours, puis 2 erreurs DCOM_23 à la validation Capella
+            anos.append(Anomalie("tracabilite", "BOUCLE", x.id,
+                                 f"« {x.nom} » relie {x.source_fct} « {noms.get(x.source_fct, '?')} » à elle-même "
+                                 "(Capella refuse un échange en boucle, règle DCOM_23) : remplace source_fct ou "
+                                 f"cible_fct par l'autre fonction, ou l'acteur, qui produit ou utilise « {x.nom} », "
+                                 "ou supprime l'échange s'il reste interne à cette fonction"))
         # règle Capella DCOM_20 : un échange relie des fonctions feuilles, jamais une fonction décomposée. Le message
         # nomme l'extrémité à changer et les feuilles candidates : sans elles, codestral ne corrigeait jamais
         # (15/10 : 5 anomalies inchangées sur 4 tours, 3 démos Drone S2 sur 3 refusées par Capella)
@@ -207,7 +213,16 @@ def controler(etat: EtatSRD, uuids_modele: set[str] | None = None,
                                  f"« {f.nom} » décrit une interface, pas une fonction : supprime-la, remplace-la par "
                                  "des échanges fonctionnels entre la fonction de l'acteur et la fonction du Système "
                                  "qui produit ou utilise l'information, et relie ses exigences à cette fonction"))
-    req_ids = {r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
+    # S1 : sans exigence fournie, la consigne « sous-fonctions quand une exigence vise un détail » ne donnait qu'un
+    # niveau (recette Windows du 24/11) ; le cadrage du tuteur demande des fonctions SA sur deux niveaux
+    systeme = [f for f in etat.fonctions if f.allouee_a == SYSTEME]
+    if etat.scenario is Scenario.S1 and systeme and not any(f.parent for f in systeme):
+        anos.append(Anomalie("tracabilite", "DECOMPOSITION_ABSENTE", SYSTEME,
+                             f"SA sur un seul niveau ({len(systeme)} fonctions du Système, aucune sous-fonction) : "
+                             "décompose chaque fonction principale qui regroupe plusieurs actions en 2 à 5 "
+                             "sous-fonctions (parent = son identifiant) et rebranche ses échanges sur ces "
+                             "sous-fonctions"))
+    req_ids ={r.id for r in etat.exigences} | {ct.origine for ct in etat.contraintes if ct.origine}
     anos += [Anomalie("tracabilite", "EXIGENCE_FOURNIE_ABSENTE", f"REQ-{i:03d}",
                       "exigence fournie absente de la proposition : reprends-la avec cet identifiant")
              for i in range(1, nb_fournies + 1) if f"REQ-{i:03d}" not in req_ids]

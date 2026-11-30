@@ -78,6 +78,21 @@ def test_encart_interface(tmp_path, monkeypatch):
     envoye = at.session_state["rapport_usage"]
     assert '"analyses_llm_reel": 0' in envoye and BESOIN not in envoye
     assert at.session_state["rapport_usage_resume"].startswith("# Rapport d'usage Agentic MBSE")
+    # recette du 24/11 (téléchargement non confirmé) : clic sans réexécution de la page, nom daté, JSON lisible
+    bouton = at.sidebar.get("download_button")[0].proto
+    assert bouton.label == "Télécharger le rapport (JSON)" and bouton.ignore_rerun
+    assert json.loads(envoye)["synthese"]["analyses"] == 2
+    assert any("Préparé le" in c.value for c in at.sidebar.caption)
+
+
+def test_analyse_en_pause_dite_en_pause(tmp_path):
+    """Le graphe dit « en_cours » tant qu'une analyse n'est pas finie : le rapport disait « en_cours » pour une
+    analyse qui attend la décision de l'ingénieur."""
+    cas = {"scenario": "S2", "besoin": BESOIN, "exigences_fournies": [EXIGENCE]}
+    en_pause = session.lancer(cas, "faux", sortie=tmp_path)
+    assert rapport_usage.rapport(tmp_path)["analyses"][0]["statut"] == "en_pause"
+    session.decider(en_pause, "accord", sortie=tmp_path)
+    assert rapport_usage.rapport(tmp_path)["analyses"][0]["statut"] == "exporte"
 
 
 def test_avertissement_donnees_sortantes(tmp_path, monkeypatch):
@@ -94,3 +109,38 @@ def test_avertissement_donnees_sortantes(tmp_path, monkeypatch):
     assert avis()
     at.sidebar.selectbox(key="llm").set_value("ollama-qwen").run()
     assert not avis() and not at.exception
+
+
+def test_dictee_signalee_avec_un_llm_local(tmp_path, monkeypatch):
+    """Recette du 28/11 (point 12) : avec `ollama-qwen`, la note disait « rien ne sort du poste », mais la dictée part
+    chez Mistral (Voxtral) quel que soit le LLM. L'interface le dit quand la dictée est disponible ; avec un LLM
+    Mistral, l'avis général sur les données sortantes suffit."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-de-test")
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    dictee = lambda: any("La dictée est transcrite par Mistral" in c.value for c in at.sidebar.caption)   # noqa: E731
+    at.sidebar.selectbox(key="llm").set_value("ollama-qwen").run()
+    assert dictee() and not at.exception
+    at.sidebar.selectbox(key="llm").set_value("faux").run()
+    assert dictee()
+    at.sidebar.selectbox(key="llm").set_value("codestral").run()
+    assert not dictee()
+
+
+def test_dictee_absente_expliquee_avec_gemini_seul(tmp_path, monkeypatch):
+    """Recette du 30/11 : avec une clé Gemini seule (LLM par défaut), le micro n'apparaît pas, sans explication. La
+    barre latérale dit pourquoi ; rien avec le LLM « faux »."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.chdir(pathlib.Path(__file__).parent)
+    monkeypatch.setattr(session, "SORTIE", tmp_path)
+    from interface import cle_api
+    monkeypatch.setattr(cle_api, "ENV", tmp_path / ".env")   # le .env d'un poste de développement est ignoré
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "cle-de-test")
+    at = AppTest.from_file("../interface/app.py", default_timeout=60).run()
+    sans_micro = lambda: any("Pas de micro" in c.value for c in at.sidebar.caption)   # noqa: E731
+    assert at.sidebar.selectbox(key="llm").value == "gemini-lite" and sans_micro() and not at.exception
+    at.sidebar.selectbox(key="llm").set_value("faux").run()
+    assert not sans_micro()

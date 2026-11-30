@@ -16,6 +16,7 @@ sa conversation enregistrée (sorties/reprise/<id>_conversation.json), sans rapp
 """
 from __future__ import annotations
 import base64
+import datetime
 import json
 import os
 import pathlib
@@ -54,6 +55,8 @@ SCENARIOS = [("S1", "Partir d'une consigne", "Une phrase de besoin suffit : je d
                                            ".afm) ; cas prêts aida_s3 et ife_s3 à gauche.")]
 TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le système ou collez ses exigences ; "
            "« Nouvelle analyse » repart de zéro.")
+EN_COURS = ("Les agents travaillent encore sur cette analyse : votre message n'est pas pris en compte. Renvoyez-le "
+            "quand la proposition sera affichée.")
 QUESTION_EN_PAUSE = ("La proposition attend votre décision : « ok » ou « Valider et exporter » pour l'exporter, ou "
                      "« Demander une correction » en disant ce qu'il faut changer. Rien n'a été relancé.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
@@ -346,6 +349,15 @@ def executer(action, attente: str) -> None:
         dire("assistant", f"Je n'ai pas pu aller au bout : {erreur_api(e) or e}{conseil}")
 
 
+@st.fragment(run_every=3)
+def attendre_les_agents(run_id: str) -> None:
+    """Agents encore au travail ailleurs : la page se met à jour toute seule dès qu'ils ont fini leur étape."""
+    if session.etat_run(run_id) != "en_cours":
+        st.rerun(scope="app")
+    st.info(":material/hourglass_top: Les agents terminent leur étape en cours (page rechargée pendant leur travail, "
+            "ou analyse ouverte dans un autre onglet). La page se met à jour toute seule.")
+
+
 def lancer(cas, texte: str, modele: str | None = None) -> None:
     """Nouveau run ; son identifiant est noté dès le départ (reprise possible si la page est rechargée).
     modele : projet Capella déposé, qui remplace le modèle du panneau de gauche ; jamais d'import direct (le projet
@@ -455,17 +467,23 @@ def cle_disponible(nom: str) -> bool:
 
 
 def configurer_acces() -> None:
-    """Encart « Configurer l'accès au LLM » : au premier lancement sans clé Mistral, ou à la demande (« Changer de
-    clé »). La clé collée est testée par un petit appel, puis écrite dans .env ; elle n'est jamais réaffichée.
-    « Continuer sans clé » garde le faux LLM (réponses enregistrées)."""
+    """Encart « Configurer l'accès au LLM » : au premier lancement sans clé, ou à la demande (« Changer de clé »).
+    Gemini (gratuit, recommandé depuis le 29/11), Mistral (payant à l'usage depuis la fin de l'offre « Experiment »)
+    ou Groq (gratuit, non mesuré). La clé collée est testée par un petit appel, puis écrite dans .env ; elle n'est
+    jamais réaffichée. « Continuer sans clé » garde le faux LLM (réponses enregistrées)."""
     with st.container(border=True, key="config_llm"):
         st.markdown("#### :material/key: Configurer l'accès au LLM")
-        st.markdown("Les agents utilisent Mistral (offre gratuite). Une clé API suffit, à créer une fois :")
-        st.markdown("\n".join(f"{n}. {session.insecables(e)}" for n, e in enumerate(cle_api.ETAPES, 1)))
-        st.link_button("Ouvrir la console Mistral", cle_api.CONSOLE, icon=":material/open_in_new:")
-        st.text_input("Clé API Mistral", type="password", key="cle_api", autocomplete="off",
+        st.markdown("Une clé API suffit, à créer une fois. **Gemini** est gratuit et mesuré sur nos cas au niveau "
+                    "de Mistral : c'est le choix recommandé. Mistral est désormais payant à l'usage (son offre "
+                    "gratuite « Experiment » n'existe plus). Groq est gratuit, mais pas encore mesuré.")
+        acces = st.radio("Fournisseur", list(cle_api.ACCES), key="acces", horizontal=True,
+                         format_func=lambda k: cle_api.ACCES[k]["libelle"])
+        f = cle_api.ACCES[acces]
+        st.markdown("\n".join(f"{n}. {session.insecables(e)}" for n, e in enumerate(f["etapes"], 1)))
+        st.link_button(f"Ouvrir la console {f['nom']}", f["console"], icon=":material/open_in_new:")
+        st.text_input(f"Clé API {f['nom']}", type="password", key="cle_api", autocomplete="off",
                       placeholder="Collez la clé ici", help="Enregistrée dans le fichier .env de ce poste, "
-                      "jamais affichée ni envoyée ailleurs qu'à Mistral")
+                      f"jamais affichée ni envoyée ailleurs qu'à {f['nom']}")
         gauche, droite = st.columns(2)
         tester = gauche.button("Tester et enregistrer", key="tester_cle", type="primary",
                                icon=":material/check:", width="stretch")
@@ -475,10 +493,10 @@ def configurer_acces() -> None:
             st.session_state.pop("config_ouverte", None)
             st.rerun()
         if tester:
-            with st.spinner("Appel de test à Mistral..."):
-                ok, message = cle_api.enregistrer(st.session_state.get("cle_api", ""))
+            with st.spinner(f"Appel de test à {f['nom']}..."):
+                ok, message = cle_api.enregistrer(st.session_state.get("cle_api", ""), acces)
             if ok:
-                st.session_state.update(config_fermee=True, cle_enregistree=message, llm_par_defaut=True,
+                st.session_state.update(config_fermee=True, cle_enregistree=message, llm_par_defaut=f["modele"],
                                         effacer_cle=True)
                 st.session_state.pop("config_ouverte", None)
                 st.rerun()
@@ -500,10 +518,17 @@ def rapport_usage() -> None:
             r = rapport_usage_module.rapport(commentaires=commentaires)
             st.session_state.rapport_usage = json.dumps(r, indent=2, ensure_ascii=False)
             st.session_state.rapport_usage_resume = rapport_usage_module.en_markdown(r)
+            st.session_state.rapport_usage_date = datetime.datetime.now()
         if st.session_state.get("rapport_usage"):
-            st.download_button("Télécharger le rapport (JSON)", st.session_state.rapport_usage,
-                               file_name="rapport_usage_agentic_mbse.json", mime="application/json",
-                               key="rapport_telecharger", icon=":material/download:")
+            prepare = st.session_state.get("rapport_usage_date") or datetime.datetime.now()
+            st.caption(f"Préparé le {prepare:%d/%m à %H:%M} ; « Préparer le rapport » de nouveau après d'autres "
+                       "analyses.")
+            # recette du 24/11 : téléchargement non confirmé. Clic sans réexécution de la page (comme les autres
+            # téléchargements : sinon un run interrompu pouvait repartir), nom daté (pas de « (1) » sous Windows)
+            st.download_button("Télécharger le rapport (JSON)", st.session_state.rapport_usage.encode("utf-8"),
+                               file_name=f"rapport_usage_agentic_mbse_{prepare:%Y%m%d_%H%M}.json",
+                               mime="application/json", on_click="ignore", key="rapport_telecharger",
+                               icon=":material/download:")
             with st.popover("Voir ce qui sera envoyé"):
                 st.markdown(st.session_state.rapport_usage_resume)
 
@@ -532,8 +557,8 @@ def utilisation_llm(llm: str) -> None:
 # Accès au LLM : clé enregistrée au tour précédent, champ vidé avant sa création ; LLM par défaut sélectionné
 if st.session_state.pop("effacer_cle", False):
     st.session_state["cle_api"] = ""
-if st.session_state.pop("llm_par_defaut", False):
-    st.session_state["llm"] = PAR_DEFAUT
+if choisi := st.session_state.pop("llm_par_defaut", None):   # LLM de la clé tout juste enregistrée
+    st.session_state["llm"] = choisi
 
 with st.sidebar:
     logo = base64.b64encode(LOGO.encode()).decode()
@@ -543,7 +568,8 @@ with st.sidebar:
     rapport_usage()
     st.header("Réglages")
     choix_llm = ["faux", *FOURNISSEURS]
-    defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else "faux"   # sans clé : réponses enregistrées
+    # gemini-lite avec une clé Gemini, sinon Mistral ou Groq si leur clé est là, sinon réponses enregistrées
+    defaut = PAR_DEFAUT if cle_disponible(PAR_DEFAUT) else cle_api.llm_par_defaut()
     llm = st.selectbox("LLM", choix_llm, index=choix_llm.index(defaut), key="llm",
                        help="faux : réponses enregistrées, sans réseau ni clé")
     if llm != "faux" and not cle_disponible(llm):
@@ -551,8 +577,15 @@ with st.sidebar:
     if llm != "faux" and resoudre(llm).get("type") != "ollama":   # livraison au tuteur Thales : données sortantes
         st.caption(":material/public: Ce que vous saisissez ou déposez est envoyé à l'API du fournisseur, hors de ce "
                    "poste : aucune donnée confidentielle. Pour des données internes, LLM local `ollama-qwen`.",
-                   help="Seul appel sortant de l'outil. Ollama tourne sur votre poste : rien ne sort, au prix de la "
-                        "qualité des propositions (README, « Modèles locaux »).")
+                   help="Ollama tourne sur votre poste : le texte saisi ne sort pas (qualité des propositions non "
+                        "mesurée ; README, « Modèles locaux »). La dictée, elle, passe toujours par Mistral.")
+    if voix.disponible() and (llm == "faux" or resoudre(llm).get("cle") != voix.CLE):   # recette du 28/11, point 12
+        # la transcription (Voxtral) part chez Mistral quel que soit le LLM choisi : à dire avec un LLM local
+        st.caption(":material/mic: La dictée est transcrite par Mistral (Voxtral) : le son quitte ce poste, même "
+                   "avec ce LLM. Pour des données internes, tapez plutôt que de dicter.")
+    elif not voix.disponible() and llm != "faux":   # recette du 30/11 : avec Gemini seul, le micro disparaissait
+        st.caption(":material/mic_off: Pas de micro : la dictée passe par Mistral et demande une clé Mistral facturée "
+                   "(MISTRAL_API_KEY), en plus de celle de ce LLM.")
     utilisation_llm(llm)
     modele = st.selectbox("Modèle Capella", list(session.MODELES), key="modele",
                           help="Si un modèle est choisi, l'état approuvé est écrit dans une copie")
@@ -698,6 +731,8 @@ run_courant = st.session_state.get("run_id")
 # Boutons seulement sous la bulle la plus récente du run courant, et si elle montre une pause ; les propositions
 # précédentes sont affichées en résumé
 dernier = max((i for i, m in enumerate(messages) if m.get("vue") and m.get("run_id") == run_courant), default=None)
+# agents au travail sur ce run ailleurs (autre onglet, page d'avant un rechargement) : aucune décision possible ici
+agents_ailleurs = bool(run_courant) and session.etat_run(run_courant) == "en_cours"
 decision = None
 for i, m in enumerate(messages):
     with st.chat_message(m["role"]):
@@ -714,7 +749,7 @@ for i, m in enumerate(messages):
             afficher_run(m["vue"], f"{m['run_id']}-{i}", detail=i == dernier, run_id=m["run_id"])
             if conso := session.ligne_consommation(m["vue"]):
                 st.caption(conso)
-            if i == dernier and m["vue"]["en_pause"]:
+            if i == dernier and m["vue"]["en_pause"] and not agents_ailleurs:
                 decision = boutons_decision(run_courant, i)
 
 # Commande « / » (/aide, /sa, /exigences, /documentaire) : traitée avant tout le reste, sans lancer le graphe ; jamais
@@ -724,6 +759,17 @@ if message and session.est_commande(message):
     reponse = session.commande(message, llm, max_corr)
     dire("assistant", reponse["texte"], depliants=reponse["depliants"])
     st.rerun()
+
+# Agents encore au travail sur ce run, dans l'exécution d'avant le rechargement de la page ou dans un autre onglet :
+# on attend la fin de leur étape au lieu de le relancer une seconde fois (audit du 25/11 : deux exécutions du même
+# run). Ensuite, s'il s'est arrêté entre deux étapes, il est poursuivi ci-dessous, une seule fois.
+if agents_ailleurs:
+    if message or doc:   # jamais une décision : l'ingénieur n'a pas encore vu la proposition
+        dire("user", message or doc["tape"], dicte=dicte, fichiers=doc["noms"] if doc else None)
+        dire("assistant", EN_COURS)
+        st.rerun()
+    attendre_les_agents(run_courant)
+    st.stop()
 
 # Run interrompu (page rechargée ou message envoyé pendant le travail des agents) : il est poursuivi. Un message
 # arrivé pendant ce travail n'est jamais pris pour une décision : l'ingénieur n'a pas encore vu la proposition.
