@@ -8,10 +8,11 @@ private let files = FileManager.default
 
 private func dossierAtelier() -> URL {
     let voisin = Bundle.main.bundleURL.deletingLastPathComponent()
-    // L'installation de développement existante garde ses analyses et son workspace.
-    if voisin.lastPathComponent == "PFE MBSE" &&
-        (files.fileExists(atPath: voisin.appendingPathComponent("Donnees").path) ||
-         files.fileExists(atPath: voisin.appendingPathComponent("Application/AGENTS.md").path)) {
+    let moteurInclus = Bundle.main.resourceURL!.appendingPathComponent("Backend/AtelierEngine")
+    // Seul le lanceur de développement dépend du dépôt voisin. Une application autonome
+    // utilise le stockage standard macOS : SQLite peut être bloqué dans un Bureau protégé.
+    if !files.isExecutableFile(atPath: moteurInclus.path) &&
+        files.fileExists(atPath: voisin.appendingPathComponent("Application/AGENTS.md").path) {
         return voisin
     }
     // Une application déplacée dans Applications n'écrit jamais dans son bundle ni dans /Applications.

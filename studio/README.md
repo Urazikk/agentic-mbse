@@ -9,7 +9,7 @@ sont réutilisés. La V1 reste à son emplacement initial et n’est pas modifi�
 Ouvrir `Atelier MBSE.app` dans le dossier `PFE MBSE` du Bureau. Le lanceur
 embarque Python et ses dépendances et démarre un serveur sur `127.0.0.1:18741`.
 La fenêtre utilise ce serveur local ; aucun terminal ni serveur distant n’est requis.
-macOS peut demander l’accès au Bureau au premier lancement.
+Le stockage de l’application utilise le dossier standard du compte macOS.
 
 Le mode « Explorer l’exemple » rejoue des réponses enregistrées. Un besoin
 personnalisé exige un véritable fournisseur, sélectionné dans Réglages.
@@ -17,10 +17,14 @@ Ollama et `qwen2.5:7b` sont présents sur ce Mac ; les essais de génération
 restent expérimentaux et ne constituent pas une validation métier.
 
 Les données restent dans `Donnees`, les téléchargements dans `Exports` et
-les imports Capella dans `Modeles/Workspace-V2`. L’installation de développement
-conserve le dossier PFE existant. Une installation standard utilise un dossier
-propre au compte utilisateur, séparé de l’application, pour conserver les analyses
-et les clés lors d’une mise à jour. Le moteur n’importe pas automatiquement dans
+les imports Capella dans `Modeles/Workspace-V2`, sous
+`~/Library/Application Support/Atelier MBSE V2` sur Mac ou
+`%LOCALAPPDATA%/Atelier MBSE V2` sur Windows. Le menu **Accès rapide** ouvre ces
+dossiers. Les analyses et les clés restent séparées de l’application lors des mises
+à jour. Les anciens essais dans le dossier PFE du Bureau sont conservés à leur
+place ; l’application autonome démarre avec son propre historique.
+Le lanceur de développement sans moteur embarqué utilise encore ce dossier PFE.
+Le moteur n’importe pas automatiquement dans
 Capella : l’action explicite des livrables importe la copie puis ouvre Capella.
 
 ## Changer d’IA sans modifier de fichier
@@ -100,7 +104,8 @@ de son serveur ; les fichiers sont publiés sans écraser un export existant.
 
 ## Recette du 30 novembre 2026
 
-- 470 tests Python et Ruff passent.
+- 516 tests Python et Ruff passent sur Mac ; les tests de fabrication supplémentaires
+  sont suivis dans le workflow de distribution Windows.
 - Parcours de démonstration testé dans le navigateur et fenêtre native affichée.
 - Bundle final démarré hors dépôt avec un environnement minimal ; exports Word,
   Markdown, JSON, PNG et archive Capella vérifiés.
@@ -114,6 +119,9 @@ de son serveur ; les fichiers sont publiés sans écraser un export existant.
   et le clic de téléchargement enregistre un DOCX valide dans Exports.
   Capella ouvre Workspace-V2 et affiche les projets. La revue visuelle complète
   des diagrammes et de la règle Requirements reste à effectuer.
+- Le paquet 2.1 utilise le stockage standard macOS pour éviter un blocage SQLite
+  sur le Bureau protégé. Lancement natif et écran des réglages vérifiés après ce
+  changement ; aucune migration ni modification des anciens essais.
 
 Les journaux et preuves sont conservés dans `../Validation`, dont
 `tests-v2-final.log`, `recette-finale.json` et `preservation-v1.json`.

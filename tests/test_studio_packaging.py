@@ -66,7 +66,10 @@ def test_archive_paths_are_validated_before_any_extraction(tmp_path, name):
     archive = tmp_path / "tools.zip"
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr("safe/file", "first")
-        output.writestr(name, "bad")
+        item = zipfile.ZipInfo()
+        # Produire réellement le nom malformé ; ZipInfo(name) le normaliserait sur Windows.
+        item.filename = item.orig_filename = name
+        output.writestr(item, "bad")
     with pytest.raises(ValueError, match="Chemin"):
         packages.extract_zip(archive, tmp_path / "out")
     assert not list((tmp_path / "out").iterdir())
@@ -78,6 +81,20 @@ def test_download_checksum_rejects_replaced_archive(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Empreinte"):
         packages.download_verified(item, tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_raw_zip_name_is_checked_even_after_windows_normalization(tmp_path, monkeypatch):
+    archive = tmp_path / "windows-name.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        item = zipfile.ZipInfo()
+        item.filename = item.orig_filename = "dir\\escape"
+        output.writestr(item, "malformed")
+    monkeypatch.setattr(zipfile.os, "sep", "\\")
+    with zipfile.ZipFile(archive) as source:
+        assert source.infolist()[0].filename == "dir/escape"
+        assert source.infolist()[0].orig_filename == "dir\\escape"
+    with pytest.raises(ValueError, match="Chemin"):
+        packages.extract_zip(archive, tmp_path / "out")
 
 
 def test_verified_cached_archive_is_reused_without_network(tmp_path, monkeypatch):
@@ -102,7 +119,7 @@ def test_distribution_removes_capella_history_but_keeps_plugins(tmp_path):
     plugin.write_text("plugin")
     nettoyer_copie_capella(app)
     assert plugin.is_file()
-    assert sorted(str(x.relative_to(configuration)) for x in configuration.rglob("*") if x.is_file()) == [
+    assert sorted(x.relative_to(configuration).as_posix() for x in configuration.rglob("*") if x.is_file()) == [
         "config.ini", "org.eclipse.equinox.simpleconfigurator/bundles.info"]
 
 

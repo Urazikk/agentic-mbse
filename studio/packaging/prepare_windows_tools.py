@@ -44,7 +44,8 @@ def extract_zip(archive: Path, destination: Path) -> None:
             raise ValueError("Archive trop volumineuse.")
         for item in items:
             path = PurePosixPath(item.filename)
-            if (path.is_absolute() or ".." in path.parts or "\\" in item.filename
+            # ZipInfo normalise les antislashs en slashs sur Windows : contrôler aussi le nom brut.
+            if (path.is_absolute() or ".." in path.parts or "\\" in item.orig_filename
                     or any(":" in part for part in path.parts)
                     or stat.S_ISLNK(item.external_attr >> 16)):
                 raise ValueError("Chemin non autorisé dans l'archive.")
