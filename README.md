@@ -1,8 +1,15 @@
 # Agentic MBSE
 
-> **Tester la nouvelle application V2 : [téléchargements et installation](V2/README.md).**
-> Les installateurs Windows et Mac Apple Silicon incluent Python, Capella et Requirements.
-> Cette branche est réservée à la V2 ; la version de l'équipe sur `main` reste indépendante.
+> **Trois façons de l'utiliser, même moteur :**
+> - **Application clé en main** (Windows, Mac Apple Silicon ; Python, Capella et Requirements inclus) :
+>   [téléchargements et installation](V2/README.md). « Explorer l'exemple » fonctionne **sans clé API**
+>   (analyses enregistrées : drone S2 dans les paquets 2.1 ; S1, S2 et S3 depuis le 03/12, paquets à reconstruire).
+> - **Web app sur un serveur** (Docker, navigateur seul, LLM interne de l'entreprise) :
+>   [`docker/README.md`](docker/README.md).
+> - **Depuis les sources** (Python 3.11 à 3.13, interface Streamlit) : ci-dessous.
+>
+> Documentation de la soutenance finale (architecture, recette, indicateurs, transmission) :
+> [`docs/soutenance_finale/`](docs/soutenance_finale/).
 
 Chaîne d'agents LLM qui produit l'analyse système ARCADIA (couche SA), les exigences système et la
 spécification système, sous le contrôle de l'ingénieur. PFE ECE Paris 2026, sujet proposé par Thales.
