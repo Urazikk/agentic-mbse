@@ -28,8 +28,19 @@ from studio import providers as provider_settings
 
 APP = Path(__file__).resolve().parent.parent
 IDENTIFIANT = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
-DEMO_CASES = [{"id": "drone_s2_provisoire", "label": "Drone de surveillance",
-               "description": "Démo hors ligne : cinq exigences et réponses préenregistrées du projet."}]
+# Démo hors ligne, sans clé ni réseau : un cas par scénario d'entrée, réponses préenregistrées du projet
+# (orchestration/reponses_faux_llm). Le drone reste le premier : c'est l'exemple proposé par défaut.
+DEMO_CASES = [{"id": "drone_s2_provisoire", "label": "Drone de surveillance", "scenario": "S2",
+               "description": "S2, exigences seules : cinq exigences et réponses préenregistrées du projet."},
+              {"id": "ife_s1", "label": "Divertissement à bord (consigne seule)", "scenario": "S1",
+               "description": "S1, consigne seule : une phrase de besoin, SA et exigences déduites, "
+                              "réponses préenregistrées."},
+              {"id": "ife_s3", "label": "Divertissement à bord (modèle à compléter)", "scenario": "S3",
+               "description": "S3, modèle SA seul : modèle IFE privé de la moitié de ses fonctions, complété, "
+                              "réponses préenregistrées. Sans copie Capella : le modèle IFE officiel n'est pas "
+                              "fourni avec l'application (l'entrée est son extraction JSON).",
+               # Ses éléments portent les uuid du modèle IFE officiel, absent : une copie du modèle vide échouerait.
+               "copie_capella": False}]
 LABELS = {"faux": "Démo hors ligne", "codestral": "Mistral · Codestral",
           "ministral-14b": "Mistral · Ministral 14B", "ministral-8b": "Mistral · Ministral 8B",
           "mistral-small": "Mistral Small", "mistral-large": "Mistral Large",
@@ -159,6 +170,9 @@ class StudioService:
                             or key.startswith(("STUDIO_MODEL_", "STUDIO_URL_"))):
                     self.config_values[key] = value
             self.config_file.chmod(0o600)
+        self.reglages_verrouilles = False
+        self.llm_sans_cle = False
+        self._llm_impose()
         for key in SECRETS_ENV:
             if self.config_values.get(key):
                 os.environ[key] = self.config_values[key]
@@ -168,6 +182,41 @@ class StudioService:
 
     def close(self):
         self.executor.shutdown(wait=True)
+
+    def _llm_impose(self):
+        """LLM interne imposé par l'environnement du conteneur (mode serveur, Docker chez l'industriel) : une API
+        compatible OpenAI, profil « custom ». Jamais écrit dans config.env ; la clé quitte l'environnement du
+        processus une fois lue. MBSE_REGLAGES_VERROUILLES=1 (défaut quand MBSE_LLM_URL est donné) interdit de
+        changer de fournisseur depuis l'interface : aucun texte ne part vers un autre service.
+
+        MBSE_LLM_URL      adresse de l'API (…/v1), HTTPS hors du poste ; autorité interne : SSL_CERT_FILE
+        MBSE_LLM_MODELE   nom du modèle
+        MBSE_LLM_CLE      clé, ou MBSE_LLM_CLE_FICHIER (secret Docker) ; facultative
+        MBSE_LLM_NOM      libellé affiché (défaut : « LLM interne »)"""
+        url = os.environ.pop("MBSE_LLM_URL", "").strip()
+        modele = os.environ.pop("MBSE_LLM_MODELE", "").strip()
+        cle = os.environ.pop("MBSE_LLM_CLE", "").strip()
+        fichier = os.environ.pop("MBSE_LLM_CLE_FICHIER", "").strip()
+        nom = os.environ.pop("MBSE_LLM_NOM", "").strip()
+        verrou = os.environ.pop("MBSE_REGLAGES_VERROUILLES", "").strip()
+        if fichier:
+            cle = Path(fichier).read_text(encoding="utf-8").strip()
+        if not url:
+            self.reglages_verrouilles = verrou == "1"
+            return
+        if not modele or not provider_settings.MODEL.fullmatch(modele):
+            raise ValueError("MBSE_LLM_MODELE manque ou n'est pas un nom de modèle valide.")
+        if cle and not re.fullmatch(r"[!-~]{1,512}", cle):
+            raise ValueError("MBSE_LLM_CLE contient des espaces ou dépasse 512 caractères.")
+        url = provider_settings.validate_url(url)   # ValueError lisible : HTTPS exigé hors du poste
+        provider_settings.CATALOGUE["custom"]["label"] = nom or "LLM interne"
+        provider_settings.CATALOGUE["custom"]["description"] = "LLM fourni par l’administrateur de ce serveur."
+        self.config_values.update({"STUDIO_PROVIDER": "custom", "STUDIO_URL_custom": url,
+                                   "STUDIO_MODEL_custom": modele})
+        if cle:
+            self.config_values[provider_settings.CATALOGUE["custom"]["cle"]] = cle
+        self.llm_sans_cle = not cle   # passerelle interne sans clé : aucun en-tête d'autorisation utile
+        self.reglages_verrouilles = verrou != "0"
 
     def _redact(self, value):
         text = json.dumps(value, ensure_ascii=False)
@@ -181,9 +230,12 @@ class StudioService:
         with self.lock:
             providers = [{"id": "faux", "label": LABELS["faux"], "configured": True, "local": True}]
             for name, value in provider_settings.CATALOGUE.items():
+                if self.reglages_verrouilles and name != "custom":
+                    continue   # serveur : seuls la démo et le LLM fixé par l'administrateur sont proposés
                 effective = provider_settings.settings(name, self.config_values)
                 local = bool(effective["url"]) and provider_settings.local_url(effective["url"])
-                requires_key = bool(value.get("cle")) and not local
+                requires_key = (bool(value.get("cle")) and not local
+                                and not (name == "custom" and self.llm_sans_cle))
                 configured = bool(effective["modele"] and effective["url"]
                                   and (not requires_key or self.config_values.get(value["cle"])))
                 availability = {}
@@ -206,6 +258,7 @@ class StudioService:
                                   **availability})
             return {"providers": providers, "default_provider": self.config_values.get("STUDIO_PROVIDER", "faux"),
                     "demo_cases": DEMO_CASES, "csrf_token": self.token,
+                    "settings_locked": self.reglages_verrouilles,
                     "capella": self.capella_config()}
 
     def _capella_home(self):
@@ -276,6 +329,9 @@ class StudioService:
         return self.testing_connection or any(j["state"] in {"queued", "running"} for j in self.jobs.values())
 
     def _settings_available(self):
+        if self.reglages_verrouilles:
+            raise APIError(403, "settings_locked", "Les réglages de l’IA sont fixés par l’administrateur de ce "
+                           "serveur. L’exemple enregistré reste disponible sans clé.")
         if self._is_busy():
             raise APIError(409, "busy", "Attendez la fin de l’opération avant de modifier ou tester les réglages.")
 
@@ -304,8 +360,15 @@ class StudioService:
 
     def test_connection(self, data: dict) -> dict:
         with self.lock:
-            self._settings_available()
-            provider, values = self._connection_values(data)
+            if self.reglages_verrouilles:
+                # Réglages fixés par l'administrateur : seul le LLM imposé se teste, le formulaire est ignoré.
+                if self._is_busy():
+                    raise APIError(409, "busy", "Attendez la fin de l’opération avant de tester la connexion.")
+                provider, values = ("custom" if self.config_values.get("STUDIO_URL_custom") else "faux",
+                                    dict(self.config_values))
+            else:
+                self._settings_available()
+                provider, values = self._connection_values(data)
             if provider == "faux":
                 return {"ok": True, "message": "Le mode exemple fonctionne sans connexion ni clé.",
                         "latency_ms": 0, "model": ""}
@@ -380,7 +443,7 @@ class StudioService:
         except ValueError as exc:
             raise APIError(400, "invalid_url", str(exc)) from None
         if config.get("cle") and not values.get(config["cle"]):
-            if provider_settings.local_url(config["url"]):
+            if provider_settings.local_url(config["url"]) or (provider == "custom" and self.llm_sans_cle):
                 config["cle"] = None
             else:
                 raise APIError(400, "missing_key", "Configurez la clé de ce fournisseur dans les réglages.")
@@ -418,6 +481,8 @@ class StudioService:
             provider = data.get("provider", self.config_values.get("STUDIO_PROVIDER", "faux"))
             if not isinstance(provider, str) or provider not in {"faux", *provider_settings.CATALOGUE}:
                 raise APIError(400, "invalid_provider", "Fournisseur inconnu.")
+            if self.reglages_verrouilles and provider not in {"faux", "custom"}:
+                raise APIError(403, "settings_locked", "Ce serveur n’utilise que l’IA fixée par son administrateur.")
             text, title = _not_command(_text(data.get("text", ""))), _text(data.get("title", ""), 160)
             self._instructions_file()  # le moteur lira les consignes : jamais hors des données V2
             limit = data.get("max_corrections", 3)
@@ -428,9 +493,9 @@ class StudioService:
                 if not isinstance(case_id, str) or case_id not in {c["id"] for c in DEMO_CASES} or text or upload_id:
                     raise APIError(400, "invalid_case", "Choisissez un cas de démonstration seul, sans autre entrée.")
                 case = case_id
-                scenario = "S2"
+                scenario = next(c["scenario"] for c in DEMO_CASES if c["id"] == case_id)
             elif provider == "faux":
-                raise APIError(400, "demo_only", "La démo rejoue un cas enregistré. Sélectionnez le drone "
+                raise APIError(400, "demo_only", "La démo rejoue un cas enregistré. Sélectionnez un exemple "
                                "ou configurez un LLM pour votre besoin.")
             elif upload_id:
                 path = self.imports / _identifier(upload_id) / "upload.json"
@@ -452,6 +517,8 @@ class StudioService:
             effective = self._effective_provider(provider)
             connection = self._provider_config(provider) if provider != "faux" else None
             model = session.MODELES["modèle Capella vide"]
+            if case_id and not next(c for c in DEMO_CASES if c["id"] == case_id).get("copie_capella", True):
+                model = None
             if isinstance(case, dict) and case.get("modele_entree"):
                 model = str(_inside(Path(case["modele_entree"]), self.imports))
             job = self._new_job()

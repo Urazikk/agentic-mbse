@@ -403,7 +403,18 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (468 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- `studio/` (V2 « Atelier MBSE », Hugo, branche `feat/studio-v2-plug-and-play`, 30/11) : application de bureau Mac et
+  Windows (lanceur natif Swift / pywebview, moteur figé par PyInstaller, installeurs DMG et Inno Setup avec Capella
+  7.0.1 + Requirements, `studio/README.md`) sur le même moteur ; serveur HTTP local `studio/server.py` + interface
+  JS sans dépendance `studio/web/`, contrat `studio/API_CONTRACT.md`. Démo sans clé (03/12) : trois cas enregistrés,
+  `drone_s2_provisoire` (S2), `ife_s1` (S1), `ife_s3` (S3, sans copie Capella : uuid du modèle IFE officiel absent).
+  Web app Docker (03/12, demande du professeur pour Thales) : `Dockerfile`, `docker-compose.yml`,
+  `docker/README.md` ; mode serveur seulement avec `MBSE_MODE_SERVEUR=1` (écoute 0.0.0.0, hôtes `MBSE_HOTES`,
+  HTTP Basic facultatif `MBSE_UTILISATEUR`/`MBSE_MOT_DE_PASSE`, `/api/health` sans chemin des données) ; LLM interne
+  imposé par `MBSE_LLM_URL`/`MBSE_LLM_MODELE`/`MBSE_LLM_CLE(_FICHIER)` (profil `custom`, réglages verrouillés : seuls
+  la démo et ce LLM proposés). Capella absent de l'image (zip téléchargé). Essai réel 03/12 dans le conteneur :
+  S2 drone exporté en 52 s. Tests : `tests/test_studio_serveur.py`.
+- Tests : `python -m pytest tests -q` (604 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

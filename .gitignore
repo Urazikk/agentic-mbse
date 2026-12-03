@@ -21,3 +21,6 @@ sorties/
 # Construction locale de l'application V2
 build/
 dist/
+
+# Réglages du serveur Docker (peuvent contenir une clé)
+docker/mbse.env

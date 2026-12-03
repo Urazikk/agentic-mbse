@@ -36,6 +36,12 @@ vues en image (SVG et PNG), leur reprise dans la spécification Word et Markdown
 et la vue du modèle dans l’application restent produites. Les exports déjà
 créés ne sont pas modifiés.
 
+## Mode démo et web app (Docker)
+
+« Explorer l’exemple » propose trois cas enregistrés, un par scénario d’entrée (S2 drone, S1 et S3
+divertissement à bord), déroulés sans clé ni réseau jusqu’aux livrables. La même interface tourne aussi en web
+app sur un serveur (`Dockerfile`, `docker-compose.yml`) : voir `docker/README.md`.
+
 ## Changer d’IA sans modifier de fichier
 
 Dans **Réglages**, choisir un fournisseur, coller sa clé et garder ou modifier le

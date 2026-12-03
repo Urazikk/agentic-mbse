@@ -1,0 +1,19 @@
+# Jamais dans l'image : clés, environnements, sorties, documentation et tests.
+.env
+.env.*
+!.env.exemple
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+sorties
+build
+dist
+docs
+tests
+spikes
+V2
+*.md
+!cas/**/*.md

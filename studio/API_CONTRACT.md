@@ -1,6 +1,6 @@
 # API locale du Studio V2
 
-Origine : `http://127.0.0.1:18741`. JSON UTF-8. Les mutations exigent
+Origine : `http://127.0.0.1:18741` (mode serveur Docker : hôtes de `MBSE_HOTES`, HTTP Basic facultatif, `docker/README.md`). JSON UTF-8. Les mutations exigent
 `X-MBSE-Token`, obtenu par `GET /api/config` (`csrf_token`). Aucun CORS externe.
 
 - `GET /api/health` → `{app:"pfe-mbse-studio", version, ready:true, data_root}`.
@@ -14,6 +14,11 @@ Origine : `http://127.0.0.1:18741`. JSON UTF-8. Les mutations exigent
   sélectionné apparaît dans `/api/tags` (sonde de 0,5 s, cache 5 s, sans génération). `availability_message`
   explique l'absence du serveur ou du modèle. Les champs restent modifiables même si Ollama est absent.
   Les profils Gemini partagent leur clé, comme les profils Mistral. La démo n'a pas de champs modèle/adresse/clé.
+  `demo_cases` : trois cas rejoués sans clé ni réseau (`drone_s2_provisoire` S2, `ife_s1` S1, `ife_s3` S3 ;
+  `copie_capella:false` pour `ife_s3`, dont les uuid viennent du modèle IFE officiel non fourni).
+  `settings_locked` : vrai en mode serveur quand l'administrateur impose le LLM (`MBSE_LLM_URL`, voir
+  `docker/README.md`) ; seuls `faux` et `custom` sont alors listés, `POST /api/config` et une analyse avec un
+  autre fournisseur renvoient 403 `settings_locked`, `POST /api/config/test` teste le LLM imposé.
 - `POST /api/config` (alias `/api/config/llm`) : `{provider,api_key?,model?,base_url?,remove_key?}`.
   Enregistrement local uniquement, sans appel distant. Clé jamais renvoyée. `api_key:""` conserve la clé ;
   `remove_key:true` la supprime du fichier et du processus pour tous les profils du même fournisseur.

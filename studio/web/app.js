@@ -2219,7 +2219,7 @@ async function vueReglages() {
   // Repeint après enregistrement ou retrait de clé, sans quitter la page.
   const peindre = (choisi) => {
     if (jeton !== navToken) return;
-    corps.replaceChildren(sectionIA(calcul, peindre, choisi), sectionCapella(), sectionDemarrage(), sectionExemple(), sectionAPropos());
+    corps.replaceChildren(cfg().settings_locked ? sectionIAImposee() : sectionIA(calcul, peindre, choisi), sectionCapella(), sectionDemarrage(), sectionExemple(), sectionAPropos());
   };
   peindre(null);
 }
@@ -2653,6 +2653,33 @@ function sectionIA(calcul, peindre, choisiInitial) {
   majResume();
   majDetails();
   return form;
+}
+
+/* Mode serveur (Docker) : l'IA est fixée par l'administrateur, aucun formulaire de clé. */
+function sectionIAImposee() {
+  const a = fournisseur(fournisseurActuel());
+  const resultat = h('div', { class: 'ia-resultat', role: 'status', 'aria-live': 'polite' });
+  const tester = h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: async () => {
+    occuper(tester, 'Test en cours…');
+    try {
+      const r = await api.testerConfig({ provider: a?.id ?? 'faux' });
+      remplacer(resultat, h('p', { class: r.ok ? 'succes' : 'erreur' }, String(r.message || '')));
+    } catch (e) {
+      remplacer(resultat, h('p', { class: 'erreur' }, e.message));
+    } finally {
+      liberer(tester);
+    }
+  } }, 'Tester la connexion');
+  const ia = a && !estExemple(a);
+  return h('section', { class: 'carte', 'aria-labelledby': 'ia-imposee-titre' },
+    h('div', { class: 'carte-tete' },
+      h('h2', { id: 'ia-imposee-titre', class: 'carte-titre' }, 'IA des analyses'),
+      h('span', { class: 'badge badge-neutre' }, 'Fixée par l’administrateur')),
+    h('p', null, ia ? `${libelleFournisseur(a)}${a.model ? ` · ${a.model}` : ''}` : 'Aucune IA n’est configurée sur ce serveur.'),
+    h('p', { class: 'muet' }, ia
+      ? 'Les réglages de l’IA sont définis par l’administrateur de ce serveur : ils ne se changent pas depuis l’interface. L’exemple enregistré reste disponible sans IA.'
+      : 'Seuls les exemples enregistrés sont disponibles. Demandez à l’administrateur de configurer le LLM du serveur.'),
+    ia && h('div', { class: 'ia-test' }, h('div', { class: 'ia-test-ligne' }, tester), resultat));
 }
 
 function sectionCapella() {

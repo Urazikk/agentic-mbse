@@ -1,0 +1,16 @@
+# Agentic MBSE, web app (mode serveur). Réglages à adapter : docker/README.md.
+services:
+  agentic-mbse:
+    build: .
+    image: agentic-mbse:2.1
+    restart: unless-stopped
+    ports:
+      # Port publié sur l'hôte : 8080. Le conteneur écoute aussi sur 8080.
+      - "8080:8080"
+    env_file:
+      - path: docker/mbse.env
+        required: false
+    volumes:
+      - mbse-donnees:/donnees
+volumes:
+  mbse-donnees:
