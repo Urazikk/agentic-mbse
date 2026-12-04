@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Atelier MBSE, guide vidéo</title>
+<style>
+:root { --ivoire:#F5F5F7; --encre:#1D1D1F; --encre2:#515158; --bleu:#0066CC; --bleu-pale:#E8F2FF; --ambre:#C98A2B; --ambre-pale:#FBF3E3; --vert:#2B6449; --vert-pale:#E8F2EC; --ligne:#DCDCE2; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:1920px; height:1080px; overflow:hidden; background:var(--ivoire); font-family:Inter, sans-serif; color:var(--encre); }
+#fond { position:absolute; inset:0; background:radial-gradient(1200px 700px at 80% 10%, #E3EEFC 0%, rgba(245,245,247,0) 70%), radial-gradient(900px 600px at 10% 100%, #FBF0DE 0%, rgba(245,245,247,0) 70%), var(--ivoire); }
+.scene { position:absolute; inset:0; opacity:0; }
+.c { position:absolute; left:0; right:0; text-align:center; }
+.titre { font-size:96px; font-weight:700; letter-spacing:-2px; }
+.sous { font-size:40px; color:var(--encre2); font-weight:500; }
+.petit { font-size:28px; color:var(--encre2); }
+.eti { display:inline-block; padding:10px 22px; border-radius:999px; background:var(--bleu-pale); color:var(--bleu); font-weight:600; font-size:26px; }
+.gros { font-size:64px; font-weight:700; letter-spacing:-1px; line-height:1.15; }
+.bleu { color:var(--bleu); } .ambre { color:var(--ambre); } .vert { color:var(--vert); }
+/* principe */
+.noeud { position:absolute; top:400px; width:300px; height:250px; border-radius:24px; background:#fff; box-shadow:0 16px 40px rgba(27,42,65,.12); border:2px solid var(--ligne); padding:28px 22px; text-align:center; }
+.noeud svg { width:76px; height:76px; }
+.noeud h3 { font-size:30px; margin-top:14px; }
+.noeud p { font-size:21px; color:var(--encre2); margin-top:8px; line-height:1.3; }
+.fleche { position:absolute; top:518px; height:6px; width:48px; background:var(--encre2); border-radius:3px; transform-origin:left center; }
+.fleche::after { content:""; position:absolute; right:-4px; top:-8px; border-left:16px solid var(--encre2); border-top:11px solid transparent; border-bottom:11px solid transparent; }
+#boucle { position:absolute; left:0; top:0; }
+/* versions */
+.carte { position:absolute; top:300px; width:780px; height:560px; border-radius:28px; background:#fff; box-shadow:0 20px 50px rgba(27,42,65,.14); padding:48px 52px; }
+.carte .tag { font-size:24px; font-weight:700; text-transform:uppercase; letter-spacing:2px; }
+.carte h2 { font-size:52px; margin:14px 0 8px; letter-spacing:-1px; }
+.carte .pour { font-size:30px; color:var(--encre2); margin-bottom:28px; }
+.carte li { font-size:30px; list-style:none; margin:16px 0; padding-left:48px; position:relative; line-height:1.3; }
+.carte li::before { content:""; position:absolute; left:0; top:6px; width:28px; height:28px; border-radius:50%; background:currentColor; opacity:.18; }
+.carte li::after { content:""; position:absolute; left:9px; top:12px; width:9px; height:14px; border-right:4px solid currentColor; border-bottom:4px solid currentColor; transform:rotate(45deg); }
+/* démarrer */
+.etape { position:absolute; top:380px; width:520px; height:400px; border-radius:28px; background:#fff; box-shadow:0 16px 40px rgba(27,42,65,.12); padding:44px 40px; }
+.etape .n { width:72px; height:72px; border-radius:50%; background:var(--bleu); color:#fff; font-size:38px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+.etape h3 { font-size:38px; margin:26px 0 14px; letter-spacing:-.5px; }
+.etape p { font-size:26px; color:var(--encre2); line-height:1.4; }
+.etape code { font-family:"DejaVu Sans Mono", monospace; font-size:21px; background:var(--ivoire); padding:3px 8px; border-radius:8px; color:var(--encre); }
+/* parcours */
+#cadre { position:absolute; left:64px; top:118px; width:1400px; height:911px; border-radius:18px; overflow:hidden; background:#fff; box-shadow:0 30px 70px rgba(27,42,65,.22), 0 2px 8px rgba(27,42,65,.08); }
+#barre { position:absolute; left:0; top:0; right:0; height:36px; background:#E9E9ED; border-bottom:1px solid #D6D6DC; z-index:3; }
+#barre i { position:absolute; top:12px; width:12px; height:12px; border-radius:50%; }
+#url { position:absolute; left:420px; right:420px; top:7px; height:22px; border-radius:6px; background:#fff; font-size:14px; color:var(--encre2); text-align:center; line-height:22px; }
+#ecran { position:absolute; left:0; top:36px; width:1400px; height:875px; overflow:hidden; }
+#ecran img { position:absolute; left:0; top:0; width:1600px; height:1000px; transform-origin:0 0; opacity:0; }
+#curseur { position:absolute; left:0; top:0; width:34px; height:34px; z-index:5; transform-origin:4px 3px; }
+#onde { position:absolute; left:0; top:0; width:80px; height:80px; margin:-40px 0 0 -40px; border-radius:50%; border:5px solid var(--bleu); opacity:0; z-index:4; }
+#panneau { position:absolute; left:1512px; top:118px; width:360px; }
+.leg { position:absolute; left:0; top:0; width:360px; opacity:0; }
+.leg .num { font-size:22px; font-weight:700; color:var(--bleu); letter-spacing:2px; text-transform:uppercase; }
+.leg h2 { font-size:46px; line-height:1.1; margin:14px 0 18px; letter-spacing:-1px; }
+.leg p { font-size:27px; color:var(--encre2); line-height:1.4; }
+#entete { position:absolute; left:64px; top:40px; font-size:30px; font-weight:700; color:var(--encre); opacity:0; }
+#entete span { color:var(--encre2); font-weight:500; }
+#progres { position:absolute; left:64px; right:48px; top:88px; height:6px; border-radius:3px; background:#E3E3E8; opacity:0; }
+#progres div { height:100%; border-radius:3px; background:var(--bleu); width:0; }
+</style></head><body>
+<div id="fond"></div>
+
+<!-- 1. Titre -->
+<div class="scene" id="s1">
+  <div class="c" style="top:300px"><span class="eti a1">Guide d'utilisation</span></div>
+  <div class="c titre a2" style="top:380px">Atelier MBSE</div>
+  <div class="c sous a3" style="top:520px">Du besoin à l'analyse système Capella, sous votre contrôle</div>
+  <div class="c petit a4" style="top:640px">Agentic MBSE · PFE ECE 2026 · sujet proposé par Thales</div>
+</div>
+
+<!-- 2. Problème -->
+<div class="scene" id="s2">
+  <div class="c gros a1" style="top:330px">Poser l'analyse système et les exigences<br>dans Capella prend des <span class="ambre">jours</span>.</div>
+  <div class="c sous a2" style="top:560px">Fonctions, échanges, chaînes, exigences reliées une à une.</div>
+  <div class="c sous a3" style="top:630px">L'Atelier prépare une <b class="bleu">première version</b> en quelques minutes.</div>
+</div>
+
+<!-- 3. Principe -->
+<div class="scene" id="s3">
+  <div class="c gros a0" style="top:150px">Comment ça marche</div>
+  <div class="noeud n1" style="left:70px"><svg viewBox="0 0 64 64"><rect x="14" y="6" width="36" height="52" rx="5" fill="#E8F2FF" stroke="#0066CC" stroke-width="3"/><path d="M22 20h20M22 30h20M22 40h12" stroke="#0066CC" stroke-width="3" stroke-linecap="round"/></svg><h3>Votre entrée</h3><p>Un besoin, des exigences ou un modèle Capella</p></div>
+  <div class="fleche f1" style="left:378px"></div>
+  <div class="noeud n2" style="left:434px;border-color:#EFD9B1"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#FBF3E3" stroke="#C98A2B" stroke-width="3"/><circle cx="24" cy="29" r="4" fill="#C98A2B"/><circle cx="40" cy="29" r="4" fill="#C98A2B"/><path d="M23 41q9 7 18 0" stroke="#C98A2B" stroke-width="3" fill="none" stroke-linecap="round"/></svg><h3 class="ambre">Agents IA</h3><p>Proposent fonctions, chaînes et liens avec chaque exigence</p></div>
+  <div class="fleche f2" style="left:742px"></div>
+  <div class="noeud n3" style="left:798px;border-color:#BFD9C9"><svg viewBox="0 0 64 64"><path d="M32 6l22 8v16c0 14-10 24-22 28C20 54 10 44 10 30V14z" fill="#E8F2EC" stroke="#2B6449" stroke-width="3"/><path d="M22 32l7 7 13-14" stroke="#2B6449" stroke-width="4" fill="none" stroke-linecap="round"/></svg><h3 class="vert">Contrôles</h3><p>Le code vérifie et fait corriger les agents</p></div>
+  <div class="fleche f3" style="left:1106px"></div>
+  <div class="noeud n4" style="left:1162px;border-color:#B9D4F5"><svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="11" fill="#E8F2FF" stroke="#0066CC" stroke-width="3"/><path d="M12 56c2-12 10-18 20-18s18 6 20 18" fill="#E8F2FF" stroke="#0066CC" stroke-width="3"/></svg><h3 class="bleu">Vous décidez</h3><p>Rien n'est écrit sans votre accord</p></div>
+  <div class="fleche f4" style="left:1470px"></div>
+  <div class="noeud n5" style="left:1526px;background:#1D1D1F;color:#fff;border-color:#1D1D1F"><svg viewBox="0 0 64 64"><rect x="8" y="14" width="30" height="38" rx="4" fill="#2C2C31" stroke="#fff" stroke-width="3"/><rect x="26" y="8" width="30" height="38" rx="4" fill="#0066CC" stroke="#fff" stroke-width="3"/><path d="M33 20h16M33 28h16M33 36h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><h3>Livrables</h3><p style="color:#CFCFD6">Modèle Capella et spécification Word</p></div>
+  <svg id="boucle" width="1920" height="1080"><path id="arc" d="M948 650 C 948 770, 584 770, 584 660" fill="none" stroke="#2B6449" stroke-width="5" stroke-dasharray="14 10" stroke-linecap="round"/><path id="pointe" d="M572 676 L584 652 L598 676" fill="none" stroke="#2B6449" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text id="arctxt" x="766" y="800" text-anchor="middle" font-size="26" font-weight="600" fill="#2B6449">correction automatique</text></svg>
+  <div class="c sous a9" style="top:880px">Couche SA d'ARCADIA : capacités, fonctions, échanges, chaînes, exigences.</div>
+</div>
+
+<!-- 4. Deux versions -->
+<div class="scene" id="s4">
+  <div class="c gros a0" style="top:140px">Deux versions, le même moteur</div>
+  <div class="carte k1" style="left:150px"><div class="tag bleu">Version poste</div><h2>Application</h2><div class="pour">Pour essayer, évaluer, montrer</div>
+    <ul class="bleu"><li><span style="color:var(--encre)">Trois exemples enregistrés : <b>sans clé, sans coût</b></span></li><li><span style="color:var(--encre)">Installeur Windows, ou paquet Docker Desktop</span></li><li><span style="color:var(--encre)">Avec une clé : vos propres contenus</span></li></ul></div>
+  <div class="carte k2" style="left:990px"><div class="tag ambre">Version serveur</div><h2>Web app Docker</h2><div class="pour">Pour une équipe d'ingénieurs</div>
+    <ul class="ambre"><li><span style="color:var(--encre)">Un serveur, un navigateur par ingénieur</span></li><li><span style="color:var(--encre)">IA interne imposée par l'administrateur</span></li><li><span style="color:var(--encre)">Accès protégé, données sur le serveur</span></li></ul></div>
+</div>
+
+<!-- 5. Démarrer -->
+<div class="scene" id="s5">
+  <div class="c gros a0" style="top:170px">Démarrer en 3 étapes</div>
+  <div class="etape e1" style="left:120px"><div class="n">1</div><h3>Téléchargez</h3><p>L'installeur Windows<br><code>Atelier-MBSE-…-Setup.exe</code><br>ou le paquet Docker (zip).</p></div>
+  <div class="etape e2" style="left:700px"><div class="n">2</div><h3>Lancez</h3><p>Ouvrez l'installeur, ou double-cliquez sur<br><code>Demarrer-Atelier-MBSE-Docker.cmd</code></p></div>
+  <div class="etape e3" style="left:1280px"><div class="n">3</div><h3>C'est prêt</h3><p>L'Atelier s'ouvre dans sa fenêtre, ou dans le navigateur :<br><code>http://127.0.0.1:18742</code></p></div>
+</div>
+
+<!-- 6-7. Parcours -->
+<div class="scene" id="s6">
+  <div id="entete">Premier essai <span>· exemple enregistré, sans clé</span></div>
+  <div id="progres"><div></div></div>
+  <div id="cadre"><div id="barre"><i style="left:16px;background:#FF5F57"></i><i style="left:36px;background:#FEBC2E"></i><i style="left:56px;background:#28C840"></i><div id="url">127.0.0.1:18742</div></div>
+    <div id="ecran">
+      <img id="a_accueil" src="cap/a_accueil.png"><img id="b_nouvelle_haut" src="cap/b_nouvelle_haut.png"><img id="c_nouvelle_exemples" src="cap/c_nouvelle_exemples.png">
+      <img id="d_relire" src="cap/d_relire.png"><img id="e_relire_bas" src="cap/e_relire_bas.png"><img id="f_exigence" src="cap/f_exigence.png">
+      <img id="g_exigence_haut" src="cap/g_exigence_haut.png"><img id="h_modele" src="cap/h_modele.png"><img id="i_approuver" src="cap/i_approuver.png">
+      <img id="j_approuver_coche" src="cap/j_approuver_coche.png"><img id="k_livrables" src="cap/k_livrables.png"><img id="l_reglages" src="cap/l_reglages.png">
+      <img id="s_accueil" src="cap/11_serveur_accueil.png"><img id="s_reglages" src="cap/10_serveur_reglages.png">
+      <div id="onde"></div>
+      <svg id="curseur" viewBox="0 0 34 34"><path d="M4 3 L4 27 L10.5 21 L15 31 L19.5 29 L15 19.5 L24 19.5 Z" fill="#1D1D1F" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+    </div></div>
+  <div id="panneau">
+    <div class="leg" id="L1"><div class="num">Étape 1</div><h2>Choisir un exemple</h2><p>Nouvelle analyse, puis « Explorer ». Trois exemples : à partir d'exigences, d'une consigne ou d'un modèle existant.</p></div>
+    <div class="leg" id="L2"><div class="num">Étape 2</div><h2>Relire la proposition</h2><p>Fonctions, exigences, liens et points à examiner : tout est résumé en haut.</p></div>
+    <div class="leg" id="L3"><div class="num">Étape 3</div><h2>Vérifier chaque exigence</h2><p>Son texte, les fonctions qui y répondent et les capacités concernées.</p></div>
+    <div class="leg" id="L4"><div class="num">Étape 4</div><h2>Voir le modèle</h2><p>Le schéma des fonctions du Système et des acteurs, et leurs échanges.</p></div>
+    <div class="leg" id="L5"><div class="num">Étape 5</div><h2>Approuver</h2><p>Cochez « J'ai relu », puis confirmez. Sinon : « Demander une correction » avec un commentaire.</p></div>
+    <div class="leg" id="L6"><div class="num">Étape 6</div><h2>Récupérer les fichiers</h2><p>Le modèle Capella (zip à importer) et la spécification Word, créés depuis la version approuvée.</p></div>
+    <div class="leg" id="L7"><div class="num">Ensuite</div><h2>Vos propres contenus</h2><p>Dans Réglages, choisissez une IA et collez sa clé (Gemini gratuit, Mistral, Groq). Collez vos exigences ou déposez un document.</p></div>
+    <div class="leg" id="L8"><div class="num">Version serveur</div><h2>Web app de l'équipe</h2><p>Ouvrez l'adresse donnée par l'administrateur. L'IA interne est déjà réglée et verrouillée ; le parcours est le même.</p></div>
+  </div>
+</div>
+
+<!-- 8. Fin -->
+<div class="scene" id="s9">
+  <div class="c gros a1" style="top:250px">Proposer, contrôler, <span class="bleu">décider</span>.</div>
+  <div class="c sous a2" style="top:400px">Guide papier : <b>docs/guide_utilisation/guide_utilisation.pdf</b></div>
+  <div class="c sous a3" style="top:465px">Administrateur : <b>docker/LISEZMOI-serveur.md</b></div>
+  <div class="c titre a4" style="top:620px;font-size:72px">Atelier MBSE</div>
+  <div class="c petit a5" style="top:730px">Agentic MBSE · PFE ECE 2026 · sujet proposé par Thales</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const prog = (t, a, b) => ease(clamp((t - a) / (b - a)));
+const fen = (t, a, b, d = .5) => Math.min(easeOut(clamp((t - a) / d)), 1 - ease(clamp((t - (b - d)) / d)));
+function kf(t, k) {
+  if (t <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (t <= k[i][0]) {
+    const [t0, v0] = k[i - 1], [t1, v1] = k[i], p = ease((t - t0) / (t1 - t0));
+    return Array.isArray(v0) ? v0.map((v, j) => v + (v1[j] - v) * p) : v0 + (v1 - v0) * p;
+  }
+  return k[k.length - 1][1];
+}
+// élément qui entre (fondu et glissé) à t0 dans une scène [a,b]
+function entre(el, t, t0, b, dy = 30, d = .6) {
+  const p = easeOut(clamp((t - t0) / d)), q = 1 - ease(clamp((t - (b - .5)) / .5));
+  el.style.opacity = Math.min(p, q); el.style.transform = `translateY(${(1 - p) * dy}px)`;
+}
+const SC = { s1: [0, 5], s2: [5, 11], s3: [11, 26], s4: [26, 35], s5: [35, 42.5], s6: [42.5, 95], s9: [95, 103] };
+const FIN = 103;
+
+// parcours : écrans [id, début, fin]
+const ECRANS = [['a_accueil', 42.5, 45.2], ['b_nouvelle_haut', 45.2, 46.6], ['c_nouvelle_exemples', 46.6, 49.4], ['d_relire', 49.4, 54.2],
+  ['e_relire_bas', 54.2, 56.4], ['f_exigence', 56.4, 61.4], ['g_exigence_haut', 61.4, 63.2], ['h_modele', 63.2, 67.6], ['f_exigence', 67.6, 69.4],
+  ['i_approuver', 69.4, 71.2], ['j_approuver_coche', 71.2, 73.2], ['k_livrables', 73.2, 80.4], ['l_reglages', 80.4, 87.2],
+  ['s_accueil', 87.2, 89.6], ['s_reglages', 89.6, 95.2]];
+const CAM = [[42.5, [800, 500, 1]], [47.2, [800, 500, 1]], [48.0, [880, 700, 1.45]], [49.3, [880, 700, 1.45]], [49.6, [800, 500, 1]],
+  [50.6, [800, 500, 1]], [51.6, [700, 470, 1.6]], [53.6, [700, 470, 1.6]], [54.2, [800, 500, 1]],
+  [57.0, [800, 500, 1]], [57.8, [1000, 620, 1.45]], [60.6, [1000, 620, 1.45]], [61.4, [800, 500, 1]],
+  [63.8, [800, 500, 1]], [64.6, [760, 560, 1.25]], [67.0, [760, 560, 1.25]], [67.6, [800, 500, 1]],
+  [69.6, [800, 500, 1]], [70.2, [700, 560, 1.4]], [71.2, [700, 560, 1.4]], [72.6, [820, 640, 1.4]], [73.2, [800, 500, 1]],
+  [74.2, [800, 500, 1]], [75.0, [790, 560, 1.3]], [79.4, [790, 560, 1.3]], [80.4, [800, 500, 1]],
+  [81.4, [800, 500, 1]], [82.2, [940, 430, 1.22]], [86.4, [940, 430, 1.22]], [87.2, [800, 500, 1]],
+  [90.4, [800, 500, 1]], [91.2, [860, 400, 1.3]], [94.6, [860, 400, 1.3]]].sort((a, b) => a[0] - b[0]);
+const CUR = [[42.5, [1000, 700]], [43.4, [1000, 700]], [44.6, [409, 317]], [45.2, [409, 317]], [46.6, [760, 520]], [48.2, [1201, 666]],
+  [49.4, [1201, 666]], [50.0, [900, 640]], [54.2, [900, 640]], [55.4, [362, 590]], [56.4, [362, 590]], [57.0, [700, 700]],
+  [61.4, [700, 700]], [62.6, [1130, 173]], [63.2, [1130, 173]], [64.0, [1240, 420]], [67.6, [1240, 420]], [68.8, [1246, 930]],
+  [69.4, [1246, 930]], [70.6, [568, 654]], [71.4, [568, 654]], [72.6, [935, 739]], [73.4, [935, 739]], [75.4, [1100, 700]],
+  [77.0, [711, 587]], [78.2, [711, 587]], [79.4, [1283, 587]], [81.0, [1283, 587]], [82.4, [1300, 820]], [95, [1300, 820]]];
+const CLICS = [44.75, 48.3, 55.5, 62.7, 68.9, 70.7, 72.7, 77.1];
+const LEG = [['L1', 42.5, 49.4], ['L2', 49.4, 54.6], ['L3', 54.6, 61.4], ['L4', 61.4, 67.6], ['L5', 67.6, 73.2], ['L6', 73.2, 80.4], ['L7', 80.4, 87.2], ['L8', 87.2, 95]];
+
+function render(t) {
+  for (const [id, [a, b]] of Object.entries(SC)) $('#' + id).style.opacity = (t >= a - .01 && t <= b + .01) ? fen(t, a, b, id === 's1' ? .01 : .6) : 0;
+  // 1
+  entre($('#s1 .a1'), t, .3, 5); entre($('#s1 .a2'), t, .6, 5, 50, .9); entre($('#s1 .a3'), t, 1.3, 5); entre($('#s1 .a4'), t, 2.0, 5);
+  // 2
+  entre($('#s2 .a1'), t, 5.3, 11, 40, .8); entre($('#s2 .a2'), t, 7.0, 11); entre($('#s2 .a3'), t, 8.4, 11);
+  // 3
+  entre($('#s3 .a0'), t, 11.2, 26);
+  [12.0, 13.8, 16.0, 18.6, 20.6].forEach((t0, i) => {
+    const n = $('#s3 .n' + (i + 1)), p = easeOut(clamp((t - t0) / .7)), q = 1 - ease(clamp((t - 25.5) / .5));
+    n.style.opacity = Math.min(p, q); n.style.transform = `translateY(${(1 - p) * 40}px) scale(${.92 + .08 * p})`;
+    const actif = clamp((t - t0) / .4) * (1 - clamp((t - (i < 4 ? [13.8, 16.0, 18.6, 20.6][i] + 1.2 : 99)) / .6));
+    n.style.boxShadow = `0 16px 40px rgba(27,42,65,.12), 0 0 0 ${6 * actif}px rgba(0,102,204,${.18 * actif})`;
+    if (i < 4) { const f = $('#s3 .f' + (i + 1)), r = prog(t, t0 + .7, t0 + 1.3); f.style.transform = `scaleX(${r})`; f.style.opacity = Math.min(r > 0 ? 1 : 0, q); }
+  });
+  const arc = $('#arc'), L = 900, pa = prog(t, 17.4, 18.4), qa = 1 - ease(clamp((t - 25.5) / .5));
+  arc.style.strokeDasharray = pa < 1 ? `${L * pa} ${L}` : '14 10'; arc.style.strokeDashoffset = pa < 1 ? 0 : -(t - 18.4) * 30;
+  arc.style.opacity = pa > 0 ? qa : 0; $('#pointe').style.opacity = clamp((t - 18.3) / .3) * qa; $('#arctxt').style.opacity = clamp((t - 18.4) / .5) * qa;
+  entre($('#s3 .a9'), t, 22.2, 26);
+  // 4
+  entre($('#s4 .a0'), t, 26.2, 35);
+  [[$('#s4 .k1'), 27.0, -1], [$('#s4 .k2'), 28.8, 1]].forEach(([el, t0, s]) => {
+    const p = easeOut(clamp((t - t0) / .8)), q = 1 - ease(clamp((t - 34.5) / .5));
+    el.style.opacity = Math.min(p, q); el.style.transform = `translateX(${s * (1 - p) * 120}px)`;
+    el.querySelectorAll('li').forEach((li, j) => { const r = easeOut(clamp((t - t0 - .8 - j * .7) / .5)); li.style.opacity = r; li.style.transform = `translateX(${(1 - r) * 20}px)`; });
+  });
+  // 5
+  entre($('#s5 .a0'), t, 35.2, 42.5);
+  [35.8, 37.4, 39.0].forEach((t0, i) => entre($('#s5 .e' + (i + 1)), t, t0, 42.5, 50, .7));
+  // 6 parcours
+  if (t >= 42 && t <= 95.5) parcours(t);
+  // fin
+  entre($('#s9 .a1'), t, 95.4, FIN + 1, 40, .8); entre($('#s9 .a2'), t, 96.6, FIN + 1); entre($('#s9 .a3'), t, 97.2, FIN + 1); entre($('#s9 .a4'), t, 98.2, FIN + 1, 40, .8); entre($('#s9 .a5'), t, 99.0, FIN + 1);
+  const fn = 1 - clamp((t - (FIN - .8)) / .8); $('#s9').style.opacity = Math.min(+$('#s9').style.opacity, fn); $('#fond').style.opacity = 1;
+  document.body.style.background = '#F5F5F7';
+}
+function parcours(t) {
+  const enCadre = easeOut(clamp((t - 42.5) / .8));
+  $('#cadre').style.transform = `translateY(${(1 - enCadre) * 60}px) scale(${.96 + .04 * enCadre})`;
+  $('#entete').style.opacity = enCadre; $('#progres').style.opacity = enCadre;
+  $('#entete').innerHTML = t < 87.2 ? (t < 80.4 ? 'Premier essai <span>· exemple enregistré, sans clé</span>' : 'Avec vos contenus <span>· une IA à choisir</span>') : 'Web app serveur <span>· pour l\'équipe</span>';
+  $('#progres div').style.width = (clamp((t - 42.5) / (95 - 42.5)) * 100) + '%';
+  $('#url').textContent = t < 87.2 ? '127.0.0.1:18742' : 'mbse.intranet:8080';
+  const [cx, cy, z] = kf(t, CAM), s = .875 * z, W = 1400, H = 875;
+  let ox = W / 2 - cx * s, oy = H / 2 - cy * s;
+  ox = Math.min(0, Math.max(W - 1600 * s, ox)); oy = Math.min(0, Math.max(H - 1000 * s, oy));
+  const vus = {};
+  ECRANS.forEach(([id, a, b], i) => {
+    const d = .3, entree = i === 0 ? 1 : clamp((t - a) / d), sortie = (i === ECRANS.length - 1) ? 1 : 1;
+    if (t >= a && t < b + (i < ECRANS.length - 1 ? d : 1)) vus[id] = Math.max(vus[id] || 0, entree * sortie);
+  });
+  // l'écran suivant passe au-dessus du précédent
+  $$('#ecran img').forEach(img => { img.style.opacity = 0; img.style.zIndex = 0; });
+  ECRANS.forEach(([id, a, b], i) => { if (vus[id] !== undefined && t >= a) { const im = $('#' + id); im.style.opacity = vus[id]; im.style.zIndex = i + 1; im.style.transform = `translate(${ox}px,${oy}px) scale(${s})`; } });
+  const [x, y] = kf(t, CUR);
+  let press = 0; CLICS.forEach(c => { press = Math.max(press, 1 - Math.abs(t - c) / .15); });
+  const cur = $('#curseur'), visible = clamp((t - 43.0) / .4) * (1 - clamp((t - 94.6) / .4));
+  cur.style.opacity = t > 80.9 ? 0 : visible; cur.style.zIndex = 50;
+  cur.style.transform = `translate(${ox + x * s - 4}px,${oy + y * s - 3}px) scale(${1 - .18 * clamp(press)})`;
+  const onde = $('#onde'); let o = 0, r = 0, ox2 = 0, oy2 = 0;
+  CLICS.forEach(c => { const u = (t - c) / .6; if (u >= 0 && u <= 1) { o = 1 - u; r = .3 + 1.2 * easeOut(u); } });
+  onde.style.opacity = o * .8; onde.style.zIndex = 49; onde.style.transform = `translate(${ox + x * s}px,${oy + y * s}px) scale(${r})`;
+  LEG.forEach(([id, a, b]) => { const el = $('#' + id); const p = easeOut(clamp((t - a - .2) / .6)), q = 1 - ease(clamp((t - (b - .4)) / .4)); el.style.opacity = Math.min(p, q); el.style.transform = `translateY(${(1 - p) * 30}px)`; });
+}
+window.render = render; window.FIN = FIN;
+render(0);
+</script>
+</body></html>

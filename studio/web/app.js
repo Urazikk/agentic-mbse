@@ -1202,8 +1202,8 @@ function vueNouvelle() {
     h('aside', { class: 'encart-exemple', 'aria-labelledby': 'encart-titre' },
       h('div', { class: 'encart-tete' },
         h('h2', { id: 'encart-titre', class: 'titre-section' }, 'Pas encore de clé ?'),
-        h('p', { class: 'muet' }, 'L’exemple rejoue une analyse enregistrée de bout en bout, sans IA. Il ne lit pas votre contenu.')),
-      h('ul', { class: 'cas-liste', role: 'list' }, casExemple().slice(0, 1).map((cas) => h('li', { class: 'cas' },
+        h('p', { class: 'muet' }, 'Chaque exemple rejoue une analyse enregistrée de bout en bout, sans IA ni clé. Il ne lit pas votre contenu.')),
+      h('ul', { class: 'cas-liste', role: 'list' }, casExemple().map((cas) => h('li', { class: 'cas' },
         h('div', null, h('p', { class: 'cas-titre' }, String(cas.label || 'Exemple enregistré')), cas.description && h('p', { class: 'cas-desc' }, String(cas.description))),
         boutonExemple(cas, 'Explorer'))))));
 

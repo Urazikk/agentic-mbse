@@ -10,10 +10,13 @@
 | Serveur Linux de l'entreprise (web app, Thales) | `Atelier-MBSE-Serveur-Docker-linux-amd64.zip` | [../docker/README.md](../docker/README.md) |
 | PC Windows sans Docker (application de bureau) | `Atelier-MBSE-Windows-x64-Setup.exe` | ci-dessous |
 
+Mode d'emploi pour tous : [guide papier (PDF, 10 pages)](../docs/guide_utilisation/guide_utilisation.pdf) et
+[vidéo de 1 min 43](../docs/videos/atelier_mbse_guide.mp4).
+
 Pour un PC Windows x64 disposant déjà de Docker Desktop en mode conteneurs Linux :
 extraire le ZIP puis double-cliquer sur **Demarrer-Atelier-MBSE-Docker.cmd**.
 Le lanceur charge l'image fournie et ouvre l'application dans le navigateur.
-Pas de Git, de Python ou de compilation à prévoir. Choisir **Explorer l'exemple**
+Pas de Git, de Python ou de compilation à prévoir. Choisir **Nouvelle analyse** puis **Explorer**
 pour un premier essai sans clé API : trois analyses enregistrées, une par scénario
 d'entrée (S2 exigences de drone, S1 consigne seule et S3 modèle à compléter).
 

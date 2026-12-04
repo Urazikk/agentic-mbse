@@ -406,7 +406,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - `studio/` (V2 « Atelier MBSE », Hugo, branche `feat/studio-v2-plug-and-play`, 30/11) : application de bureau Mac et
   Windows (lanceur natif Swift / pywebview, moteur figé par PyInstaller, installeurs DMG et Inno Setup avec Capella
   7.0.1 + Requirements, `studio/README.md`) sur le même moteur ; serveur HTTP local `studio/server.py` + interface
-  JS sans dépendance `studio/web/`, contrat `studio/API_CONTRACT.md`. Démo sans clé (03/12) : trois cas enregistrés,
+  JS sans dépendance `studio/web/`, contrat `studio/API_CONTRACT.md`. Démo sans clé (03/12) : trois cas enregistrés, tous proposés dans « Nouvelle analyse » (04/12 ; avant, S1 et S3 seulement dans Réglages),
   `drone_s2_provisoire` (S2), `ife_s1` (S1), `ife_s3` (S3, sans copie Capella : uuid du modèle IFE officiel absent).
   Docker (04/12, une seule image, celle de Hugo : `Dockerfile` en liste positive, python 3.12.13 figé, lecture seule,
   uid 10001, volume `/data`, port interne 18741, `studio/docker_entry.py`, `docker_health.py`, mode `--docker` du
@@ -424,6 +424,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `docker/smoke_serveur.py` ; guide `docker/LISEZMOI-serveur.md`) ; `studio-docker.yml` produit et vérifie les deux
   paquets. Essai local du 04/12 : paquets extraits installés depuis zéro, smoke poste de Hugo et smoke serveur OK.
   Tests : `tests/test_studio_serveur.py`, `tests/test_studio_docker.py`.
+  Guide d'utilisation (04/12) : `docs/guide_utilisation/guide_utilisation.pdf` (10 pages A4, généré par Chrome depuis
+  le `.html`, captures du paquet poste) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
+  captures, source `docs/videos/guide_source/`, storyboard `docs/videos/storyboard.md`).
 - Tests : `python -m pytest tests -q` (618 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 

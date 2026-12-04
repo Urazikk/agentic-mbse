@@ -31,14 +31,14 @@ IDENTIFIANT = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 # Démo hors ligne, sans clé ni réseau : un cas par scénario d'entrée, réponses préenregistrées du projet
 # (orchestration/reponses_faux_llm). Le drone reste le premier : c'est l'exemple proposé par défaut.
 DEMO_CASES = [{"id": "drone_s2_provisoire", "label": "Drone de surveillance", "scenario": "S2",
-               "description": "S2, exigences seules : cinq exigences et réponses préenregistrées du projet."},
+               "description": "À partir d'exigences (S2) : cinq exigences d'un drone d'inspection de lignes "
+                              "électriques."},
               {"id": "ife_s1", "label": "Divertissement à bord (consigne seule)", "scenario": "S1",
-               "description": "S1, consigne seule : une phrase de besoin, SA et exigences déduites, "
-                              "réponses préenregistrées."},
+               "description": "À partir d'une simple consigne (S1) : une phrase de besoin, l'IA en déduit les "
+                              "fonctions et les exigences."},
               {"id": "ife_s3", "label": "Divertissement à bord (modèle à compléter)", "scenario": "S3",
-               "description": "S3, modèle SA seul : modèle IFE privé de la moitié de ses fonctions, complété, "
-                              "réponses préenregistrées. Sans copie Capella : le modèle IFE officiel n'est pas "
-                              "fourni avec l'application (l'entrée est son extraction JSON).",
+               "description": "À partir d'un modèle existant (S3) : un modèle à moitié rempli, complété par l'IA. "
+                              "Sans fichier Capella en sortie : le modèle d'origine n'est pas fourni.",
                # Ses éléments portent les uuid du modèle IFE officiel, absent : une copie du modèle vide échouerait.
                "copie_capella": False}]
 LABELS = {"faux": "Démo hors ligne", "codestral": "Mistral · Codestral",
