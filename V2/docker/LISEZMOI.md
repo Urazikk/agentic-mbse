@@ -93,7 +93,8 @@ rapport d'usage, arrêt sans `-v` puis redémarrage et historique retrouvé. Il 
 ## Limites connues
 
 - Sur Mac Apple Silicon, l'image amd64 tourne en émulation : plus lente, utile pour les essais seulement.
-- Pas de diagrammes natifs Capella (désactivés comme dans l'application de bureau), pas d'import direct.
+- Diagrammes natifs Capella ([SAB] et [SDFB]) écrits dans la copie, comme dans l'application de bureau ; libellés
+  peu lisibles avec le thème sombre de Capella (réserve D5). Pas d'import direct.
 - Ollama sur le poste n'est pas joignable depuis le conteneur par `localhost` : non pris en charge en Docker.
 
 ## Construire un paquet (équipe)

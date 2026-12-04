@@ -167,10 +167,11 @@ class StudioService:
         self.config_values: dict[str, str] = {}
         for name in SECRETS_ENV | DISABLED_ENV:
             os.environ.pop(name, None)
-        # Diagrammes natifs Sirius/GMF ([SAB], [SDFB]) désactivés pour les nouveaux exports : fonction expérimentale,
-        # recette D1-D8 de docs/verification_capella.md §6 incomplète (D5 encore KO avec le thème sombre de Capella
-        # au 30/11). Les vues SVG/PNG, la section 4.3 de la spécification et la vue du modèle restent produites.
-        os.environ["CAPELLA_DIAGRAMMES"] = "0"
+        # Diagrammes natifs Sirius/GMF ([SAB], [SDFB]) écrits dans la copie (04/12, décision de l'équipe : une copie
+        # sans diagramme paraissait inachevée à l'ouverture dans Capella). Réserve connue : D5 encore KO avec le thème
+        # sombre de Capella (docs/verification_capella.md §6). Un défaut détecté par diagrammes_capella.controler()
+        # restaure le .aird : l'export reste valable sans diagramme. Les vues SVG/PNG restent produites.
+        os.environ["CAPELLA_DIAGRAMMES"] = "1"
         os.environ["CAPELLA_OUVRIR"] = "0"
         # Lecture d'un format env restreint, sans interpolation ni chargement du .env du dépôt.
         if self.config_file.exists():

@@ -27,14 +27,16 @@ Le lanceur de développement sans moteur embarqué utilise encore ce dossier PFE
 Le moteur n’importe pas automatiquement dans
 Capella : l’action explicite des livrables importe la copie puis ouvre Capella.
 
-Les diagrammes natifs Capella ([SAB] et [SDFB] Sirius/GMF) sont **désactivés par
-défaut** dans les nouveaux exports (`CAPELLA_DIAGRAMMES=0`) : c’est une fonction
-expérimentale de l’équipe dont la recette D1-D8 (`docs/verification_capella.md`
-§6) n’est pas terminée ; au 30 novembre, D5 reste KO avec le thème sombre de
-Capella. La copie Capella contient donc le modèle SA sans diagramme ajouté. Les
-vues en image (SVG et PNG), leur reprise dans la spécification Word et Markdown
-et la vue du modèle dans l’application restent produites. Les exports déjà
-créés ne sont pas modifiés.
+Les diagrammes natifs Capella sont **activés** dans les nouveaux exports
+(`CAPELLA_DIAGRAMMES=1`, 4 décembre) : la copie reçoit un « [SAB] Architecture SA
+(Agentic MBSE) » et un « [SDFB] Fonctions et échanges (Agentic MBSE) », disposés
+par l’outil. Réserve connue de la recette D1-D8 (`docs/verification_capella.md`
+§6) : avec le thème sombre de Capella, les libellés vert foncé restent peu
+lisibles (D5). Si l’outil détecte un défaut dans les diagrammes écrits, il
+restaure le `.aird` et la copie reste valable sans diagramme. Les vues en image
+(SVG et PNG), leur reprise dans la spécification Word et Markdown et la vue du
+modèle dans l’application restent produites. Les exports déjà créés ne sont pas
+modifiés.
 
 ## Mode démo et web app (Docker)
 

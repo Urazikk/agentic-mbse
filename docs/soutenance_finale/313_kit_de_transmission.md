@@ -63,7 +63,7 @@ Mesures : `benchmark/graphe.py`, résultats dans `docs/benchmark_2026-10-06/` et
 - Import automatique dans Capella : Windows et Mac ARM ; pas dans Docker (zip à importer à la main).
 - Paquets de l'application non signés ni notariés ; installation par un tiers non chronométrée.
 - **Codé en dur** : borne de 3 corrections par défaut ; modèle vide de référence `cas/modeles/vide/` ; débit Mistral
-  (1 requête par seconde) ; port 18741 de la V2 ; diagrammes désactivés dans la V2 (`CAPELLA_DIAGRAMMES=0`).
+  (1 requête par seconde) ; port 18741 de la V2 ; diagrammes natifs activés dans la V2 (`CAPELLA_DIAGRAMMES=1`, 04/12).
 
 ## 6. Précautions particulières
 

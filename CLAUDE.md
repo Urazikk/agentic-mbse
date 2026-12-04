@@ -416,7 +416,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   seulement en Docker avec `MBSE_MODE_SERVEUR=1` (hôtes `MBSE_HOTES` en plus de 127.0.0.1/localhost du port publié,
   HTTP Basic facultatif `MBSE_UTILISATEUR`/`MBSE_MOT_DE_PASSE`, `/api/health` sans chemin des données) ; LLM interne
   imposé par `MBSE_LLM_URL`/`MBSE_LLM_MODELE`/`MBSE_LLM_CLE(_FICHIER)` (profil `custom`, réglages verrouillés : seuls
-  la démo et ce LLM proposés). Capella absent de l'image (zip téléchargé). Essai réel 03/12 dans le conteneur :
+  la démo et ce LLM proposés). Capella absent de l'image (zip téléchargé). Diagrammes natifs [SAB]/[SDFB] activés
+  dans la V2 le 04/12 (`studio/service.py` impose `CAPELLA_DIAGRAMMES=1`, réserve D5 en thème sombre connue ; la V1
+  garde l'essai désactivé par défaut). Essai réel 03/12 dans le conteneur :
   S2 drone exporté en 52 s ; 04/12, image commune : les deux usages sains, 3 démos exportées en 8 s chacun, 401 sans
   identifiants, hôte inconnu 403. Autorité de certification facultative à la construction (`--secret id=ca`).
   Paquet serveur (04/12) : `python V2/docker/paquet_docker.py --serveur` (même image, `docker/compose.serveur.dist.yaml`,
