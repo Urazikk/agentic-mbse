@@ -1,6 +1,7 @@
 """Paquet Docker hors registre : image (docker save, gzip) + compose.dist.yaml + scripts + guide + SHA256SUMS.txt.
 
-  python V2/docker/paquet_docker.py --sortie build/docker-paquet
+  python V2/docker/paquet_docker.py --sortie build/docker-paquet              # poste (Docker Desktop)
+  python V2/docker/paquet_docker.py --sortie build/docker-paquet --serveur    # web app serveur (Thales)
 Côté destinataire : vérifier SHA256SUMS.txt, puis Demarrer-Atelier-MBSE-Docker.cmd
 (docker load -i recharge la version du paquet à chaque lancement) ;
 ou à la main : docker load -i atelier-mbse-v2-image.tar.gz puis
@@ -23,12 +24,20 @@ ARCHIVE = "atelier-mbse-v2-image.tar.gz"
 NOM = "atelier-mbse-v2-docker"
 FICHIERS = ["compose.dist.yaml", "Demarrer-Atelier-MBSE-Docker.cmd", "Arreter-Atelier-MBSE-Docker.cmd",
             "demarrer-docker.sh", "arreter-docker.sh", "smoke_docker.py", "LISEZMOI.md"]
+# Paquet serveur : mêmes image et empreintes, fichiers de docker/ (nom publié : nom source).
+SERVEUR = ICI.parent.parent / "docker"
+NOM_SERVEUR = "atelier-mbse-serveur-docker"
+FICHIERS_SERVEUR = {nom: nom for nom in ("compose.serveur.dist.yaml", "demarrer-serveur.sh", "arreter-serveur.sh",
+                                          "mbse.env.exemple", "smoke_serveur.py")}
+FICHIERS_SERVEUR["LISEZMOI.md"] = "LISEZMOI-serveur.md"
 
 
-def copier_scripts(destination: Path) -> None:
-    for nom in FICHIERS:
+def copier_scripts(destination: Path, serveur: bool = False) -> None:
+    sources = ({nom: SERVEUR / source for nom, source in FICHIERS_SERVEUR.items()} if serveur
+               else {nom: ICI / nom for nom in FICHIERS})
+    for nom, source in sources.items():
         cible = destination / nom
-        shutil.copy2(ICI / nom, cible)
+        shutil.copy2(source, cible)
         if nom.endswith(".cmd"):   # cmd.exe lit mal un script en LF : CRLF forcé, quel que soit le checkout
             texte = cible.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
             cible.write_bytes(texte)
@@ -68,10 +77,11 @@ def main(argv=None) -> int:
     parser.add_argument("--sortie", type=Path, default=ICI.parent.parent / "build" / "docker-paquet")
     parser.add_argument("--image", default=IMAGE)
     parser.add_argument("--sans-image", action="store_true", help="scripts et empreintes seulement (tests)")
+    parser.add_argument("--serveur", action="store_true", help="paquet web app serveur (mode serveur, mbse.env)")
     args = parser.parse_args(argv)
-    dossier = args.sortie.resolve() / NOM
+    dossier = args.sortie.resolve() / (NOM_SERVEUR if args.serveur else NOM)
     dossier.mkdir(parents=True, exist_ok=False)
-    copier_scripts(dossier)
+    copier_scripts(dossier, args.serveur)
     if not args.sans_image:
         info = json.loads(subprocess.check_output(["docker", "image", "inspect", args.image], text=True))[0]
         if (info["Os"], info["Architecture"]) != ("linux", "amd64"):
@@ -84,7 +94,8 @@ def main(argv=None) -> int:
             raise SystemExit("Reconstruisez avec ATELIER_MBSE_REVISION égal au commit courant avant de distribuer.")
         (dossier / "manifest.json").write_text(json.dumps({
             "image": args.image, "image_id": info["Id"], "platform": "linux/amd64", "source_commit": commit,
-            "runtime": "docker", "capella_native": False}, indent=2) + "\n", encoding="utf-8")
+            "runtime": "docker", "mode": "serveur" if args.serveur else "poste", "capella_native": False},
+            indent=2) + "\n", encoding="utf-8")
         sauver_image(args.image, dossier / ARCHIVE)
     print(empreintes(dossier).read_text(encoding="utf-8"), end="")
     print(dossier)

@@ -1,0 +1,32 @@
+# Atelier MBSE V2, web app serveur, paquet distribué : image déjà chargée (docker load -i atelier-mbse-v2-image.tar.gz).
+#   ./demarrer-serveur.sh                       (vérifie l'empreinte, charge l'image, démarre, attend l'état sain)
+#   docker compose -f compose.serveur.dist.yaml down      (garde les données ; ne jamais ajouter -v sauf pour tout effacer)
+# Réglages : mbse.env à côté de ce fichier (modèle mbse.env.exemple). Guide : LISEZMOI.md.
+name: atelier-mbse-serveur
+
+services:
+  atelier:
+    image: atelier-mbse-v2:docker-preview
+    platform: linux/amd64
+    pull_policy: never
+    ports:
+      # Toutes les interfaces du serveur : l'accès est contrôlé par MBSE_HOTES et les identifiants (ou un proxy/SSO).
+      - "${MBSE_PORT:-8080}:18741"
+    env_file:
+      - path: mbse.env
+        required: false
+    environment:
+      MBSE_MODE_SERVEUR: "1"
+      ATELIER_MBSE_PUBLIC_PORT: "${MBSE_PORT:-8080}"
+    volumes:
+      - atelier-serveur-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  atelier-serveur-data:
+    name: ${MBSE_VOLUME:-atelier-mbse-serveur-data}

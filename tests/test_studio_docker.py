@@ -119,3 +119,59 @@ esac
                              capture_output=True, text=True, check=False)
     assert refused.returncode != 0 and "corrompue" in refused.stderr
     assert log.read_text().splitlines() == ["load", "load"]
+
+
+def test_paquet_serveur_scripts_et_empreintes(tmp_path):
+    """Paquet web app serveur : compose sans construction en mode serveur, réglages, guide, empreintes."""
+    import importlib.util
+    chemin = Path(__file__).resolve().parents[1] / "V2/docker/paquet_docker.py"
+    spec = importlib.util.spec_from_file_location("paquet_docker", chemin)
+    paquet_docker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(paquet_docker)
+    assert paquet_docker.main(["--sortie", str(tmp_path), "--sans-image", "--serveur"]) == 0
+    dossier = tmp_path / paquet_docker.NOM_SERVEUR
+    noms = {p.name for p in dossier.iterdir()}
+    assert noms == set(paquet_docker.FICHIERS_SERVEUR) | {"SHA256SUMS.txt"}
+    compose = (dossier / "compose.serveur.dist.yaml").read_text()
+    assert 'MBSE_MODE_SERVEUR: "1"' in compose and "pull_policy: never" in compose and "build:" not in compose
+    assert "read_only: true" in compose and 'cap_drop: ["ALL"]' in compose
+    assert os.access(dossier / "demarrer-serveur.sh", os.X_OK)
+    assert "Atelier MBSE : web app sur un serveur" in (dossier / "LISEZMOI.md").read_text()
+    sommes = (dossier / "SHA256SUMS.txt").read_text()
+    assert "mbse.env.exemple" in sommes and "mbse.env\n" not in sommes
+
+
+def test_demarrage_serveur_cree_les_reglages_et_verifie_l_image(tmp_path):
+    paquet = tmp_path / "serveur"
+    paquet.mkdir()
+    source = Path(__file__).resolve().parents[1] / "docker"
+    for nom in ("demarrer-serveur.sh", "compose.serveur.dist.yaml", "mbse.env.exemple"):
+        shutil.copyfile(source / nom, paquet / nom)
+    archive = paquet / "atelier-mbse-v2-image.tar.gz"
+    archive.write_bytes(b"image")
+    (paquet / "SHA256SUMS.txt").write_text(hashlib.sha256(b"image").hexdigest() + "  " + archive.name + "\n")
+    commandes = tmp_path / "bin"
+    commandes.mkdir()
+    faux = commandes / "docker"
+    faux.write_text('''#!/bin/sh
+case "$*" in
+  "info --format "*) echo linux;;
+  "info"|"compose version") exit 0;;
+  "load -i "*) echo load >> "$LOAD_LOG";;
+  "compose -f compose.serveur.dist.yaml up -d --no-build") exit 0;;
+  "compose -f compose.serveur.dist.yaml ps -q atelier") echo conteneur;;
+  "inspect -f "*) echo healthy;;
+  *) echo "commande inattendue : $*" >&2; exit 1;;
+esac
+''')
+    faux.chmod(0o755)
+    journal = tmp_path / "load.txt"
+    env = os.environ | {"PATH": str(commandes) + os.pathsep + os.environ.get("PATH", ""), "LOAD_LOG": str(journal)}
+    commande = ["sh", str(paquet / "demarrer-serveur.sh")]
+    resultat = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
+    assert resultat.returncode == 0, resultat.stdout + resultat.stderr
+    assert (paquet / "mbse.env").read_text() == (paquet / "mbse.env.exemple").read_text()
+    assert "Aucun identifiant" in resultat.stdout and journal.read_text() == "load\n"
+    archive.write_bytes(b"autre")
+    refus = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
+    assert refus.returncode != 0 and "corrompue" in refus.stderr
