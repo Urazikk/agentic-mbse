@@ -29,12 +29,24 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 class StudioHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, service, web=WEB):
-        if address[0] != "127.0.0.1":
+    def __init__(self, address, service, web=WEB, public_port=None):
+        """Natif : 127.0.0.1 seulement. Docker (`service.runtime == "docker"`) : 0.0.0.0 permis dans le conteneur,
+        Host et Origin limités au port publié sur l'hôte (`public_port`), jamais à un hôte arbitraire."""
+        docker = getattr(service, "runtime", "desktop") == "docker"
+        if address[0] != "127.0.0.1" and not (docker and address[0] == "0.0.0.0"):
             raise ValueError("Le serveur du Studio doit rester sur 127.0.0.1.")
+        if public_port is not None and (not docker or type(public_port) is not int or not 0 < public_port < 65536):
+            raise ValueError("Le port public est réservé au mode Docker (1 à 65535).")
+        if docker and public_port is None:
+            raise ValueError("Le mode Docker exige le port publié sur l'hôte.")
         self.service = service
         self.web = Path(web).resolve()
+        self.public_port = public_port
         super().__init__(address, StudioHandler)
+
+    def allowed_hosts(self) -> set[str]:
+        port = self.public_port or self.server_port
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
 
 
 class StudioHandler(BaseHTTPRequestHandler):
@@ -68,10 +80,8 @@ class StudioHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _check_origin(self, mutation=False):
-        port = self.server.server_port
-        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         host = self.headers.get("Host", "")
-        if host not in hosts:
+        if host not in self.server.allowed_hosts():
             raise APIError(403, "invalid_host", "L'application est accessible uniquement sur ce poste.")
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + host:
@@ -211,18 +221,40 @@ class StudioHandler(BaseHTTPRequestHandler):
                                   "message": "Une erreur locale a empêché cette opération."}}, 500)
 
 
-def main():
+def arguments(argv=None):
     parser = argparse.ArgumentParser(description="Agentic MBSE V2 — serveur local")
     parser.add_argument("--port", type=int, default=18741)
     parser.add_argument("--root", type=Path, default=None)
-    args = parser.parse_args()
-    service = StudioService(args.root)
+    parser.add_argument("--docker", action="store_true",
+                        help="mode conteneur : écoute sur --host, Host/Origin limités au port publié --public-port")
+    parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 permis seulement avec --docker")
+    parser.add_argument("--public-port", type=int, default=None,
+                        help="port publié sur l'hôte (127.0.0.1:<port>), mode Docker uniquement")
+    args = parser.parse_args(argv)
+    if not args.docker and (args.host != "127.0.0.1" or args.public_port is not None):
+        parser.error("--host et --public-port exigent --docker ; le mode natif reste sur 127.0.0.1.")
+    if args.docker:
+        if args.host not in {"0.0.0.0", "127.0.0.1"}:
+            parser.error("--host accepte 0.0.0.0 (conteneur) ou 127.0.0.1.")
+        if args.public_port is None:
+            args.public_port = 18742
+        if not 0 < args.public_port < 65536:
+            parser.error("--public-port attend un port de 1 à 65535.")
+    return args
+
+
+def main(argv=None):
+    args = arguments(argv)
+    service = StudioService(args.root, runtime="docker" if args.docker else "desktop")
     try:
-        server = StudioHTTPServer(("127.0.0.1", args.port), service)
+        server = StudioHTTPServer((args.host, args.port), service, public_port=args.public_port)
     except OSError:
         service.close()
         raise
-    print(f"Agentic MBSE V2 : http://127.0.0.1:{server.server_port}", flush=True)
+    if args.docker:
+        print(f"Agentic MBSE V2 (Docker) : http://127.0.0.1:{args.public_port}", flush=True)
+    else:
+        print(f"Agentic MBSE V2 : http://127.0.0.1:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

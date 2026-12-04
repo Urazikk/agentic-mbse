@@ -1,0 +1,39 @@
+name: Paquet Docker Atelier MBSE V2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atelier-docker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  docker-amd64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_DISABLE_ENV_FILE: "1"
+      ATELIER_MBSE_REVISION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construire l'image Linux amd64
+        run: docker compose build
+      - name: Vérifier démo, exports, protections et persistance
+        run: python V2/docker/smoke_docker.py --no-build --resultat build/docker-smoke.json
+      - name: Préparer le paquet sans registre
+        run: python V2/docker/paquet_docker.py --sortie build/docker-livraison
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atelier-MBSE-V2-Docker-linux-amd64
+          path: |
+            build/docker-livraison/atelier-mbse-v2-docker/*
+            build/docker-smoke.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

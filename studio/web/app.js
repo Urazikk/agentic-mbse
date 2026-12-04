@@ -91,7 +91,71 @@ const ICONES = {
   texte: ['M4 5h12M4 8.5h12M4 12h12M4 15.5h7'],
   document: ['M6 2.8h5.5L15 6.3v10.9H6z', 'M11.3 2.8v3.7H15', 'M8.2 10h4.6M8.2 13h4.6'],
   modele: ['M3 4h5.5v4H3z', 'M11.5 12H17v4h-5.5z', 'M8.5 6h2.5v8h.5'],
+  bas: ['M5.5 8 10 12.5 14.5 8'],
+  image: ['M3.5 4.5h13v11h-13z', 'M3.5 13l4-4 3.5 3.5 2-2 3.5 3.5', 'M12.6 7.6v.1'],
+  ecran: ['M3 4h14v9.5H3z', 'M7.5 16.5h5', 'M10 13.5v3'],
 };
+
+/* ---------- Aides contextuelles (définitions courtes, en français simple) ---------- */
+
+const DEFINITIONS = {
+  besoin: ['Besoin', 'Ce que le système doit apporter, dit avec vos mots : sa mission, ses utilisateurs, son environnement.'],
+  exigence: ['Exigence', 'Une phrase vérifiable qui dit ce que le système doit faire ou respecter, par exemple « Le drone doit transmettre sa position chaque seconde ».'],
+  fonction: ['Fonction', 'Une action que le système ou un acteur réalise, nommée par un verbe : « Mesurer l’altitude », « Afficher l’alerte ».'],
+  lien: ['Lien', 'Le rattachement d’une exigence à la fonction qui la réalise. Il permet de retrouver pourquoi chaque fonction existe.'],
+  point: ['Point à examiner', 'Une incohérence repérée par les contrôles automatiques. Vous arbitrez les remarques de traçabilité ; les erreurs structurelles doivent être corrigées avant l’export.'],
+  capacite: ['Capacité', 'Un service rendu par le système, décrit par un enchaînement de fonctions.'],
+  echange: ['Échange', 'Une information ou un flux qui passe d’une fonction à une autre.'],
+  capella: ['Capella', 'Logiciel libre de modélisation de systèmes (méthode ARCADIA). L’atelier produit une copie de modèle à ouvrir dedans.'],
+  copie: ['Copie', 'L’atelier écrit toujours dans un nouveau modèle : vos fichiers d’origine ne sont jamais modifiés.'],
+};
+
+let compteurDefinitions = 0;
+
+/* Bouton « ? » qui déplie une définition courte. Échap ou un clic ailleurs la referme. */
+function aideTerme(cle) {
+  const def = DEFINITIONS[cle];
+  if (!def) return null;
+  const id = `definition-${cle}-${compteurDefinitions += 1}`;
+  const bulle = h('span', { class: 'definition-bulle', id, role: 'note', hidden: true },
+    h('strong', null, def[0]), ' ', def[1]);
+  const bouton = h('button', { type: 'button', class: 'definition-bouton', 'aria-expanded': 'false', 'aria-controls': id,
+    'aria-label': `Qu’est-ce que : ${def[0].toLowerCase()} ?`, onclick: (e) => { e.stopPropagation(); basculer(bulle.hidden); } }, '?');
+  const wrap = h('span', { class: 'definition' }, bouton, bulle);
+  function basculer(ouvrir) {
+    bulle.hidden = !ouvrir;
+    bouton.setAttribute('aria-expanded', String(ouvrir));
+    bulle.classList.remove('definition-bulle-gauche');
+    if (ouvrir && bulle.getBoundingClientRect().right > document.documentElement.clientWidth - 8) {
+      bulle.classList.add('definition-bulle-gauche');
+    }
+  }
+  wrap.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !bulle.hidden) { e.stopPropagation(); basculer(false); bouton.focus(); }
+  });
+  wrap.addEventListener('focusout', (e) => { if (!wrap.contains(e.relatedTarget)) basculer(false); });
+  return wrap;
+}
+
+/* Le parcours en trois temps, montré à l'accueil, à la création et pendant la préparation. */
+const ETAPES_PARCOURS = [
+  ['Décrire', 'Un besoin, des exigences ou un modèle Capella.'],
+  ['Relire', 'L’IA propose ; vous approuvez ou demandez une correction.'],
+  ['Exporter', 'Modèle Capella et spécification Word, sur une copie.'],
+];
+
+function parcours(actif = 0, { libelle = 'Les trois étapes d’une analyse' } = {}) {
+  return h('ol', { class: 'parcours', 'aria-label': libelle },
+    ETAPES_PARCOURS.map(([titre, desc], i) => {
+      const n = i + 1;
+      const etat = !actif ? '' : n < actif ? ' parcours-fait' : n === actif ? ' parcours-actif' : '';
+      return h('li', { class: `parcours-etape${etat}`, 'aria-current': n === actif ? 'step' : null },
+        h('span', { class: 'parcours-num', 'aria-hidden': 'true' }, actif && n < actif ? icone('check') : String(n)),
+        h('span', { class: 'parcours-texte' },
+          h('span', { class: 'parcours-titre' }, titre, actif && n < actif ? h('span', { class: 'visuellement-cache' }, ' (terminé)') : null),
+          h('span', { class: 'parcours-desc' }, desc)));
+    }));
+}
 
 function icone(nom) {
   return s('svg', { viewBox: '0 0 20 20', width: 18, height: 18, class: 'icone', 'aria-hidden': 'true', focusable: 'false' },
@@ -106,6 +170,13 @@ function chargement(message) {
   return h('div', { class: 'chargement', role: 'status' }, roue(), h('span', null, message));
 }
 
+/* Libellé de champ, suivi au besoin d'une aide « ? » placée hors du label (nom accessible inchangé). */
+function etiquette(pour, libelle, { definition = null, facultatif = false } = {}) {
+  return h('div', { class: 'etiquette-ligne' },
+    h('label', { class: 'etiquette', for: pour }, libelle, facultatif ? h('span', { class: 'facultatif' }, ' (facultatif)') : null),
+    definition ? aideTerme(definition) : null);
+}
+
 function blocErreur(message, reessayer, ...extras) {
   return h('div', { class: 'bloc-erreur', role: 'alert' },
     icone('alerte'),
@@ -118,7 +189,7 @@ function blocErreur(message, reessayer, ...extras) {
 }
 
 function lienRetour() {
-  return h('a', { class: 'retour', href: '#/' }, icone('retour'), 'Mes analyses');
+  return h('a', { class: 'retour', href: '#/' }, icone('retour'), 'Analyses');
 }
 
 function occuper(bouton, libelle) {
@@ -672,6 +743,44 @@ function majNav(r) {
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  // Rapport d'usage et consignes des agents vivent dans le menu « Plus » : le bouton signale la page ouverte.
+  document.getElementById('plus-bouton')?.classList.toggle('nav-actif', section === 'rapport' || section === 'agents');
+}
+
+/* Menu « Plus » de la navigation : simple bouton dépliant une liste de liens. */
+function fermerMenuPlus(rendreFocus) {
+  const bouton = document.getElementById('plus-bouton');
+  const menu = document.getElementById('plus-menu');
+  if (!bouton || !menu || menu.hidden) return;
+  menu.hidden = true;
+  bouton.setAttribute('aria-expanded', 'false');
+  if (rendreFocus) bouton.focus();
+}
+
+function installerMenuPlus() {
+  const bouton = document.getElementById('plus-bouton');
+  const menu = document.getElementById('plus-menu');
+  if (!bouton || !menu) return;
+  bouton.addEventListener('click', () => {
+    const ouvrir = menu.hidden;
+    menu.hidden = !ouvrir;
+    bouton.setAttribute('aria-expanded', String(ouvrir));
+    if (ouvrir) menu.querySelector('a')?.focus();
+  });
+  const conteneur = bouton.parentElement;
+  conteneur.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); fermerMenuPlus(true); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !menu.hidden) {
+      const liens = [...menu.querySelectorAll('a')];
+      const i = liens.indexOf(document.activeElement);
+      e.preventDefault();
+      const j = e.key === 'ArrowDown' ? (i + 1) % liens.length : (i <= 0 ? liens.length - 1 : i - 1);
+      liens[j].focus();
+    }
+  });
+  conteneur.addEventListener('focusout', (e) => { if (!conteneur.contains(e.relatedTarget)) fermerMenuPlus(false); });
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) fermerMenuPlus(false); });
+  document.addEventListener('click', (e) => { if (!conteneur.contains(e.target)) fermerMenuPlus(false); });
 }
 
 function majEntete() {
@@ -688,6 +797,7 @@ function render() {
   navToken += 1;
   arreterSuivi();
   fermerModales();
+  fermerMenuPlus(false);
   const r = parseRoute();
   majNav(r);
   vue.replaceChildren();
@@ -735,7 +845,7 @@ function allerPreparation(r) {
   } else if (r?.session_id) {
     aller(`#/analyse/${enc(r.session_id)}`);
   } else {
-    notifier('L’application n’a pas confirmé le démarrage du calcul. Consultez « Mes analyses ».', 'erreur');
+    notifier('L’application n’a pas confirmé le démarrage du calcul. Consultez la liste des analyses.', 'erreur');
   }
 }
 
@@ -747,17 +857,23 @@ function boutonExemple(cas, libelle = 'Explorer l’exemple', classe = 'bouton b
 /* ---------- Accueil ---------- */
 
 async function vueAccueil() {
-  titreDocument('Mes analyses');
+  titreDocument('Analyses');
   const jeton = navToken;
   const corps = h('div', { class: 'accueil-corps' }, chargement('Chargement de vos analyses…'));
   ajouter(vue, [
-    h('header', { class: 'page-tete' },
-      h('div', { class: 'page-tete-texte' },
-        h('h1', { class: 'titre-page' }, 'Vos analyses système'),
-        h('p', { class: 'sous-titre' }, 'Partez d’un besoin, d’exigences ou d’un modèle Capella. L’atelier propose une architecture fonctionnelle, vous la relisez, puis il produit les livrables sur une copie.')),
-      h('a', { class: 'bouton bouton-principal', href: '#/nouvelle' }, icone('plus'), 'Nouvelle analyse')),
+    h('header', { class: 'accueil-tete' },
+      h('h1', { class: 'titre-page titre-accueil' }, 'Analyses système'),
+      h('p', { class: 'sous-titre' }, 'Décrivez un système, relisez la proposition préparée par l’IA, puis récupérez le modèle Capella et la spécification Word.'),
+      h('div', { class: 'actions accueil-actions' },
+        h('a', { class: 'bouton bouton-principal bouton-grand', href: '#/nouvelle' }, icone('plus'), 'Nouvelle analyse'),
+        boutonExemple(casExemple()[0], 'Explorer l’exemple', 'bouton bouton-secondaire bouton-grand')),
+      parcours(0)),
     bandeauIA(),
-    corps]);
+    corps,
+    h('footer', { class: 'accueil-pied' },
+      h('p', null, 'Vous testez l’atelier pour l’équipe ? ',
+        h('a', { href: '#/rapport' }, 'Préparer le rapport d’usage'),
+        ' : des mesures seulement, rien n’est envoyé.'))]);
   focusTitre();
 
   const charger = async () => {
@@ -800,11 +916,11 @@ function contenuAccueil(sessions) {
         h('p', { class: 'surtitre surtitre-ambre' }, 'Attend votre relecture'),
         h('h2', { id: 'en-avant-titre', class: 'en-avant-titre' }, titreSession(enRevue)),
         h('p', { class: 'en-avant-meta' }, metaSession(enRevue))),
-      h('a', { class: 'bouton bouton-principal', href: `#/analyse/${enc(enRevue.id)}/proposition` }, 'Reprendre la relecture')),
+      h('a', { class: 'bouton bouton-secondaire', href: `#/analyse/${enc(enRevue.id)}/proposition` }, 'Reprendre la relecture', icone('chevron'))),
     h('section', { class: 'liste-analyses', 'aria-labelledby': 'liste-titre' },
       h('div', { class: 'section-tete' },
-        h('h2', { id: 'liste-titre', class: 'titre-section' }, 'Toutes les analyses'),
-        boutonExemple(casExemple()[0], 'Explorer l’exemple', 'bouton bouton-discret')),
+        h('h2', { id: 'liste-titre', class: 'titre-section' }, 'Historique'),
+        h('span', { class: 'compte' }, pluriel(sessions.length, 'analyse', 'analyses'))),
       h('ul', { class: 'analyses', role: 'list' }, lignes)),
   ];
 }
@@ -812,26 +928,19 @@ function contenuAccueil(sessions) {
 function etatVide() {
   const cas = casExemple()[0];
   return h('section', { class: 'vide', 'aria-labelledby': 'vide-titre' },
-    h('img', { class: 'vide-illustration', src: 'assets/illustration.svg', alt: '', width: 220, height: 156 }),
-    h('h2', { id: 'vide-titre', class: 'vide-titre' }, 'Aucune analyse pour l’instant'),
-    h('p', { class: 'vide-texte' }, 'Commencez par décrire le système à étudier, ou découvrez le déroulé complet sur un exemple enregistré.'),
-    h('div', { class: 'vide-chemins' },
-      h('div', { class: 'chemin' },
-        h('h3', { class: 'chemin-titre' }, 'Créer une analyse'),
-        h('p', { class: 'chemin-texte' }, 'À partir d’une description, d’un document d’exigences ou d’un modèle Capella.'),
-        h('a', { class: 'bouton bouton-principal', href: '#/nouvelle' }, 'Nouvelle analyse')),
-      h('div', { class: 'chemin' },
-        h('h3', { class: 'chemin-titre' }, 'Explorer l’exemple'),
-        h('p', { class: 'chemin-texte' }, cas.description || 'Rejoue une analyse déjà calculée, de la proposition aux livrables. Sans IA ni clé.'),
-        boutonExemple(cas))));
+    h('img', { class: 'vide-illustration', src: 'assets/illustration.svg', alt: '', width: 200, height: 142 }),
+    h('div', { class: 'vide-texte-bloc' },
+      h('h2', { id: 'vide-titre', class: 'vide-titre' }, 'Aucune analyse pour l’instant'),
+      h('p', { class: 'vide-texte' }, 'Votre historique apparaîtra ici. Pour voir le résultat avant de configurer une IA, l’exemple enregistré rejoue une analyse complète, de la proposition aux fichiers, sans clé.'),
+      cas.description ? h('p', { class: 'aide' }, String(cas.description)) : null));
 }
 
 /* ---------- Nouvelle analyse ---------- */
 
 const SOURCES = [
-  ['description', 'Une description', 'Quelques paragraphes sur le système, sa mission et ses contraintes.', 'texte'],
-  ['document', 'Un document d’exigences', 'PDF, Word ou texte. Les exigences sont citées telles quelles.', 'document'],
-  ['capella', 'Un modèle Capella', 'Archive .zip ou fichiers .aird, .capella, .afm. L’original reste intact.', 'modele'],
+  ['description', 'Un besoin', 'Quelques phrases sur le système à étudier. L’IA en déduit fonctions et exigences.', 'texte'],
+  ['document', 'Des exigences', 'Un document PDF, Word ou texte. Chaque exigence est reprise mot pour mot.', 'document'],
+  ['capella', 'Un modèle Capella', 'Une analyse système existante à compléter. Le projet d’origine reste intact.', 'modele'],
 ];
 
 function nouvelleCreation() {
@@ -840,12 +949,12 @@ function nouvelleCreation() {
 
 function etatEnvoi(c) {
   const f = fournisseur(c.fournisseur);
-  if (!fournisseurs().length) return { ok: false, raison: 'Aucun fournisseur n’est déclaré par l’application. Vérifiez les réglages.' };
-  if (!f) return { ok: false, raison: 'Choisissez qui prépare la proposition.' };
-  if (estExemple(f)) return { ok: false, raison: 'Le mode exemple rejoue une analyse enregistrée : il ne peut pas traiter votre contenu. Choisissez une IA réelle.' };
-  if (f.configured === false) return { ok: false, raison: `${libelleFournisseur(f)} n’est pas prêt. Configurez-le dans Réglages.` };
+  if (!fournisseurs().length) return { ok: false, ia: true, raison: 'Aucun fournisseur d’IA n’est déclaré par l’application. Vérifiez les réglages.' };
+  if (!f) return { ok: false, ia: true, raison: 'Choisissez l’IA qui prépare la proposition.' };
+  if (estExemple(f)) return { ok: false, ia: true, raison: 'Le mode exemple rejoue une analyse enregistrée : il ne peut pas traiter votre contenu. Choisissez une IA réelle.' };
+  if (f.configured === false) return { ok: false, ia: true, raison: `${libelleFournisseur(f)} n’est pas prêt : configurez-le dans Réglages.` };
   if (c.televersement) return { ok: false, raison: 'Lecture du fichier en cours…' };
-  if (c.source === 'description' && c.texte.trim().length < 20) return { ok: false, raison: 'Décrivez le système en quelques phrases pour continuer.' };
+  if (c.source === 'description' && c.texte.trim().length < 20) return { ok: false, raison: 'Décrivez le système en quelques phrases (20 caractères au moins) pour continuer.' };
   if (c.source === 'document' && !c.upload) return { ok: false, raison: 'Ajoutez le document d’exigences pour continuer.' };
   if (c.source === 'capella' && !c.upload) return { ok: false, raison: 'Ajoutez les fichiers du modèle Capella pour continuer.' };
   return { ok: true };
@@ -860,18 +969,23 @@ function vueNouvelle() {
   const apercu = h('div', { class: 'apercu-zone', 'aria-live': 'polite' });
   const noteF = h('div', { class: 'note-fournisseur' });
   const aide = h('p', { class: 'aide-envoi', id: 'aide-envoi' });
+  const lienIA = h('a', { class: 'lien-fleche', href: '#/reglages', hidden: true }, 'Configurer l’IA dans Réglages');
   const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
   const bouton = h('button', { type: 'submit', class: 'bouton bouton-principal bouton-grand', 'aria-describedby': 'aide-envoi' }, 'Préparer la proposition');
+  const resumeIA = h('span', { class: 'repli-resume' });
+  const repliIA = h('details', { class: 'repli' });
 
   const majEnvoi = () => {
     const v = etatEnvoi(c);
     bouton.disabled = !v.ok || state.envoi;
-    aide.textContent = v.ok ? 'Rien n’est modifié avant votre approbation.' : v.raison;
+    aide.replaceChildren(v.ok ? 'Vous relirez la proposition avant la création des livrables.'
+      : estExemple(fournisseur(c.fournisseur)) ? 'Configurez une IA pour préparer votre propre contenu.' : v.raison);
     aide.classList.toggle('aide-envoi-bloque', !v.ok);
+    lienIA.hidden = v.ok || !v.ia;
   };
 
-  const champTexte = (id, libelle, aideTexte, lignes, placeholder) => [
-    h('label', { class: 'etiquette', for: id }, libelle),
+  const champTexte = (id, libelle, aideTexte, lignes, placeholder, { definition = null, facultatif = false } = {}) => [
+    etiquette(id, libelle, { definition, facultatif }),
     h('textarea', { id, class: 'champ champ-texte', rows: lignes, value: c.texte, placeholder, 'aria-describedby': `${id}-aide`, oninput: (e) => { c.texte = e.target.value; majEnvoi(); } }),
     h('p', { class: 'aide', id: `${id}-aide` }, aideTexte),
   ];
@@ -956,20 +1070,29 @@ function vueNouvelle() {
 
   const majChamps = () => {
     const titre = [
-      h('label', { class: 'etiquette', for: 'titre' }, 'Titre de l’analyse ', h('span', { class: 'facultatif' }, '(facultatif)')),
-      h('input', { id: 'titre', class: 'champ', type: 'text', value: c.titre, maxlength: '120', autocomplete: 'off', oninput: (e) => { c.titre = e.target.value; } }),
+      etiquette('titre', 'Titre de l’analyse', { facultatif: true }),
+      h('input', { id: 'titre', class: 'champ', type: 'text', value: c.titre, maxlength: '120', autocomplete: 'off', 'aria-describedby': 'titre-aide', oninput: (e) => { c.titre = e.target.value; } }),
+      h('p', { class: 'aide', id: 'titre-aide' }, 'Pour retrouver l’analyse dans l’historique. Sinon, l’IA propose un titre court.'),
     ];
     if (c.source === 'description') {
-      champs.replaceChildren(...champTexte('description', 'Décrivez le système', 'Mission, utilisateurs, environnement d’emploi, contraintes connues. Quelques paragraphes suffisent.', 9, 'Par exemple : un drone d’inspection de lignes électriques, piloté depuis une station au sol…'), ...titre);
+      champs.replaceChildren(...champTexte('description', 'Décrivez le besoin',
+        'Exemple : « Un drone d’inspection de lignes électriques, piloté depuis une station au sol, doit repérer les défauts et transmettre des photos géolocalisées. »',
+        8, 'Mission, utilisateurs, environnement, contraintes connues…', { definition: 'besoin' }), ...titre);
       return;
     }
     const doc = c.source === 'document';
     champs.replaceChildren(
-      h('label', { class: 'etiquette', for: 'fichiers' }, doc ? 'Document d’exigences' : 'Fichiers du modèle'),
-      h('input', { id: 'fichiers', class: 'champ-fichier', type: 'file', accept: doc ? '.pdf,.docx,.txt' : '.zip,.aird,.capella,.afm', multiple: !doc, 'aria-describedby': 'fichiers-aide', onchange: (e) => televerser(e.target) }),
-      h('p', { class: 'aide', id: 'fichiers-aide' }, doc ? 'PDF, DOCX ou TXT, 20 Mo maximum.' : 'Une archive .zip, ou les fichiers .aird, .capella et .afm sélectionnés ensemble. 20 Mo au total.'),
+      etiquette('fichiers', doc ? 'Document d’exigences' : 'Fichiers du projet Capella', { definition: doc ? 'exigence' : 'capella' }),
+      h('div', { class: 'depot' },
+        h('span', { class: 'depot-icone', 'aria-hidden': 'true' }, icone(doc ? 'document' : 'modele')),
+        h('input', { id: 'fichiers', class: 'champ-fichier', type: 'file', accept: doc ? '.pdf,.docx,.txt' : '.zip,.aird,.capella,.afm', multiple: !doc, 'aria-describedby': 'fichiers-aide', onchange: (e) => televerser(e.target) })),
+      h('p', { class: 'aide', id: 'fichiers-aide' }, doc
+        ? 'PDF, Word (.docx) ou texte (.txt), 20 Mo au maximum. Exemple de ligne reconnue : « Le système doit enregistrer chaque vol. »'
+        : 'Une archive .zip du projet, ou les fichiers .aird, .capella et .afm sélectionnés ensemble, 20 Mo au total.'),
       apercu,
-      ...champTexte('precisions', doc ? 'Précisions pour l’analyse (facultatif)' : 'Ce que l’analyse doit couvrir (facultatif)', 'Ce texte accompagne la source ; il ne la remplace pas.', 4, ''),
+      ...champTexte('precisions', doc ? 'Précisions pour l’analyse' : 'Ce que l’analyse doit compléter',
+        doc ? 'Exemple : « Insister sur la sécurité des opérateurs au sol. » Ce texte accompagne le document sans le remplacer.'
+          : 'Exemple : « Ajouter les fonctions de maintenance. » Ce texte accompagne le modèle sans le remplacer.', 3, '', { facultatif: true }),
       ...titre);
     majApercu();
   };
@@ -977,15 +1100,14 @@ function vueNouvelle() {
   const majFournisseur = () => {
     const f = fournisseur(c.fournisseur);
     noteF.replaceChildren();
+    noteF.hidden = !f || estExemple(f);
+    resumeIA.replaceChildren(
+      h('span', { class: 'repli-titre' }, 'IA utilisée'),
+      h('span', { class: 'repli-valeur' }, f ? libelleFournisseur(f) : 'aucune'),
+      f && h('span', { class: `badge badge-${iaUtilisable(f) ? 'vert' : 'ambre'}` }, iaUtilisable(f) ? (f.local ? 'Sur cet ordinateur' : 'Prête') : (estExemple(f) ? 'Sans IA' : 'À configurer')));
     if (!f) return;
-    if (estExemple(f)) {
-      noteF.className = 'note-fournisseur note-ambre';
-      noteF.append(icone('info'), h('div', null,
-        h('p', null, 'Le mode exemple rejoue une analyse déjà calculée. Il ne lit pas votre contenu et n’invente pas de système. Pour analyser votre source, choisissez une IA réelle.'),
-        h('div', { class: 'actions' },
-          boutonExemple(casExemple()[0], 'Explorer l’exemple à la place'),
-          h('a', { class: 'bouton bouton-discret', href: '#/reglages' }, 'Configurer une IA'))));
-    } else if (f.configured === false) {
+    if (estExemple(f)) return;
+    if (f.configured === false) {
       noteF.className = 'note-fournisseur note-ambre';
       noteF.append(icone('info'), h('div', null,
         h('p', null, f.local ? `${libelleFournisseur(f)} n’est pas disponible sur cet ordinateur pour le moment.` : `${libelleFournisseur(f)} a besoin d’une clé d’API.`),
@@ -1046,35 +1168,42 @@ function vueNouvelle() {
 
   const options = fournisseurs().map((p) => h('option', { value: p.id }, `${libelleFournisseur(p)} — ${detailFournisseur(p)}`));
   const selectF = options.length
-    ? h('select', { id: 'fournisseur', class: 'champ', onchange: (e) => { c.fournisseur = e.target.value; majFournisseur(); majEnvoi(); } }, options)
+    ? h('select', { id: 'fournisseur', class: 'champ', 'aria-describedby': 'fournisseur-aide', onchange: (e) => { c.fournisseur = e.target.value; majFournisseur(); majEnvoi(); } }, options)
     : null;
   if (selectF) selectF.value = String(c.fournisseur);
+
+  // L'IA reste repliée quand elle est prête ; dépliée d'emblée si elle bloque l'envoi.
+  repliIA.open = !iaUtilisable(fournisseur(c.fournisseur));
+  ajouter(repliIA, [
+    h('summary', null, resumeIA, h('span', { class: 'repli-action' }, 'Modifier')),
+    h('div', { class: 'repli-corps' },
+      selectF
+        ? [etiquette('fournisseur', 'Qui prépare la proposition ?'), selectF,
+          h('p', { class: 'aide', id: 'fournisseur-aide' }, 'Pour ajouter une clé ou changer le modèle par défaut, passez par Réglages.')]
+        : h('p', { class: 'muet' }, 'Aucun fournisseur n’est déclaré par l’application.'),
+      noteF)]);
 
   vue.append(
     lienRetour(),
     h('header', { class: 'page-tete page-tete-simple' },
       h('div', { class: 'page-tete-texte' },
         h('h1', { class: 'titre-page' }, 'Nouvelle analyse'),
-        h('p', { class: 'sous-titre' }, 'Indiquez votre point de départ. L’atelier prépare une proposition que vous relirez avant toute création de livrable.'))),
+        h('p', { class: 'sous-titre' }, 'Indiquez d’où vous partez. L’IA prépare une proposition ; vous la relirez avant la création des livrables.')),
+      parcours(1, { libelle: 'Étape actuelle du parcours' })),
     h('form', { class: 'creation', novalidate: true, onsubmit: soumettre },
       h('fieldset', { class: 'bloc-form' },
-        h('legend', { class: 'legende' }, h('span', { class: 'legende-num', 'aria-hidden': 'true' }, '1'), 'De quoi partez-vous ?'),
+        h('legend', { class: 'legende' }, 'De quoi partez-vous ?'),
         h('div', { class: 'choix-grille' }, choix)),
       h('section', { class: 'bloc-form', 'aria-labelledby': 'titre-contenu' },
-        h('h2', { class: 'legende', id: 'titre-contenu' }, h('span', { class: 'legende-num', 'aria-hidden': 'true' }, '2'), 'Votre contenu'),
+        h('h2', { class: 'legende', id: 'titre-contenu' }, 'Votre contenu'),
         champs),
-      h('section', { class: 'bloc-form', 'aria-labelledby': 'titre-fournisseur' },
-        h('h2', { class: 'legende', id: 'titre-fournisseur' }, h('span', { class: 'legende-num', 'aria-hidden': 'true' }, '3'), 'Qui prépare la proposition ?'),
-        selectF
-          ? [h('label', { class: 'etiquette', for: 'fournisseur' }, 'Fournisseur'), selectF]
-          : h('p', { class: 'muet' }, 'Aucun fournisseur n’est déclaré par l’application.'),
-        noteF),
-      h('div', { class: 'envoi' }, h('div', { class: 'envoi-texte' }, aide, erreur), bouton)),
+      repliIA,
+      h('div', { class: 'envoi' }, h('div', { class: 'envoi-texte' }, aide, lienIA, erreur), bouton)),
     h('aside', { class: 'encart-exemple', 'aria-labelledby': 'encart-titre' },
       h('div', { class: 'encart-tete' },
-        h('h2', { id: 'encart-titre', class: 'titre-section' }, 'Découvrir sur un exemple'),
-        h('p', { class: 'muet' }, 'Rejoue une analyse enregistrée de bout en bout, sans IA ni clé. Elle ne traite pas votre contenu.')),
-      h('ul', { class: 'cas-liste', role: 'list' }, casExemple().map((cas) => h('li', { class: 'cas' },
+        h('h2', { id: 'encart-titre', class: 'titre-section' }, 'Pas encore de clé ?'),
+        h('p', { class: 'muet' }, 'L’exemple rejoue une analyse enregistrée de bout en bout, sans IA. Il ne lit pas votre contenu.')),
+      h('ul', { class: 'cas-liste', role: 'list' }, casExemple().slice(0, 1).map((cas) => h('li', { class: 'cas' },
         h('div', null, h('p', { class: 'cas-titre' }, String(cas.label || 'Exemple enregistré')), cas.description && h('p', { class: 'cas-desc' }, String(cas.description))),
         boutonExemple(cas, 'Explorer'))))));
 
@@ -1112,7 +1241,8 @@ function vuePreparation(jobId) {
     h('header', { class: 'page-tete page-tete-simple' },
       h('div', { class: 'page-tete-texte' },
         h('h1', { class: 'titre-page' }, 'Préparation de la proposition'),
-        h('p', { class: 'sous-titre' }, 'Le calcul est mené par l’application locale. Vous pouvez revenir à « Mes analyses » à tout moment : l’analyse y apparaîtra.'))),
+        h('p', { class: 'sous-titre' }, 'L’IA construit les fonctions, relie les exigences, puis les contrôles vérifient la cohérence. Vous pouvez quitter cette page : l’analyse restera dans l’historique.')),
+      parcours(2, { libelle: 'Étape actuelle du parcours' })),
     zone, actions);
   focusTitre();
   zone.replaceChildren(panneauProgression({ state: 'queued', steps: [] }, prep.debut, 'Préparation en cours'));
@@ -1159,8 +1289,8 @@ function vuePreparation(jobId) {
   }, {
     surErreur: (e, n) => {
       if (e.status === 404) {
-        zone.replaceChildren(blocErreur('Ce calcul n’est plus suivi par l’application, qui a peut-être redémarré. Si l’analyse a été créée, elle figure dans « Mes analyses ».', null,
-          h('a', { class: 'bouton bouton-secondaire', href: '#/' }, 'Voir mes analyses')));
+        zone.replaceChildren(blocErreur('Ce calcul n’est plus suivi par l’application, qui a peut-être redémarré. Si l’analyse a été créée, elle figure dans l’historique.', null,
+          h('a', { class: 'bouton bouton-secondaire', href: '#/' }, 'Voir l’historique')));
         return false;
       }
       if (n >= 5) {
@@ -1357,8 +1487,8 @@ function renderAnalyse() {
         h('div', { class: 'analyse-tete-ligne' }, h('h1', { class: 'titre-page' }, titre), badgeStatut(sess)),
         meta && h('p', { class: 'analyse-meta' }, meta)),
       h('div', { class: 'analyse-tete-actions' },
-        h('a', { class: 'bouton bouton-discret', href: `#/agents?analyse=${enc(state.sessionId)}` }, 'Consignes des agents'),
-        m && (m.fonctions || []).length ? h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: ouvrirModele }, icone('modele'), 'Voir le modèle') : null)),
+        m && (m.fonctions || []).length ? h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: ouvrirModele }, icone('modele'), 'Voir le modèle') : null,
+        h('a', { class: 'bouton bouton-discret', href: `#/agents?analyse=${enc(state.sessionId)}`, title: 'Avancé : rôle, réglages et consignes des agents IA pour cette analyse' }, 'Consignes des agents'))),
     noticeDemo(sess),
     banniereStatut(sess),
     h('div', { id: 'progression', class: 'zone-progression', hidden: true }),
@@ -1433,10 +1563,13 @@ function ongletsAnalyse() {
   const m = modele(sess);
   const nbEx = (m?.exigences || []).length;
   const nbArt = artefacts(sess).length;
+  const k = cleStatut(sess);
+  const relue = k === 'termine' || k === 'incomplet';
+  // Les onglets suivent le parcours : Décrire (la demande), Relire (la proposition), Exporter (les fichiers).
   const defs = [
-    ['entrees', 'Entrées', null],
-    ['proposition', 'Proposition', nbEx ? pluriel(nbEx, 'exigence', 'exigences') : null],
-    ['livrables', 'Livrables', nbArt ? pluriel(nbArt, 'fichier', 'fichiers') : null],
+    ['entrees', 'Décrire', 'Votre demande', !!m],
+    ['proposition', 'Relire', nbEx ? pluriel(nbEx, 'exigence', 'exigences') : (k === 'revue' ? 'À faire' : 'Proposition'), relue],
+    ['livrables', 'Exporter', nbArt ? pluriel(nbArt, 'fichier', 'fichiers') : 'Après accord', nbArt > 0],
   ];
   const liste = h('div', { class: 'etapes-analyse', role: 'tablist', 'aria-label': 'Étapes de l’analyse', onkeydown: (e) => {
     const i = ONGLETS.indexOf(state.analyse.onglet);
@@ -1447,12 +1580,13 @@ function ongletsAnalyse() {
     else if (e.key === 'End') cible = ONGLETS[ONGLETS.length - 1];
     if (cible) { e.preventDefault(); changerOnglet(cible, true); }
   } });
-  defs.forEach(([cle, libelle, compte], i) => {
+  defs.forEach(([cle, libelle, compte, fait], i) => {
     const actif = state.analyse.onglet === cle;
-    liste.append(h('button', { type: 'button', role: 'tab', id: `onglet-${cle}`, class: 'etape-onglet', 'aria-selected': String(actif), 'aria-controls': 'panneau-analyse', tabindex: actif ? '0' : '-1', onclick: () => changerOnglet(cle, false) },
-      h('span', { class: 'etape-num', 'aria-hidden': 'true' }, String(i + 1)),
-      h('span', { class: 'etape-libelle' }, libelle),
-      compte && h('span', { class: 'etape-compte' }, compte)));
+    liste.append(h('button', { type: 'button', role: 'tab', id: `onglet-${cle}`, class: `etape-onglet${fait ? ' etape-faite-onglet' : ''}`, 'aria-selected': String(actif), 'aria-controls': 'panneau-analyse', tabindex: actif ? '0' : '-1', onclick: () => changerOnglet(cle, false) },
+      h('span', { class: 'etape-num', 'aria-hidden': 'true' }, fait ? icone('check') : String(i + 1)),
+      h('span', { class: 'etape-textes' },
+        h('span', { class: 'etape-libelle' }, libelle),
+        compte && h('span', { class: 'etape-compte' }, compte, fait ? h('span', { class: 'visuellement-cache' }, ' (terminé)') : null))));
   });
   return liste;
 }
@@ -1556,9 +1690,13 @@ function anomaliesPour(ids) {
 function itemAnomalie(a, idx) {
   const type = typeAnomalie(a);
   const elements = elementsAnomalie(a);
+  const niveau = a && typeof a === 'object' ? String(a.niveau ?? '') : '';
   return h('li', { class: 'point' },
     h('div', { class: 'point-tete' },
       type && h('span', { class: 'badge badge-ambre' }, type),
+      niveau === 'structure' && h('span', { class: 'badge badge-neutre' }, 'Structure'),
+      niveau === 'tracabilite' && h('span', { class: 'badge badge-neutre' }, 'Traçabilité'),
+      a?.preexistante === true && h('span', { class: 'badge badge-neutre' }, 'Déjà dans le modèle fourni'),
       h('p', { class: 'point-texte' }, texteAnomalie(a))),
     elements.length ? h('p', { class: 'point-elements' }, 'Concerne : ', elements.map((id, i) => [
       i ? ', ' : '',
@@ -1581,6 +1719,7 @@ function ongletProposition() {
   const a = state.analyse;
   if (!exigences.some((e) => String(e.id) === a.selection)) a.selection = exigences[0] ? String(exigences[0].id) : null;
   const anomalies = anomaliesDe(sess);
+  const decidable = sess.view?.en_pause === true && !operationEnCours();
 
   const resume = anomalies.length
     ? h('details', { class: 'points-resume', open: true },
@@ -1591,12 +1730,45 @@ function ongletProposition() {
 
   const doc = h('div', { class: 'lecture-doc', id: 'lecture-doc' });
   const wrap = h('div', { class: 'proposition' },
+    orientationRelecture(sess, decidable),
+    syntheseProposition(m, anomalies),
     resume,
     h('div', { class: 'lecture-grille' }, panneauExigences(exigences, idx), doc),
     ensembleProposition(m, idx));
-  if (sess.view?.en_pause === true && !operationEnCours()) wrap.append(barreDecision(sess, anomalies));
+  if (decidable) wrap.append(barreDecision(sess, anomalies));
   remplirLecture(doc);
   return wrap;
+}
+
+/* En tête de la relecture : ce que l'on attend de l'ingénieur, en une phrase. */
+function orientationRelecture(sess, decidable) {
+  const k = cleStatut(sess);
+  const [titre, texteOrientation] = decidable
+    ? ['Voici la proposition. Vérifiez-la, puis choisissez.',
+      'Pour chaque exigence, regardez si les fonctions proposées y répondent bien. Si quelque chose ne va pas, demandez une correction ; sinon, approuvez pour créer les fichiers.']
+    : k === 'termine' || k === 'incomplet'
+      ? ['Proposition approuvée', 'Cette version a servi à créer les fichiers de l’étape « Exporter ». Elle reste consultable ici.']
+      : k === 'refuse'
+        ? ['Proposition refusée', 'Aucun fichier n’a été créé à partir de cette version.']
+        : ['Proposition en lecture seule', 'Aucune décision n’est attendue sur cette version pour le moment.'];
+  return h('header', { class: 'orientation' },
+    h('h2', { class: 'orientation-titre' }, titre),
+    h('p', { class: 'orientation-texte' }, texteOrientation));
+}
+
+/* Synthèse en quatre chiffres, chacun avec sa définition. */
+function syntheseProposition(m, anomalies) {
+  const fonctions = (m.fonctions || []).filter((f) => f && f.id != null);
+  const exigences = (m.exigences || []).filter((e) => e && e.id != null);
+  const liens = (m.liens || []).filter((l) => l && l.exigence != null && l.fonction != null);
+  const chiffre = (valeur, libelle, cle, alerte) => h('div', { class: `synthese-item${alerte ? ' synthese-alerte' : ''}` },
+    h('dt', null, libelle, aideTerme(cle)),
+    h('dd', null, String(valeur)));
+  return h('dl', { class: 'synthese', 'aria-label': 'Synthèse de la proposition' },
+    chiffre(fonctions.length, fonctions.length > 1 ? 'Fonctions' : 'Fonction', 'fonction'),
+    chiffre(exigences.length, exigences.length > 1 ? 'Exigences' : 'Exigence', 'exigence'),
+    chiffre(liens.length, liens.length > 1 ? 'Liens' : 'Lien', 'lien'),
+    chiffre(anomalies.length, anomalies.length > 1 ? 'Points à examiner' : 'Point à examiner', 'point', anomalies.length > 0));
 }
 
 function panneauExigences(exigences, idx) {
@@ -1633,6 +1805,7 @@ function panneauExigences(exigences, idx) {
   } }) : null;
   return h('nav', { class: 'exigences-panneau', 'aria-label': 'Exigences' },
     h('h2', { class: 'exigences-titre' }, 'Exigences', h('span', { class: 'compte' }, String(exigences.length))),
+    h('p', { class: 'aide exigences-aide' }, 'Choisissez une exigence pour voir les fonctions qui y répondent.'),
     filtre,
     exigences.length ? ul : h('p', { class: 'muet' }, 'Aucune exigence n’a été identifiée dans la source.'),
     vide);
@@ -1707,7 +1880,9 @@ function remplirLecture(doc) {
       h('h3', null, 'Points à examiner'),
       h('ul', { class: 'points', role: 'list' }, points.map((x) => itemAnomalie(x, idx)))) : null,
     h('section', { class: 'document-section' },
-      h('h3', null, 'Fonctions qui y répondent', h('span', { class: 'compte' }, String(fcts.length))),
+      h('div', { class: 'document-section-tete' },
+        h('h3', null, 'Fonctions qui y répondent', h('span', { class: 'compte' }, String(fcts.length))),
+        aideTerme('lien')),
       fcts.length
         ? h('ul', { class: 'fonctions', role: 'list' }, fcts.map((f) => itemFonction(f, idx)))
         : h('p', { class: 'alerte-douce' }, icone('alerte'), 'Aucune fonction n’est liée à cette exigence dans la proposition.')),
@@ -1748,7 +1923,10 @@ function ensembleProposition(m, idx) {
   ].filter(Boolean);
   if (!items.length) return null;
   return h('section', { class: 'ensemble', 'aria-labelledby': 'ensemble-titre' },
-    h('h2', { id: 'ensemble-titre', class: 'titre-section' }, 'Vue d’ensemble de la proposition'),
+    h('div', { class: 'section-tete' },
+      h('h2', { id: 'ensemble-titre', class: 'titre-section' }, 'Autres éléments de la proposition'),
+      aideTerme('capacite')),
+    h('p', { class: 'aide' }, 'Capacités, chaînes de fonctions et contraintes, à ouvrir si besoin.'),
     items);
 }
 
@@ -1758,50 +1936,8 @@ function barreDecision(sess, anomalies) {
   const rev = revisionDe(sess);
   const pause = sess.view?.pause;
   const messagePause = pause && typeof pause === 'object' ? (pause.message || pause.question) : null;
-  const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
-  const zone = h('textarea', { id: 'commentaire-correction', class: 'champ champ-texte', rows: 4, required: true, 'aria-describedby': 'correction-aide',
-    placeholder: 'Par exemple : la fonction « Surveiller la batterie » devrait être allouée au drone, pas à la station sol.' });
-  const envoyer = h('button', { type: 'submit', class: 'bouton bouton-principal' }, 'Envoyer la demande');
-  const formulaire = h('form', { class: 'correction', hidden: true, novalidate: true, onsubmit: async (e) => {
-    e.preventDefault();
-    if (state.envoi) return;
-    const comment = zone.value.trim();
-    if (comment.length < 10) {
-      erreur.textContent = 'Précisez ce qui doit changer (quelques mots au moins).';
-      erreur.hidden = false;
-      zone.focus();
-      return;
-    }
-    state.envoi = true;
-    erreur.hidden = true;
-    occuper(envoyer, 'Envoi…');
-    try {
-      const r = await api.decision(state.sessionId, { verdict: 'refus', comment, revision: rev });
-      if (r?.job_id) suivreJobSession(String(r.job_id), 'refus');
-      else rechargerAnalyse();
-    } catch (err) {
-      liberer(envoyer);
-      if (err.status === 409) gererErreurMutation(err);
-      else { erreur.textContent = err.message; erreur.hidden = false; }
-    } finally {
-      state.envoi = false;
-    }
-  } },
-  h('label', { class: 'etiquette', for: 'commentaire-correction' }, 'Que faut-il corriger ?'),
-  zone,
-  h('p', { class: 'aide', id: 'correction-aide' }, 'Indiquez l’élément concerné et la modification souhaitée pour la prochaine révision.'),
-  erreur,
-  h('div', { class: 'actions' },
-    h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => basculer(false) }, 'Annuler'),
-    envoyer));
-
-  const boutonCorr = h('button', { type: 'button', class: 'bouton bouton-secondaire', 'aria-expanded': 'false', 'aria-controls': 'formulaire-correction', onclick: () => basculer(formulaire.hidden) }, 'Demander une correction');
-  formulaire.id = 'formulaire-correction';
-  function basculer(ouvrir) {
-    formulaire.hidden = !ouvrir;
-    boutonCorr.setAttribute('aria-expanded', String(ouvrir));
-    if (ouvrir) zone.focus(); else boutonCorr.focus();
-  }
+  const boutonCorr = h('button', { type: 'button', class: 'bouton bouton-secondaire', 'aria-haspopup': 'dialog', onclick: () => ouvrirCorrection(sess, boutonCorr) }, 'Demander une correction');
+  const boutonAccord = h('button', { type: 'button', class: 'bouton bouton-principal', 'aria-haspopup': 'dialog', onclick: () => ouvrirApprobation(sess, anomalies, boutonAccord) }, 'Approuver et créer les fichiers');
 
   return h('section', { class: 'decision', 'aria-labelledby': 'decision-titre' },
     h('div', { class: 'decision-ligne' },
@@ -1809,19 +1945,75 @@ function barreDecision(sess, anomalies) {
         h('h2', { id: 'decision-titre', class: 'decision-titre' }, 'Votre décision'),
         h('p', { class: 'decision-meta' }, [libelleRevision(rev), anomalies.length ? pluriel(anomalies.length, 'point à examiner', 'points à examiner') : 'aucun point signalé'].filter(Boolean).join(' · ')),
         messagePause && h('p', { class: 'decision-message' }, texte(messagePause))),
-      h('div', { class: 'decision-actions' },
-        boutonCorr,
-        h('button', { type: 'button', class: 'bouton bouton-principal', onclick: () => ouvrirApprobation(sess, anomalies) }, 'Approuver et créer la copie'))),
-    formulaire);
+      h('div', { class: 'decision-actions' }, boutonCorr, boutonAccord)));
 }
 
-function ouvrirApprobation(sess, anomalies) {
+/* Demande de correction : commentaire obligatoire, envoyé comme refus de cette révision. */
+function ouvrirCorrection(sess, declencheur) {
+  if (state.envoi) return;
+  const rev = revisionDe(sess);
+  const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
+  const zone = h('textarea', { id: 'commentaire-correction', class: 'champ champ-texte', rows: 5, required: true, 'aria-describedby': 'correction-aide',
+    placeholder: 'Par exemple : la fonction « Surveiller la batterie » devrait être réalisée par le drone, pas par la station sol.' });
+  const envoyer = h('button', { type: 'submit', class: 'bouton bouton-principal' }, 'Envoyer la demande');
+  const annuler = h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => { if (!state.envoi) dialogue.close(); } }, 'Annuler');
+  const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'correction-titre' },
+    h('form', { class: 'modale-corps', novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      if (state.envoi) return;
+      const comment = zone.value.trim();
+      if (comment.length < 10) {
+        erreur.textContent = 'Précisez ce qui doit changer (quelques mots au moins).';
+        erreur.hidden = false;
+        zone.focus();
+        return;
+      }
+      state.envoi = true;
+      erreur.hidden = true;
+      annuler.disabled = true;
+      occuper(envoyer, 'Envoi…');
+      try {
+        const r = await api.decision(state.sessionId, { verdict: 'refus', comment, revision: rev });
+        state.envoi = false;
+        dialogue.close();
+        if (r?.job_id) suivreJobSession(String(r.job_id), 'refus');
+        else rechargerAnalyse();
+      } catch (err) {
+        state.envoi = false;
+        liberer(envoyer);
+        annuler.disabled = false;
+        if (err.status === 409) { dialogue.close(); gererErreurMutation(err); }
+        else { erreur.textContent = err.message; erreur.hidden = false; }
+      } finally {
+        state.envoi = false;
+      }
+    } },
+    h('div', { class: 'modale-tete' },
+      h('h2', { id: 'correction-titre', class: 'modale-titre' }, 'Demander une correction'),
+      h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer'))),
+    h('p', { class: 'muet' }, `Les agents prépareront une nouvelle révision en tenant compte de votre demande. Rien n’est exporté${rev != null ? ` ; la ${libelleRevision(rev).toLowerCase()} reste consultable` : ''}.`),
+    h('label', { class: 'etiquette', for: 'commentaire-correction' }, 'Que faut-il corriger ?'),
+    zone,
+    h('p', { class: 'aide', id: 'correction-aide' }, 'Nommez l’élément concerné et la modification souhaitée.'),
+    erreur,
+    h('div', { class: 'actions actions-fin' }, annuler, envoyer)));
+  dialogue.addEventListener('cancel', (e) => { if (state.envoi) e.preventDefault(); });
+  dialogue.addEventListener('close', () => {
+    dialogue.remove();
+    if (declencheur?.isConnected) declencheur.focus();
+  });
+  document.body.append(dialogue);
+  dialogue.showModal();
+  zone.focus();
+}
+
+function ouvrirApprobation(sess, anomalies, declencheur) {
   if (state.envoi) return;
   const rev = revisionDe(sess);
   const caseConfirm = h('input', { type: 'checkbox', id: 'confirmer-approbation' });
   const commentaire = h('textarea', { id: 'commentaire-accord', class: 'champ champ-texte', rows: 2 });
   const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
-  const valider = h('button', { type: 'submit', class: 'bouton bouton-principal', disabled: true }, 'Approuver et créer la copie');
+  const valider = h('button', { type: 'submit', class: 'bouton bouton-principal', disabled: true }, 'Approuver et créer les fichiers');
   caseConfirm.addEventListener('change', () => { valider.disabled = !caseConfirm.checked || state.envoi; });
 
   const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'approbation-titre' },
@@ -1847,13 +2039,14 @@ function ouvrirApprobation(sess, anomalies) {
     } },
     h('div', { class: 'modale-tete' },
       h('h2', { id: 'approbation-titre', class: 'modale-titre' }, 'Approuver la proposition'),
-      h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => dialogue.close() }, icone('fermer'))),
+      h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer'))),
+    h('p', { class: 'muet' }, 'Votre accord déclenche la création du modèle Capella et de la spécification à partir de cette version exacte.'),
     h('ul', { class: 'recap' },
       h('li', null, icone('check'), h('span', null, 'Le modèle Capella est produit sur une copie. Vos fichiers sources ne sont pas modifiés.')),
       h('li', null, icone('check'), h('span', null, `Vous approuvez la version actuellement affichée${rev != null ? ` (${libelleRevision(rev).toLowerCase()})` : ''}.`)),
       h('li', { class: anomalies.length ? 'recap-ambre' : null }, icone(anomalies.length ? 'alerte' : 'check'),
         h('span', null, anomalies.length
-          ? `${pluriel(anomalies.length, 'point reste ouvert', 'points restent ouverts')}. Ils ne bloquent pas l’approbation, mais ne seront pas corrigés automatiquement.`
+          ? `${pluriel(anomalies.length, 'point reste ouvert', 'points restent ouverts')}. Examinez-les avant de confirmer : ils ne seront pas corrigés automatiquement et les erreurs structurelles restent bloquantes.`
           : 'Aucun point n’a été signalé par les contrôles automatiques.'))),
     h('label', { class: 'etiquette', for: 'commentaire-accord' }, 'Commentaire ', h('span', { class: 'facultatif' }, '(facultatif)')),
     commentaire,
@@ -1861,9 +2054,12 @@ function ouvrirApprobation(sess, anomalies) {
       h('span', null, 'J’ai relu cette révision et je souhaite créer la copie et les livrables.')),
     erreur,
     h('div', { class: 'actions actions-fin' },
-      h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => dialogue.close() }, 'Annuler'),
+      h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => { if (!state.envoi) dialogue.close(); } }, 'Annuler'),
       valider)));
-  dialogue.addEventListener('close', () => dialogue.remove());
+  dialogue.addEventListener('close', () => {
+    dialogue.remove();
+    if (declencheur?.isConnected) declencheur.focus();
+  });
   dialogue.addEventListener('cancel', (e) => { if (state.envoi) e.preventDefault(); });
   document.body.append(dialogue);
   dialogue.showModal();
@@ -1915,6 +2111,33 @@ function resultatCapella(rapport = {}) {
   return { libelle: 'Contrôle réussi', ton: rapport.warnings ? 'ambre' : 'vert' };
 }
 
+/* Ouverture de Capella sur l'ordinateur de l'utilisateur (version en conteneur, où Capella n'est pas installé).
+   Le moteur annoncera cette possibilité par un message ou un fichier ; le nom exact du champ n'est pas encore fixé.
+   Seul point d'adaptation : toute clé contenant « host » ou « hote » dans le détail Capella de l'analyse ou dans la
+   configuration Capella, et tout livrable dont le type les contient. Rien n'est affiché sans information du moteur. */
+function capaciteHote() {
+  const docker = cfg().capabilities?.runtime === 'docker';
+  return { annoncee: docker, fichiers: [], liens: [], messages: docker
+    ? [cfg().capella?.message || 'Téléchargez le modèle ZIP, puis importez-le dans Capella sur votre ordinateur. L’application Docker ne lance pas Capella sur le PC hôte.'] : [] };
+}
+
+function blocHote(hote) {
+  if (!hote.annoncee) return null;
+  const liens = [
+    ...hote.fichiers.map((a) => ({ url: urlLivrable(a), nom: String(a.name || a.id || 'Fichier d’ouverture') })),
+    ...hote.liens,
+  ].filter((x) => x.url);
+  return h('div', { class: 'hote' },
+    h('span', { class: 'hote-icone', 'aria-hidden': 'true' }, icone('ecran')),
+    h('div', { class: 'hote-corps' },
+      h('p', { class: 'hote-titre' }, 'Ouvrir sur votre ordinateur'),
+      hote.messages.length
+        ? hote.messages.map((m) => h('p', null, m))
+        : h('p', null, 'L’application indique que l’ouverture dans le Capella de votre ordinateur est possible pour cette analyse.'),
+      liens.length ? h('div', { class: 'actions' }, liens.map((x) =>
+        h('a', { class: 'bouton bouton-secondaire', href: x.url, download: x.nom }, icone('telecharger'), `Télécharger ${x.nom}`))) : null));
+}
+
 function controleCapella(sess, archive) {
   const rapport = sess.capella || {};
   const resultat = resultatCapella(rapport);
@@ -1928,8 +2151,9 @@ function controleCapella(sess, archive) {
     Number.isInteger(rapport.warnings) && pluriel(rapport.warnings, 'avertissement', 'avertissements'),
     rapport.project,
   ].filter(Boolean).join(' · ') : '';
-  const operable = archive && config.installed && config.requirements && !operationEnCours();
-  const bouton = h('button', { type: 'button', class: 'bouton bouton-principal', disabled: !operable,
+  const natif = cfg().capabilities?.capella_native !== false;
+  const operable = natif && archive && config.installed && config.requirements && !operationEnCours();
+  const bouton = h('button', { type: 'button', class: 'bouton bouton-secondaire', disabled: !operable, 'aria-describedby': 'capella-aide',
     onclick: async () => {
       if (state.envoi || !operable) return;
       state.envoi = true;
@@ -1947,11 +2171,15 @@ function controleCapella(sess, archive) {
         }
       } finally { state.envoi = false; liberer(bouton); }
     } }, rapport.status === 'validated' ? 'Ouvrir le projet dans Capella' : 'Vérifier et ouvrir dans Capella');
-  const aide = !config.installed ? 'Capella est absent du dossier Outils de cet atelier.'
-    : !config.requirements ? 'Le module Requirements manque dans cette installation de Capella.'
+  const aide = !config.installed ? 'Capella n’est pas disponible dans cet environnement : la vérification automatique ne peut pas être lancée d’ici. Le ZIP s’ouvre dans votre propre Capella.'
+    : !config.requirements ? 'Le module Requirements manque dans cette installation de Capella : la vérification automatique est indisponible.'
       : !archive ? 'Aucune copie du modèle n’est disponible pour cette analyse.'
-        : 'La copie s’ouvre dans l’espace de travail dédié à cet atelier après le contrôle.';
-  return section('Contrôle dans Capella',
+        : operationEnCours() ? 'Disponible à la fin de l’opération en cours.'
+          : 'Capella contrôle la copie avec ses propres règles, puis l’ouvre dans l’espace de travail dédié à cet atelier.';
+  return h('section', { class: 'bloc', 'aria-labelledby': 'capella-titre' },
+    h('div', { class: 'section-tete' },
+      h('h2', { id: 'capella-titre', class: 'bloc-titre' }, 'Ouvrir dans Capella'),
+      aideTerme('capella')),
     h('div', { class: 'preuve-tete' }, h('span', { class: `badge badge-${resultat.ton}` }, resultat.libelle),
       bilan && h('span', { class: 'preuve-message' }, bilan)),
     rapport.complete === false && h('p', { class: 'note-fournisseur note-ambre' }, icone('alerte'),
@@ -1960,7 +2188,43 @@ function controleCapella(sess, archive) {
       h('ul', { class: 'liste-simple' }, regles.map((r) => h('li', null, String(r))))),
     messages.length > 0 && h('details', { class: 'accordeon' }, h('summary', null, 'Détails du contrôle'),
       h('ul', { class: 'liste-simple' }, messages.map((m) => h('li', null, String(m))))),
-    h('p', { class: 'muet' }, aide), h('div', { class: 'actions' }, bouton));
+    blocHote(capaciteHote(sess)),
+    archive && h('div', { class: 'manuel' },
+      h('p', { class: 'manuel-titre' }, 'Ouvrir le ZIP dans votre Capella'),
+      h('ol', { class: 'manuel-etapes' },
+        h('li', null, 'Téléchargez le modèle Capella (archive ZIP) ci-dessus.'),
+        h('li', null, 'Dans Capella : menu « File › Import… », puis « General › Existing Projects into Workspace ».'),
+        h('li', null, 'Choisissez « Select archive file », sélectionnez le ZIP, puis « Finish ».'))),
+    natif && h('div', { class: 'capella-action' },
+      bouton,
+      h('p', { class: 'aide', id: 'capella-aide' }, aide)));
+}
+
+/* Ce que contient chaque type de fichier, en une phrase. */
+const DESCRIPTIONS_LIVRABLE = {
+  capella: ['Modèle Capella', 'Copie complète du projet en archive ZIP, à importer dans Capella.'],
+  word: ['Spécification système', 'Document Word à lire et partager : fonctions, exigences et traçabilité.'],
+  markdown: ['Texte Markdown', 'Contenu en texte brut, lisible dans tout éditeur.'],
+  json: ['Données JSON', 'Données structurées, destinées à un traitement automatique.'],
+  diagram: ['Diagramme', 'Image d’une vue du modèle.'],
+  capella_report: ['Rapport de validation Capella', 'Résultat détaillé des règles de Capella (page HTML).'],
+};
+
+function carteLivrable(a, principal) {
+  const url = urlLivrable(a);
+  const nom = String(a.name || a.id || 'Fichier');
+  const [titre, desc] = DESCRIPTIONS_LIVRABLE[a.kind] || [typeLivrable(a), null];
+  const ic = a.kind === 'capella' ? 'modele' : a.kind === 'diagram' ? 'image' : 'document';
+  return h('li', { class: principal ? 'livrable livrable-principal' : 'livrable' },
+    h('span', { class: 'livrable-icone', 'aria-hidden': 'true' }, icone(ic)),
+    h('span', { class: 'livrable-texte' },
+      h('span', { class: 'livrable-nom' }, principal ? titre : nom),
+      principal && desc ? h('span', { class: 'livrable-desc' }, desc) : null,
+      h('span', { class: 'livrable-meta' }, [principal ? nom : typeLivrable(a), taille(a.size)].filter(Boolean).join(' · '))),
+    url
+      ? h('a', { class: `bouton ${principal ? 'bouton-principal' : 'bouton-secondaire'}`, href: url, download: nom, 'aria-label': `Télécharger ${nom}` },
+        icone('telecharger'), h('span', { class: 'masque-etroit' }, 'Télécharger'))
+      : h('span', { class: 'muet' }, 'Lien non fourni'));
 }
 
 function ongletLivrables() {
@@ -1968,33 +2232,43 @@ function ongletLivrables() {
   const k = cleStatut(sess);
   const liste = artefacts(sess);
   const blocs = [];
+  const hote = capaciteHote(sess);
 
   if (!liste.length) {
     blocs.push(etatSimple(
-      k === 'revue' ? 'Les livrables seront produits après votre approbation' : (operationEnCours() ? 'Production en cours' : 'Aucun livrable disponible'),
-      k === 'revue' ? 'Relisez la proposition, puis approuvez-la pour créer la copie du modèle et les documents.' : (operationEnCours() ? 'Les fichiers apparaîtront ici à la fin du calcul.' : 'L’application n’a transmis aucun fichier pour cette analyse.'),
+      k === 'revue' ? 'Les fichiers seront créés après votre accord' : (operationEnCours() ? 'Création en cours' : 'Aucun fichier disponible'),
+      k === 'revue' ? 'Relisez la proposition, puis approuvez-la pour créer la copie du modèle Capella et la spécification.' : (operationEnCours() ? 'Les fichiers apparaîtront ici à la fin du calcul.' : 'L’application n’a transmis aucun fichier pour cette analyse.'),
       k === 'revue' ? h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: () => changerOnglet('proposition', true) }, 'Relire la proposition') : null));
   } else {
-    blocs.push(section('Fichiers produits', h('ul', { class: 'livrables', role: 'list' }, liste.map((a) => {
-      const url = urlLivrable(a);
-      const nom = String(a.name || a.id || 'Fichier');
-      return h('li', { class: 'livrable' },
-        h('span', { class: 'livrable-icone', 'aria-hidden': 'true' }, icone(/capella|zip/i.test(`${a.kind} ${nom}`) ? 'modele' : 'document')),
-        h('span', { class: 'livrable-texte' },
-          h('span', { class: 'livrable-nom' }, nom),
-          h('span', { class: 'livrable-meta' }, [typeLivrable(a), taille(a.size)].filter(Boolean).join(' · '))),
-        url
-          ? h('a', { class: 'bouton bouton-secondaire', href: url, download: nom, 'aria-label': `Télécharger ${nom}` }, icone('telecharger'), h('span', { class: 'masque-etroit' }, 'Télécharger'))
-          : h('span', { class: 'muet' }, 'Lien non fourni'));
-    }))));
+    const restants = liste.filter((a) => !hote.fichiers.includes(a));
+    const ordre = { capella: 0, word: 1 };
+    const principaux = restants.filter((a) => a.kind in ordre).sort((x, y) => ordre[x.kind] - ordre[y.kind]);
+    const diagrammes = restants.filter((a) => a.kind === 'diagram');
+    const techniques = restants.filter((a) => !(a.kind in ordre) && a.kind !== 'diagram');
+    blocs.push(h('section', { class: 'bloc', 'aria-labelledby': 'fichiers-titre' },
+      h('div', { class: 'section-tete' },
+        h('h2', { id: 'fichiers-titre', class: 'bloc-titre' }, 'Vos fichiers'),
+        aideTerme('copie')),
+      h('p', { class: 'muet' }, 'Créés à partir de la version que vous avez approuvée.'),
+      principaux.length
+        ? h('ul', { class: 'livrables livrables-principaux', role: 'list' }, principaux.map((a) => carteLivrable(a, true)))
+        : h('p', { class: 'alerte-douce' }, icone('alerte'), 'Ni le modèle Capella ni la spécification Word ne figurent parmi les fichiers transmis.'),
+      diagrammes.length ? h('details', { class: 'accordeon' },
+        h('summary', null, 'Diagrammes', h('span', { class: 'compte' }, String(diagrammes.length))),
+        h('p', { class: 'aide' }, 'Images des vues du modèle, reprises dans la spécification.'),
+        h('ul', { class: 'livrables', role: 'list' }, diagrammes.map((a) => carteLivrable(a, false)))) : null,
+      techniques.length ? h('details', { class: 'accordeon' },
+        h('summary', null, 'Fichiers avancés', h('span', { class: 'compte' }, String(techniques.length))),
+        h('p', { class: 'aide' }, 'Texte Markdown (même contenu que le Word, en texte brut) et données JSON (pour un traitement automatique).'),
+        h('ul', { class: 'livrables', role: 'list' }, techniques.map((a) => carteLivrable(a, false)))) : null));
   }
 
   if (liste.length || k === 'termine' || k === 'incomplet') {
     const archive = liste.some((a) => a.kind === 'capella');
     const relecture = (sess.view?.journal || []).findLast((ligne) =>
       typeof ligne === 'string' && /^SF5 : copie Capella .*relecture (OK|KO)$/.test(ligne));
-    if (relecture) blocs.push(section('Relecture de la copie', h('p', { class: 'preuve-message' }, relecture.slice(6))));
     blocs.push(controleCapella(sess, archive));
+    if (relecture) blocs.push(h('p', { class: 'aide relecture-copie' }, `Relecture automatique de la copie : ${relecture.slice(6)}`));
   }
   return h('div', { class: 'livrables-onglet' }, blocs);
 }
@@ -2184,7 +2458,7 @@ function ouvrirModele() {
           h('h2', { id: 'modele-titre', class: 'modale-titre' }, 'Modèle fonctionnel proposé'),
           h('p', { class: 'muet' }, `Lecture seule · ${pluriel(nbF, 'fonction', 'fonctions')} · ${pluriel(nbE, 'échange', 'échanges')}`)),
         h('div', { class: 'modale-outils' }, bascule,
-          h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => dialogue.close() }, icone('fermer')))),
+          h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer')))),
       corps));
   dialogue.addEventListener('close', () => dialogue.remove());
   document.body.append(dialogue);
@@ -2202,7 +2476,7 @@ async function vueReglages() {
     h('header', { class: 'page-tete page-tete-simple' },
       h('div', { class: 'page-tete-texte' },
         h('h1', { class: 'titre-page' }, 'Réglages'),
-        h('p', { class: 'sous-titre' }, 'Choisissez l’IA qui prépare les propositions, changez de clé à tout moment et vérifiez la présence de Capella sur ce poste.'))),
+        h('p', { class: 'sous-titre' }, 'Trois étapes : choisissez un fournisseur d’IA, collez sa clé, testez puis enregistrez. Vous pouvez changer de clé à tout moment.'))),
     corps);
   focusTitre();
   let sessions = [];
@@ -2219,7 +2493,7 @@ async function vueReglages() {
   // Repeint après enregistrement ou retrait de clé, sans quitter la page.
   const peindre = (choisi) => {
     if (jeton !== navToken) return;
-    corps.replaceChildren(sectionIA(calcul, peindre, choisi), sectionCapella(), sectionDemarrage(), sectionExemple(), sectionAPropos());
+    corps.replaceChildren(sectionIA(calcul, peindre, choisi), sectionCapella(), sectionExemple(), sectionAPropos());
   };
   peindre(null);
 }
@@ -2262,26 +2536,8 @@ function etatCle(p) {
   return p.configured === false ? { libelle: 'Clé à saisir', ton: 'ambre' } : { libelle: 'Clé enregistrée', ton: 'vert' };
 }
 
-function sectionDemarrage() {
-  const actif = fournisseur(fournisseurActuel());
-  const pret = iaUtilisable(actif);
-  const etapes = [
-    ['Choisir l’IA', 'Un service en ligne, un modèle local avec Ollama ou une API compatible OpenAI.', !!actif && !estExemple(actif)],
-    ['Coller la clé, puis tester', 'Pour un service en ligne, collez la clé fournie par le service. Le test vérifie qu’elle fonctionne.', connexionTestee(actif)],
-    ['Créer une analyse', 'À partir d’une description, d’un document d’exigences ou d’un modèle Capella.', false],
-  ];
-  return h('section', { class: 'carte', 'aria-labelledby': 'demarrage-titre' },
-    h('h2', { id: 'demarrage-titre', class: 'carte-titre' }, 'Démarrer en trois étapes'),
-    h('ol', { class: 'demarrage' }, etapes.map(([titre, desc, fait], i) => h('li', { class: fait ? 'demarrage-etape demarrage-fait' : 'demarrage-etape' },
-      h('span', { class: 'demarrage-num', 'aria-hidden': 'true' }, fait ? icone('check') : String(i + 1)),
-      h('span', { class: 'demarrage-texte' },
-        h('span', { class: 'demarrage-titre' }, titre, fait ? h('span', { class: 'visuellement-cache' }, ' (fait)') : null),
-        h('span', { class: 'demarrage-desc' }, desc)),
-      i === 2 ? h('a', { class: `bouton ${pret ? 'bouton-principal' : 'bouton-secondaire'}`, href: '#/nouvelle' }, 'Nouvelle analyse') : null))),
-    !pret && h('div', { class: 'note-fournisseur' }, icone('info'),
-      h('div', null,
-        h('p', null, 'Pas encore de clé ? L’exemple enregistré est disponible immédiatement pour découvrir le parcours complet.'),
-        h('div', { class: 'actions' }, boutonExemple(casExemple()[0], 'Explorer l’exemple')))));
+function enteteEtapeReglage(n, titre) {
+  return h('h3', { class: 'reglage-etape' }, h('span', { class: 'reglage-etape-num', 'aria-hidden': 'true' }, String(n)), titre);
 }
 
 const GROUPES_IA = [
@@ -2306,7 +2562,13 @@ function sectionIA(calcul, peindre, choisiInitial) {
   const etat = h('p', { class: 'aide-envoi', role: 'status', 'aria-live': 'polite' });
   const tester = h('button', { type: 'button', class: 'bouton bouton-secondaire', 'aria-describedby': 'test-aide', onclick: () => lancerTest() }, 'Tester la connexion');
   const enregistrer = h('button', { type: 'submit', class: 'bouton bouton-principal' }, 'Enregistrer');
-  const zoneTest = h('div', { class: 'ia-test' }, h('div', { class: 'ia-test-ligne' }, tester, aideTest), resultat);
+  const zoneTest = h('div', { class: 'ia-test' }, enteteEtapeReglage(3, 'Testez, puis enregistrez'), h('div', { class: 'ia-test-ligne' }, tester, aideTest), resultat);
+  // Un champ à corriger peut se trouver dans les options repliées : on les déplie avant d'y placer le focus.
+  const focaliser = (el) => {
+    const repli = el?.closest('details');
+    if (repli) repli.open = true;
+    el?.focus();
+  };
 
   /* État actif, tel qu'enregistré par l'application. */
   const majResume = () => {
@@ -2369,7 +2631,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
     if (occupe || state.envoi) return;
     const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
     const confirmer = h('button', { type: 'submit', class: 'bouton bouton-danger' }, 'Retirer la clé');
-    const annuler = h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => dialogue.close() }, 'Annuler');
+    const annuler = h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => { if (!state.envoi) dialogue.close(); } }, 'Annuler');
     const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'retrait-titre', 'aria-describedby': 'retrait-texte' },
       h('form', { class: 'modale-corps', novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
@@ -2402,7 +2664,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
       } },
       h('div', { class: 'modale-tete' },
         h('h2', { id: 'retrait-titre', class: 'modale-titre' }, 'Retirer la clé ?'),
-        h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => dialogue.close() }, icone('fermer'))),
+        h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer'))),
       h('p', { id: 'retrait-texte' }, `La clé enregistrée pour ${libelleFournisseur(p)} sera effacée de cet ordinateur. Pour utiliser de nouveau ce fournisseur, il faudra ressaisir une clé.`),
       erreur,
       h('div', { class: 'actions actions-fin' }, annuler, confirmer)));
@@ -2451,6 +2713,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
       } }, 'Afficher');
       const retirer = enregistree ? h('button', { type: 'button', class: 'bouton bouton-discret bouton-discret-danger', onclick: () => confirmerRetrait(p, retirer) }, 'Retirer la clé') : null;
       blocs.push(
+        enteteEtapeReglage(2, enregistree ? 'Clé d’API enregistrée' : 'Collez la clé d’API'),
         h('div', { class: 'ia-champ-tete' },
           h('label', { class: 'etiquette', for: 'cle-api' }, enregistree ? 'Nouvelle clé d’API ' : 'Clé d’API', enregistree ? h('span', { class: 'facultatif' }, '(pour remplacer la clé actuelle)') : null),
           lienCle && h('a', { class: 'lien-externe', href: lienCle, target: '_blank', rel: 'noopener noreferrer' },
@@ -2462,9 +2725,11 @@ function sectionIA(calcul, peindre, choisiInitial) {
         retirer);
     }
 
+    // Modèle et adresse : repliés par défaut, mais toujours modifiables (dépliés si l'adresse manque).
+    const avance = [];
     if (!estExemple(p)) {
       champModele = h('input', { id: 'modele-ia', class: 'champ', type: 'text', value: p.model ? String(p.model) : '', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', 'aria-describedby': 'modele-aide', oninput: invalider });
-      blocs.push(
+      avance.push(
         h('label', { class: 'etiquette', for: 'modele-ia' }, 'Modèle'),
         champModele,
         h('p', { class: 'aide', id: 'modele-aide' }, p.local
@@ -2475,12 +2740,27 @@ function sectionIA(calcul, peindre, choisiInitial) {
     if (p.custom_url) {
       champUrl = h('input', { id: 'url-ia', class: 'champ', type: 'url', value: p.base_url ? String(p.base_url) : '', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', inputmode: 'url', 'aria-describedby': 'url-aide',
         placeholder: p.local ? 'http://localhost:11434' : 'https://exemple.org/v1', oninput: invalider });
-      blocs.push(
+      avance.push(
         h('label', { class: 'etiquette', for: 'url-ia' }, p.local ? 'Adresse du serveur local' : 'Adresse de l’API'),
         champUrl,
         h('p', { class: 'aide', id: 'url-aide' }, p.local
           ? 'Adresse du serveur de modèles sur cet ordinateur.'
           : 'Uniquement une API compatible OpenAI (Chat Completions), généralement terminée par /v1. Les autres protocoles ne sont pas pris en charge. Changer d’adresse demande de saisir la clé à nouveau.'));
+    }
+
+    if (p.local && !estExemple(p)) {
+      blocs.push(enteteEtapeReglage(2, 'Vérifiez le serveur local'),
+        h('p', { class: 'aide' }, p.availability_message ? String(p.availability_message)
+          : (p.configured === false ? 'Le serveur local ou le modèle choisi ne répond pas pour le moment.' : 'Aucune clé n’est nécessaire : le modèle tourne sur cet ordinateur.')));
+    }
+    if (avance.length) {
+      // Adresse indispensable (profil compatible OpenAI ou serveur local) : options dépliées d'emblée.
+      blocs.push(h('details', { class: 'repli repli-avance', open: !!p.custom_url },
+        h('summary', null, h('span', { class: 'repli-resume' },
+          h('span', { class: 'repli-titre' }, p.custom_url ? 'Modèle et adresse' : 'Options avancées'),
+          h('span', { class: 'repli-valeur' }, [p.model ? String(p.model) : null, p.custom_url && p.base_url ? String(p.base_url) : null].filter(Boolean).join(' · '))),
+          h('span', { class: 'repli-action' }, 'Modifier')),
+        h('div', { class: 'repli-corps' }, avance)));
     }
 
     aideTest.textContent = p.local
@@ -2526,7 +2806,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
     const probleme = verifier(p, corps);
     if (probleme) {
       afficherResultat(false, 'Test impossible', probleme[0]);
-      probleme[1]?.focus();
+      focaliser(probleme[1]);
       return;
     }
     const sig = signatureBrouillon(p, corps);
@@ -2580,7 +2860,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
     const probleme = verifier(p, corps);
     if (probleme) {
       ecrireEtat(probleme[0], true);
-      probleme[1]?.focus();
+      focaliser(probleme[1]);
       return;
     }
     const sig = signatureBrouillon(p, corps);
@@ -2638,6 +2918,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
 
   const champs = h('fieldset', { class: 'options', disabled: calcul },
     h('legend', { class: 'visuellement-cache' }, 'Configuration de l’IA'),
+    enteteEtapeReglage(1, 'Choisissez le fournisseur'),
     h('label', { class: 'etiquette', for: 'fournisseur-ia' }, 'Fournisseur'),
     liste.length ? select : null,
     h('p', { class: 'aide', id: 'fournisseur-ia-aide' }, 'L’IA enregistrée sert aux nouvelles analyses. Les analyses existantes ne changent pas.'),
@@ -2645,7 +2926,7 @@ function sectionIA(calcul, peindre, choisiInitial) {
     zoneTest);
 
   const form = h('form', { class: 'carte carte-ia', novalidate: true, 'aria-labelledby': 'ia-titre', onsubmit: soumettre },
-    h('h2', { id: 'ia-titre', class: 'carte-titre' }, 'Intelligence artificielle'),
+    h('h2', { id: 'ia-titre', class: 'carte-titre' }, 'IA qui prépare les propositions'),
     resume,
     calcul && h('p', { class: 'note-fournisseur note-ambre' }, icone('info'), h('span', null, 'Un calcul est en cours. Les réglages IA seront modifiables lorsqu’il sera terminé.')),
     champs,
@@ -2658,16 +2939,18 @@ function sectionIA(calcul, peindre, choisiInitial) {
 function sectionCapella() {
   const c = cfg().capella || {};
   const installe = c.installed === true;
+  const docker = cfg().capabilities?.runtime === 'docker';
   return h('section', { class: 'carte', 'aria-labelledby': 'capella-titre' },
     h('div', { class: 'carte-tete' },
       h('h2', { id: 'capella-titre', class: 'carte-titre' }, 'Capella'),
-      h('span', { class: `badge badge-${installe ? 'vert' : 'neutre'}` }, installe ? 'Détecté' : 'Non détecté')),
-    c.message && h('p', null, String(c.message)),
+      h('span', { class: `badge badge-${installe ? 'vert' : 'neutre'}` }, installe ? 'Détecté' : 'Pas dans cet environnement')),
+    docker ? h('p', null, 'L’application Docker génère les modèles, mais ne lance pas Capella sur votre ordinateur.')
+      : c.message && h('p', null, String(c.message)),
     installe && h('p', null, [c.version ? `Version ${c.version}` : 'Version inconnue',
       c.requirements ? 'Module Requirements installé' : 'Module Requirements absent'].join(' · ')),
     h('p', { class: 'muet' }, installe
       ? 'Les livrables restent des copies : ouvrez-les dans Capella pour les contrôler.'
-      : 'Les livrables restent téléchargeables. Sans Capella sur ce poste, l’ouverture du modèle produit ne peut pas être vérifiée ici.'));
+      : 'Dans Livrables, téléchargez le ZIP du modèle puis importez-le dans Capella.'));
 }
 
 function sectionExemple() {
@@ -2801,7 +3084,7 @@ function vueRapport() {
     h('header', { class: 'page-tete page-tete-simple' },
       h('div', { class: 'page-tete-texte' },
         h('h1', { class: 'titre-page' }, 'Rapport d’usage'),
-        h('p', { class: 'sous-titre' }, 'Un résumé chiffré de vos analyses pour aider l’équipe à améliorer l’atelier : durées, corrections, refus, anomalies restantes, taille des modèles, appels à l’IA et contrôle Capella.'))),
+        h('p', { class: 'sous-titre' }, 'Un résumé chiffré de vos analyses pour aider l’équipe à améliorer l’atelier. Vous voyez le fichier exact avant de le télécharger ; rien n’est envoyé.'))),
     h('div', { class: 'reglages' },
       h('section', { class: 'carte', 'aria-labelledby': 'rapport-contenu-titre' },
         h('h2', { id: 'rapport-contenu-titre', class: 'carte-titre' }, 'Ce que contient le rapport'),
@@ -2908,7 +3191,7 @@ function depliantsContexte(sections, texteBrut, libelle) {
 }
 
 async function vueAgents(r) {
-  titreDocument('Agents');
+  titreDocument('Consignes des agents');
   const jeton = navToken;
   const ui = state.agentsUi;
   const sid = r.sessionId;
@@ -2918,7 +3201,8 @@ async function vueAgents(r) {
     sid ? h('a', { class: 'retour', href: `#/analyse/${enc(sid)}` }, icone('retour'), 'Retour à l’analyse') : lienRetour(),
     h('header', { class: 'page-tete page-tete-simple' },
       h('div', { class: 'page-tete-texte' },
-        h('h1', { class: 'titre-page' }, 'Agents'),
+        h('p', { class: 'surtitre' }, 'Avancé'),
+        h('h1', { class: 'titre-page' }, 'Consignes des agents'),
         h('p', { class: 'sous-titre' }, 'Trois agents IA préparent chaque proposition : l’agent SA construit l’analyse système, l’agent Exigences relie les exigences aux fonctions, l’agent documentaire rédige la spécification. Consultez leur rôle et leur contexte, et ajoutez-leur des consignes si besoin.'))),
     corps);
   focusTitre();
@@ -3072,7 +3356,7 @@ async function vueAgents(r) {
     const cmd = commande || `/${agentId} reinitialiser`;
     const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
     const confirmer = h('button', { type: 'submit', class: 'bouton bouton-danger' }, 'Réinitialiser');
-    const annuler = h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => dialogue.close() }, 'Annuler');
+    const annuler = h('button', { type: 'button', class: 'bouton bouton-discret', onclick: () => { if (!state.envoi) dialogue.close(); } }, 'Annuler');
     const idRetour = declencheur?.id || null;
     const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'reinit-titre', 'aria-describedby': 'reinit-texte' },
       h('form', { class: 'modale-corps', novalidate: true, onsubmit: async (e) => {
@@ -3112,7 +3396,7 @@ async function vueAgents(r) {
       } },
       h('div', { class: 'modale-tete' },
         h('h2', { id: 'reinit-titre', class: 'modale-titre' }, 'Réinitialiser les consignes ?'),
-        h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => dialogue.close() }, icone('fermer'))),
+        h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer'))),
       h('p', { id: 'reinit-texte' }, n == null
         ? `Les consignes ajoutées à ${nom} seront retirées, pour toutes les analyses de cette V2.`
         : n === 0
@@ -3429,13 +3713,6 @@ async function vueAgents(r) {
   }
 }
 
-/* Le lien « Agents » de la navigation principale, ajouté ici pour ne pas toucher index.html. */
-function installerNavAgents() {
-  const nav = document.querySelector('.nav');
-  if (!nav || nav.querySelector('[data-nav="agents"]')) return;
-  nav.insertBefore(h('a', { href: '#/agents', 'data-nav': 'agents' }, 'Agents'), nav.querySelector('[data-nav="reglages"]'));
-}
-
 /* ---------- Démarrage ---------- */
 
 async function demarrer() {
@@ -3449,7 +3726,7 @@ async function demarrer() {
   render();
 }
 
-installerNavAgents();
+installerMenuPlus();
 window.addEventListener('hashchange', render);
 document.getElementById('lien-evitement').addEventListener('click', (e) => {
   e.preventDefault();

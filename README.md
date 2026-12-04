@@ -1,7 +1,8 @@
 # Agentic MBSE
 
 > **Tester la nouvelle application V2 : [téléchargements et installation](V2/README.md).**
-> Les installateurs Windows et Mac Apple Silicon incluent Python, Capella et Requirements.
+> Le nouveau paquet Docker fournit l'interface épurée et le moteur prêts à lancer.
+> Les installateurs natifs précédents Windows et Mac restent également disponibles.
 > Cette branche est réservée à la V2 ; la version de l'équipe sur `main` reste indépendante.
 
 Chaîne d'agents LLM qui produit l'analyse système ARCADIA (couche SA), les exigences système et la
