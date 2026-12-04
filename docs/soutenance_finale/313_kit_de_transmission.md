@@ -22,12 +22,13 @@ Docker sur le poste, web app Docker sur un serveur).
 
 | Pour | Faire | Durée |
 |---|---|---|
-| Voir fonctionner, sans clé | Application de bureau (`V2/README.md`) ou Docker (`docker compose up --build -d`, `http://127.0.0.1:18742`), puis « Explorer l'exemple » | 5 à 10 min |
+| Voir fonctionner, sans clé | Paquets de la version 2.3 (`V2/README.md`) : application de bureau ou Docker (`Demarrer-Atelier-MBSE-Docker.cmd`, `http://127.0.0.1:18742`), puis « Explorer l'exemple » | 5 à 10 min |
+| Déployer la web app | Paquet serveur : `./demarrer-serveur.sh`, `mbse.env`, `smoke_serveur.py` (`docker/README.md`) | 15 min |
 | Développer | `bash installer.sh` (Linux, macOS) ou `installer.ps1` (Windows) : `.venv`, dépendances figées, `.env`, diagnostic, démo hors ligne | 5 à 10 min |
 | Lancer l'interface | `python -m streamlit run interface/app.py` ; V2 : `python -m studio.server` puis `http://127.0.0.1:18741` | |
 | Une analyse en ligne de commande | `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord` | 10 s |
 | Vérifier l'installation | `python -m sf8.diagnostic` ; avec une clé : `--appel gemini-lite` | 1 min |
-| Tester | `python -m pytest tests -q` (616 tests, sans réseau) ; `ruff check .` | 2 min |
+| Tester | `python -m pytest tests -q` (618 tests, sans réseau) ; `ruff check .` | 2 min |
 
 Configuration : clé du LLM dans l'interface (testée puis enregistrée) ou dans `.env` (modèle : `.env.exemple`) ;
 import automatique dans Capella : `CAPELLA_HOME` et `CAPELLA_WORKSPACE` dans `.env` (Windows) ; web app serveur :

@@ -419,8 +419,12 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   la démo et ce LLM proposés). Capella absent de l'image (zip téléchargé). Essai réel 03/12 dans le conteneur :
   S2 drone exporté en 52 s ; 04/12, image commune : les deux usages sains, 3 démos exportées en 8 s chacun, 401 sans
   identifiants, hôte inconnu 403. Autorité de certification facultative à la construction (`--secret id=ca`).
+  Paquet serveur (04/12) : `python V2/docker/paquet_docker.py --serveur` (même image, `docker/compose.serveur.dist.yaml`,
+  `demarrer-serveur.sh` : empreinte vérifiée, `docker load`, `mbse.env` créé depuis le modèle, attente de l'état sain ;
+  `docker/smoke_serveur.py` ; guide `docker/LISEZMOI-serveur.md`) ; `studio-docker.yml` produit et vérifie les deux
+  paquets. Essai local du 04/12 : paquets extraits installés depuis zéro, smoke poste de Hugo et smoke serveur OK.
   Tests : `tests/test_studio_serveur.py`, `tests/test_studio_docker.py`.
-- Tests : `python -m pytest tests -q` (616 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (618 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

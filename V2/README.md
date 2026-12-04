@@ -2,13 +2,24 @@
 
 ## Nouvelle interface et paquet Docker pour le professeur
 
-**[Télécharger le paquet Docker prêt à lancer](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.2.0-docker-preview.1)**
+**[Télécharger la version 2.3 (paquets Docker et installeur Windows)](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.3.0-preview.1)**
+
+| Pour | Fichier | Guide |
+|---|---|---|
+| PC Windows avec Docker Desktop (professeur) | `Atelier-MBSE-V2-Docker-Windows-x64.zip` | [docker/LISEZMOI.md](docker/LISEZMOI.md) |
+| Serveur Linux de l'entreprise (web app, Thales) | `Atelier-MBSE-Serveur-Docker-linux-amd64.zip` | [../docker/README.md](../docker/README.md) |
+| PC Windows sans Docker (application de bureau) | `Atelier-MBSE-Windows-x64-Setup.exe` | ci-dessous |
 
 Pour un PC Windows x64 disposant déjà de Docker Desktop en mode conteneurs Linux :
 extraire le ZIP puis double-cliquer sur **Demarrer-Atelier-MBSE-Docker.cmd**.
 Le lanceur charge l'image fournie et ouvre l'application dans le navigateur.
 Pas de Git, de Python ou de compilation à prévoir. Choisir **Explorer l'exemple**
-pour un premier essai sans clé API.
+pour un premier essai sans clé API : trois analyses enregistrées, une par scénario
+d'entrée (S2 exigences de drone, S1 consigne seule et S3 modèle à compléter).
+
+La version serveur utilise la même image : une seule installation sur un serveur,
+les ingénieurs l'ouvrent dans leur navigateur avec des identifiants, et l'IA est
+le LLM interne de l'entreprise, fixé par l'administrateur.
 
 La nouvelle interface suit **Décrire → Relire → Exporter**, avec des aides sur les
 termes métier et les réglages avancés regroupés. Le rapport d'usage se trouve dans
@@ -70,7 +81,8 @@ l'installation en trois actions n'est pas encore validée sur tous les postes.
 
 ## Premier essai, sans clé API
 
-1. Choisir **Explorer l'exemple** : il rejoue le cas drone enregistré sans appel LLM.
+1. Choisir **Explorer l'exemple** : il rejoue une analyse enregistrée sans appel LLM
+   (drone S2 ; S1 et S3 à partir de la version 2.3).
 2. Relire les exigences, les fonctions et leurs liens.
 3. Donner l'accord explicite avec **Approuver et créer la copie**.
 4. Télécharger les cinq livrables : Word, Markdown, image, état JSON et archive Capella.

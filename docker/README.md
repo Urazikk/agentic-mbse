@@ -12,7 +12,16 @@ du poste de travail (`compose.yaml`, paquet `V2/docker/`, Hugo), lancée en **mo
 | LLM | clé saisie dans Réglages | LLM interne imposé, réglages verrouillés |
 | Pour qui | essai, professeur, poste isolé | équipe chez Thales, sans rien installer sur les postes |
 
-## Démarrer en 3 commandes
+## Installer le paquet prêt à l'emploi (recommandé)
+
+Télécharger `Atelier-MBSE-Serveur-Docker-linux-amd64.zip` depuis la
+[version 2.3](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.3.0-preview.1), l'extraire sur le serveur,
+puis suivre son `LISEZMOI.md` : `sha256sum -c SHA256SUMS.txt`, `./demarrer-serveur.sh`, adapter `mbse.env`,
+relancer. Aucun Git, Python ni registre : l'image est dans le paquet. `smoke_serveur.py` vérifie l'installation
+(identifiants, hôtes, trois exemples jusqu'à l'export). Le paquet est construit et vérifié par le workflow
+`studio-docker.yml` (`python V2/docker/paquet_docker.py --serveur`).
+
+## Ou construire depuis le dépôt (3 commandes)
 
 ```bash
 cp docker/mbse.env.exemple docker/mbse.env
