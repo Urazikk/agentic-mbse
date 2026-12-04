@@ -2,6 +2,23 @@ name: Paquet Docker Atelier MBSE V2
 
 on:
   workflow_dispatch:
+  # Paquets de test téléchargeables depuis la PR (artefacts), sans release : seulement si l'image change.
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - compose.serveur.yaml
+      - docker/**
+      - V2/docker/**
+      - studio/**
+      - orchestration/**
+      - sf3/**
+      - sf5/**
+      - requirements.txt
+      - constraints.txt
+      - .github/workflows/studio-docker.yml
 
 permissions:
   contents: read
