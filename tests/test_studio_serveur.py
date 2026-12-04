@@ -16,8 +16,8 @@ IMPOSE = {"MBSE_LLM_URL": "https://llm.interne.exemple/v1", "MBSE_LLM_MODELE": "
           "MBSE_LLM_CLE": "cle_interne_de_recette_123", "MBSE_LLM_NOM": "LLM de l'entreprise"}
 
 
-def serveur(service, mode, hote="127.0.0.1"):
-    server = StudioHTTPServer((hote, 0), service, mode=mode)
+def serveur(service, mode, hote="127.0.0.1", public_port=None):
+    server = StudioHTTPServer((hote, 0), service, mode=mode, public_port=public_port)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, thread
@@ -32,8 +32,11 @@ def arreter():
 
 
 def test_ecoute_hors_du_poste_refusee_sans_mode_serveur(service):
-    with pytest.raises(ValueError, match="MBSE_MODE_SERVEUR"):
+    with pytest.raises(ValueError, match="doit rester sur"):
         StudioHTTPServer(("0.0.0.0", 0), service)
+    # Le mode serveur n'existe que dans le conteneur (mode Docker de Hugo), jamais pour l'application de bureau.
+    with pytest.raises(ValueError, match="mode Docker"):
+        StudioHTTPServer(("127.0.0.1", 0), service, mode=ModeServeur({"MBSE_MODE_SERVEUR": "1"}))
     with pytest.raises(ValueError, match="vont ensemble"):
         ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_UTILISATEUR": "ingenieur"})
 
@@ -41,15 +44,17 @@ def test_ecoute_hors_du_poste_refusee_sans_mode_serveur(service):
 def test_mode_serveur_hotes_et_authentification(service, arreter):
     mode = ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_HOTES": "mbse.intranet:8080",
                         "MBSE_UTILISATEUR": "ingenieur", "MBSE_MOT_DE_PASSE": "secret-recette"})
-    server, thread = serveur(service, mode, hote="0.0.0.0")
+    service.runtime = "docker"
+    server, thread = serveur(service, mode, hote="0.0.0.0", public_port=8080)
     arreter((server, thread))
     base = f"http://127.0.0.1:{server.server_port}"
-    bon = {"Authorization": "Basic " + base64.b64encode(b"ingenieur:secret-recette").decode()}
-    faux = {"Authorization": "Basic " + base64.b64encode(b"ingenieur:autre").decode()}
+    poste = {"Host": "127.0.0.1:8080"}  # port publié sur l'hôte (healthcheck de l'image)
+    bon = poste | {"Authorization": "Basic " + base64.b64encode(b"ingenieur:secret-recette").decode()}
+    faux = poste | {"Authorization": "Basic " + base64.b64encode(b"ingenieur:autre").decode()}
     # Santé sans identifiant (contrôle du conteneur), sans chemin des données.
-    status, sante = request(base, "/api/health")
+    status, sante = request(base, "/api/health", headers=poste)
     assert status == 200 and "data_root" not in sante
-    assert request(base, "/api/config")[0] == 401
+    assert request(base, "/api/config", headers=poste)[0] == 401
     assert request(base, "/api/config", headers=faux)[0] == 401
     assert request(base, "/api/config", headers=bon | {"Authorization": "Bearer x"})[0] == 401
     assert request(base, "/api/config", headers=bon)[0] == 200

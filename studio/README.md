@@ -40,7 +40,8 @@ créés ne sont pas modifiés.
 
 « Explorer l’exemple » propose trois cas enregistrés, un par scénario d’entrée (S2 drone, S1 et S3
 divertissement à bord), déroulés sans clé ni réseau jusqu’aux livrables. La même interface tourne aussi en web
-app sur un serveur (`Dockerfile`, `docker-compose.yml`) : voir `docker/README.md`.
+app Docker, avec la même image : sur le poste (`compose.yaml`, paquet `V2/docker/`) ou sur un serveur avec
+identifiants et LLM interne imposé (`compose.serveur.yaml`) : voir `docker/README.md`.
 
 ## Changer d’IA sans modifier de fichier
 

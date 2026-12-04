@@ -1,12 +1,12 @@
 ---
 titre: Kit de transmission finalisé
 numero: 313
-date: 03/12/2026
+date: 04/12/2026
 ---
 
 Dépôt `github.com/Urazikk/agentic-mbse`. README technique : `README.md` à la racine (installation, configuration,
-lancement), complété par `V2/README.md` (application de bureau), `docker/README.md` (web app) et `CLAUDE.md` (état
-détaillé de chaque module, décisions datées). Ce kit décrit ce qui existe au 03/12/2026, pas ce qui était prévu.
+lancement), complété par `V2/README.md` (application de bureau), `V2/docker/LISEZMOI.md` (Docker sur le poste), `docker/README.md` (web app serveur) et `CLAUDE.md` (état
+détaillé de chaque module, décisions datées). Ce kit décrit ce qui existe au 04/12/2026, pas ce qui était prévu.
 
 ## 1. Présentation synthétique
 
@@ -15,23 +15,23 @@ heures d'expert. **Solution.** Une chaîne d'agents LLM orchestrée par un graph
 (capacités, fonctions sur deux niveaux, échanges, chaînes, allocation), les exigences reliées à leur fonction source,
 les contraintes et la spécification ; le code répare et contrôle ; l'ingénieur valide ; seul l'état approuvé est écrit,
 par le code, dans une copie du modèle Capella. **Périmètre livré** : couche SA seule ; entrées S1 (consigne), S2
-(exigences), S3 (modèle SA) ; Capella 7.0 ; trois accès au même moteur (interface Streamlit, application de bureau,
-web app Docker).
+(exigences), S3 (modèle SA) ; Capella 7.0 ; plusieurs accès au même moteur (interface Streamlit, application de bureau,
+Docker sur le poste, web app Docker sur un serveur).
 
 ## 2. Prise en main
 
 | Pour | Faire | Durée |
 |---|---|---|
-| Voir fonctionner, sans clé | Application de bureau (`V2/README.md`) ou `docker compose up -d --build`, puis « Explorer l'exemple » | 5 à 10 min |
+| Voir fonctionner, sans clé | Application de bureau (`V2/README.md`) ou Docker (`docker compose up --build -d`, `http://127.0.0.1:18742`), puis « Explorer l'exemple » | 5 à 10 min |
 | Développer | `bash installer.sh` (Linux, macOS) ou `installer.ps1` (Windows) : `.venv`, dépendances figées, `.env`, diagnostic, démo hors ligne | 5 à 10 min |
 | Lancer l'interface | `python -m streamlit run interface/app.py` ; V2 : `python -m studio.server` puis `http://127.0.0.1:18741` | |
 | Une analyse en ligne de commande | `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord` | 10 s |
 | Vérifier l'installation | `python -m sf8.diagnostic` ; avec une clé : `--appel gemini-lite` | 1 min |
-| Tester | `python -m pytest tests -q` (605 tests, sans réseau) ; `ruff check .` | 2 min |
+| Tester | `python -m pytest tests -q` (616 tests, sans réseau) ; `ruff check .` | 2 min |
 
 Configuration : clé du LLM dans l'interface (testée puis enregistrée) ou dans `.env` (modèle : `.env.exemple`) ;
-import automatique dans Capella : `CAPELLA_HOME` et `CAPELLA_WORKSPACE` dans `.env` (Windows) ; Docker :
-`docker/mbse.env` (modèle : `docker/mbse.env.exemple`).
+import automatique dans Capella : `CAPELLA_HOME` et `CAPELLA_WORKSPACE` dans `.env` (Windows) ; web app serveur :
+`docker/mbse.env` (modèle : `docker/mbse.env.exemple`), lancée par `docker compose -f compose.serveur.yaml up --build -d`.
 
 ## 3. Points d'entrée
 

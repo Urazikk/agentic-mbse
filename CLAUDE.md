@@ -408,13 +408,19 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   7.0.1 + Requirements, `studio/README.md`) sur le même moteur ; serveur HTTP local `studio/server.py` + interface
   JS sans dépendance `studio/web/`, contrat `studio/API_CONTRACT.md`. Démo sans clé (03/12) : trois cas enregistrés,
   `drone_s2_provisoire` (S2), `ife_s1` (S1), `ife_s3` (S3, sans copie Capella : uuid du modèle IFE officiel absent).
-  Web app Docker (03/12, demande du professeur pour Thales) : `Dockerfile`, `docker-compose.yml`,
-  `docker/README.md` ; mode serveur seulement avec `MBSE_MODE_SERVEUR=1` (écoute 0.0.0.0, hôtes `MBSE_HOTES`,
+  Docker (04/12, une seule image, celle de Hugo : `Dockerfile` en liste positive, python 3.12.13 figé, lecture seule,
+  uid 10001, volume `/data`, port interne 18741, `studio/docker_entry.py`, `docker_health.py`, mode `--docker` du
+  serveur, Capella refusé en 409 `capella_unavailable_docker`). Deux usages : **poste** (`compose.yaml`, paquet
+  `V2/docker/` avec lanceurs .cmd/.sh, `127.0.0.1:18742`, clé saisie dans Réglages, release v2.2.0-docker-preview.1) et
+  **serveur** pour Thales (`compose.serveur.yaml`, `docker/README.md`, `docker/mbse.env`, port 8080) : mode serveur
+  seulement en Docker avec `MBSE_MODE_SERVEUR=1` (hôtes `MBSE_HOTES` en plus de 127.0.0.1/localhost du port publié,
   HTTP Basic facultatif `MBSE_UTILISATEUR`/`MBSE_MOT_DE_PASSE`, `/api/health` sans chemin des données) ; LLM interne
   imposé par `MBSE_LLM_URL`/`MBSE_LLM_MODELE`/`MBSE_LLM_CLE(_FICHIER)` (profil `custom`, réglages verrouillés : seuls
   la démo et ce LLM proposés). Capella absent de l'image (zip téléchargé). Essai réel 03/12 dans le conteneur :
-  S2 drone exporté en 52 s. Tests : `tests/test_studio_serveur.py`.
-- Tests : `python -m pytest tests -q` (604 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+  S2 drone exporté en 52 s ; 04/12, image commune : les deux usages sains, 3 démos exportées en 8 s chacun, 401 sans
+  identifiants, hôte inconnu 403. Autorité de certification facultative à la construction (`--secret id=ca`).
+  Tests : `tests/test_studio_serveur.py`, `tests/test_studio_docker.py`.
+- Tests : `python -m pytest tests -q` (616 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

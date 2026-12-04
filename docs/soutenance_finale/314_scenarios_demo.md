@@ -1,7 +1,7 @@
 ---
 titre: Fiche des scénarios de démonstration
 numero: 314
-date: 03/12/2026
+date: 04/12/2026
 ---
 
 Soutenance du 16/12, démonstration au cœur des 45 minutes. Statut : **réel** (exécuté en direct), **préenregistré**
@@ -33,5 +33,5 @@ Capella) ; D5 et D6 (3 min, Hugo et Mathis) ; D7 (2 min, Nicolas) ; D8 selon les
 | Proposition avec anomalies restantes | La montrer telle quelle : c'est le rôle de la validation humaine (refus commenté) |
 | Docker indisponible sur le poste | Conteneur lancé et vérifié la veille ; à défaut, capture et chiffres du 03/12 |
 
-Vérification de la veille : `python -m sf8.diagnostic --appel gemini-lite`, D1 complet une fois, `docker compose ps`
+Vérification de la veille : `python -m sf8.diagnostic --appel gemini-lite`, D1 complet une fois, `docker compose -f compose.serveur.yaml ps`
 (état `healthy`), démo sans réseau (D5), batterie et adaptateur vidéo.

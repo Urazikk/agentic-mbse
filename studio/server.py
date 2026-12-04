@@ -58,13 +58,28 @@ class ModeServeur:
 class StudioHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, service, web=WEB, mode: ModeServeur | None = None):
+    def __init__(self, address, service, web=WEB, public_port=None, mode: ModeServeur | None = None):
+        """Natif : 127.0.0.1 seulement. Docker (`service.runtime == "docker"`) : 0.0.0.0 permis dans le conteneur,
+        Host et Origin limités au port publié sur l'hôte (`public_port`), jamais à un hôte arbitraire.
+        Mode serveur (`mode.actif`, Docker seulement) : accès depuis le réseau, hôtes de MBSE_HOTES, HTTP Basic."""
+        docker = getattr(service, "runtime", "desktop") == "docker"
         self.mode = mode or ModeServeur({})
-        if address[0] != "127.0.0.1" and not self.mode.actif:
-            raise ValueError("Le serveur du Studio doit rester sur 127.0.0.1 (mode serveur : MBSE_MODE_SERVEUR=1).")
+        if self.mode.actif and not docker:
+            raise ValueError("Le mode serveur (MBSE_MODE_SERVEUR=1) n'existe qu'en mode Docker.")
+        if address[0] != "127.0.0.1" and not (docker and address[0] == "0.0.0.0"):
+            raise ValueError("Le serveur du Studio doit rester sur 127.0.0.1.")
+        if public_port is not None and (not docker or type(public_port) is not int or not 0 < public_port < 65536):
+            raise ValueError("Le port public est réservé au mode Docker (1 à 65535).")
+        if docker and public_port is None:
+            raise ValueError("Le mode Docker exige le port publié sur l'hôte.")
         self.service = service
         self.web = Path(web).resolve()
+        self.public_port = public_port
         super().__init__(address, StudioHandler)
+
+    def allowed_hosts(self) -> set[str]:
+        port = self.public_port or self.server_port
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
 
 
 class StudioHandler(BaseHTTPRequestHandler):
@@ -98,13 +113,12 @@ class StudioHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _check_origin(self, mutation=False):
-        port = self.server.server_port
-        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         host = self.headers.get("Host", "")
+        hosts = self.server.allowed_hosts()
         mode = self.server.mode
         if mode.actif:
-            # Derrière Docker ou un proxy, le nom d'hôte et le port vus par le navigateur ne sont pas ceux du
-            # conteneur : MBSE_HOTES les liste, le poste lui-même reste accepté (contrôle de santé).
+            # Derrière un proxy, le nom d'hôte et le port vus par le navigateur ne sont pas ceux du conteneur :
+            # MBSE_HOTES les liste (vide : tout nom accepté) ; le poste lui-même reste accepté (contrôle de santé).
             if mode.hotes and host.lower() not in mode.hotes | hosts:
                 raise APIError(403, "invalid_host", "Nom d'hôte non autorisé pour ce serveur (MBSE_HOTES).")
             origins = {"http://" + host, "https://" + host}
@@ -276,23 +290,42 @@ class StudioHandler(BaseHTTPRequestHandler):
                                   "message": "Une erreur locale a empêché cette opération."}}, 500)
 
 
-def main():
+def arguments(argv=None):
     parser = argparse.ArgumentParser(description="Agentic MBSE V2 — serveur local")
     parser.add_argument("--port", type=int, default=18741)
     parser.add_argument("--root", type=Path, default=None)
-    parser.add_argument("--hote", default="127.0.0.1",
-                        help="adresse d'écoute ; autre que 127.0.0.1 seulement avec MBSE_MODE_SERVEUR=1 (Docker)")
-    args = parser.parse_args()
-    mode = ModeServeur()
-    service = StudioService(args.root)
+    parser.add_argument("--docker", action="store_true",
+                        help="mode conteneur : écoute sur --host, Host/Origin limités au port publié --public-port")
+    parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 permis seulement avec --docker")
+    parser.add_argument("--public-port", type=int, default=None,
+                        help="port publié sur l'hôte (127.0.0.1:<port>), mode Docker uniquement")
+    args = parser.parse_args(argv)
+    if not args.docker and (args.host != "127.0.0.1" or args.public_port is not None):
+        parser.error("--host et --public-port exigent --docker ; le mode natif reste sur 127.0.0.1.")
+    if args.docker:
+        if args.host not in {"0.0.0.0", "127.0.0.1"}:
+            parser.error("--host accepte 0.0.0.0 (conteneur) ou 127.0.0.1.")
+        if args.public_port is None:
+            args.public_port = 18742
+        if not 0 < args.public_port < 65536:
+            parser.error("--public-port attend un port de 1 à 65535.")
+    return args
+
+
+def main(argv=None):
+    args = arguments(argv)
+    mode = ModeServeur() if args.docker else ModeServeur({})
+    service = StudioService(args.root, runtime="docker" if args.docker else "desktop")
     try:
-        server = StudioHTTPServer((args.hote, args.port), service, mode=mode)
+        server = StudioHTTPServer((args.host, args.port), service, public_port=args.public_port, mode=mode)
     except (OSError, ValueError):
         service.close()
         raise
     if mode.actif:
         acces = "identifiants HTTP Basic" if mode.identifiants else "sans authentification de l'application"
-        print(f"Agentic MBSE V2, mode serveur : écoute sur {args.hote}:{server.server_port} ({acces})", flush=True)
+        print(f"Agentic MBSE V2 (Docker, mode serveur) : port {args.public_port} de l'hôte ({acces})", flush=True)
+    elif args.docker:
+        print(f"Agentic MBSE V2 (Docker) : http://127.0.0.1:{args.public_port}", flush=True)
     else:
         print(f"Agentic MBSE V2 : http://127.0.0.1:{server.server_port}", flush=True)
     try:

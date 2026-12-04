@@ -1,7 +1,7 @@
 ---
 titre: Dossier de qualité technique et d'intégration
 numero: 312
-date: 03/12/2026
+date: 04/12/2026
 ---
 
 ## Structuration et gestion de configuration
@@ -13,7 +13,7 @@ date: 03/12/2026
   (SF2, SF6, SF7), `sf5/` (export, Capella, documentaire), `sf8/` (diagnostic, rapport d'usage), `interface/` et
   `studio/` (SF4, accès), `cas/` (données publiques, références, comparateur), `benchmark/`, `tests/`.
 - **Versions figées** (`constraints.txt`, régénération documentée) ; lint `ruff` imposé en CI.
-- **Tests** : 605 (604 verts, 1 propre à Windows), aucun réseau ni clé ; LLM simulé. CI à chaque push : Ubuntu
+- **Tests** : 616 (615 verts, 1 propre à Windows), aucun réseau ni clé ; LLM simulé. CI à chaque push : Ubuntu
   Python 3.11 à 3.13 et Windows 3.12, lint, tests, démos S1, S2 et S3 de bout en bout.
 - **Part générée identifiée** : le code a été écrit avec un assistant de programmation (Claude Code) : 120 commits
   sur 206 sont signés par l'assistant. Chaque modification passe par une PR relue par un membre ; les choix
@@ -31,7 +31,7 @@ date: 03/12/2026
 | I4 | Écriture du modèle | export, capellambse | API Python capellambse 0.8 ; `.capella` et `.aird` XML | `tests/test_sf5.py`, `sf5.verification` |
 | I5 | Validation Capella | export, `capellac` | processus en ligne de commande, rapport HTML (cp1252) | `tests/test_import_capella.py`, `test_regles_capella.py`, recette Windows |
 | I6 | API locale V2 | fenêtre native ou navigateur, `studio/server.py` | HTTP JSON (`studio/API_CONTRACT.md`), jeton anti-CSRF, révision de la proposition affichée | `tests/test_studio_api.py` (serveur HTTP réel, moteur réel) |
-| I7 | Mode serveur Docker | conteneur, environnement | variables `MBSE_*`, HTTP Basic, hôtes autorisés, `/api/health` | `tests/test_studio_serveur.py` ; essai du conteneur (03/12) |
+| I7 | Mode serveur Docker | conteneur, environnement | variables `MBSE_*`, HTTP Basic, hôtes autorisés, `/api/health` | `tests/test_studio_serveur.py`, `test_studio_docker.py` ; essais du conteneur (03 et 04/12) |
 | I8 | Documents déposés | interface, pypdf, python-docx | PDF, Word, zip de projet borné | `tests/test_document.py` |
 
 **Preuves d'intégration observables.** Les démos CI traversent toutes les interfaces sauf I5 (Capella absent de la

@@ -1,5 +1,29 @@
 # Atelier MBSE V2 — installer et tester
 
+## Nouvelle interface et paquet Docker pour le professeur
+
+**[Télécharger le paquet Docker prêt à lancer](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.2.0-docker-preview.1)**
+
+Pour un PC Windows x64 disposant déjà de Docker Desktop en mode conteneurs Linux :
+extraire le ZIP puis double-cliquer sur **Demarrer-Atelier-MBSE-Docker.cmd**.
+Le lanceur charge l'image fournie et ouvre l'application dans le navigateur.
+Pas de Git, de Python ou de compilation à prévoir. Choisir **Explorer l'exemple**
+pour un premier essai sans clé API.
+
+La nouvelle interface suit **Décrire → Relire → Exporter**, avec des aides sur les
+termes métier et les réglages avancés regroupés. Le rapport d'usage se trouve dans
+**Plus**. Les données Docker sont conservées dans un volume V2 séparé.
+
+Le conteneur produit le ZIP Capella, Word et les autres livrables ; Capella reste
+à ouvrir sur le PC pour la vérification graphique du modèle.
+[Guide Docker et dépannage](docker/LISEZMOI.md).
+
+## Installateurs natifs précédents
+
+Les paquets 2.1 ci-dessous restent disponibles comme version de secours. Ils
+précèdent la refonte du 4 décembre ; pour tester la nouvelle interface, utiliser
+le paquet Docker ci-dessus ou construire la branche V2 actuelle.
+
 **[Télécharger la version de test 2.1](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.1.0-preview.2)**
 
 Cette page est le point d'entrée de la nouvelle application. Le code V2 est sur

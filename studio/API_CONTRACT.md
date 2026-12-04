@@ -109,3 +109,21 @@ fourni par le client n’est accepté comme source d’export ou modèle origina
 Une analyse conserve son profil de modèle/adresse, sans clé. Changer le modèle par défaut n'altère pas une
 analyse en pause. Si son adresse d'API a changé, la reprise est refusée avant tout appel pour éviter d'envoyer
 la nouvelle clé à l'ancienne adresse ; il faut rétablir les réglages de cette analyse avant de la reprendre.
+
+## Exécution Docker
+
+`GET /api/config` ajoute `capabilities: {runtime: "docker" | "desktop", capella_native: boolean}`.
+En Docker, `capella_native` vaut `false`, `capella.installed` vaut `false` et `capella.message`
+explique comment télécharger le ZIP puis l'importer dans Capella sur le poste. En mode bureau,
+`capella_native: true` indique que l'action native est prise en charge ; `capella.installed`
+reste le diagnostic de présence de Capella. `capella.message` vaut alors `null`.
+
+L'export du modèle et des documents reste disponible dans les deux modes. En Docker,
+`POST /api/sessions/{id}/capella` répond immédiatement `409 capella_unavailable_docker`
+sans lancer de job. Une exportation réussie ne constitue pas une validation par Capella.
+
+Le mode bureau reste lié à `127.0.0.1`. Seul `--docker` autorise `--host 0.0.0.0`,
+dans le conteneur. `--public-port` définit les deux Host admis, `127.0.0.1:<port>` et
+`localhost:<port>`. Origin doit correspondre exactement à `http://` + Host et les
+mutations conservent `X-MBSE-Token`. Compose publie uniquement sur `127.0.0.1:18742`
+par défaut ; l'interface utilise des URL relatives.

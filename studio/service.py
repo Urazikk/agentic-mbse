@@ -57,6 +57,13 @@ DISABLED_ENV = {"CAPELLA_HOME", "CAPELLA_WORKSPACE", "CAPELLA_DIAGRAMMES", "CAPE
 RAPPORT_USAGE = "rapport-usage"
 RAPPORT_ID = re.compile(r"^[0-9a-f]{32}$")
 RAPPORTS_GARDES = 5
+# Mode Docker : pas d'interface graphique Capella dans le conteneur. L'export (capellambse) reste complet.
+RUNTIMES = {"desktop", "docker"}
+CAPELLA_DOCKER = ("Version Docker : le modèle Capella est exporté (archive ZIP à ouvrir dans votre Capella), mais la "
+                  "vérification et l'ouverture dans Capella ne sont pas disponibles dans le conteneur. Importez le ZIP "
+                  "dans Capella 7.0 sur votre poste pour le valider.")
+CAPELLA_DOCKER_REFUS = ("La vérification et l'ouverture dans Capella ne sont pas disponibles dans la version Docker. "
+                        "Téléchargez l'archive du modèle Capella (ZIP) et ouvrez-la dans Capella 7.0 sur votre poste.")
 # Commandes « / » des agents : bornes contre l'accumulation de consignes dans les prompts système.
 MAX_COMMANDE = 6000
 MAX_CONSIGNES_AGENT = 20
@@ -138,7 +145,10 @@ def _text(value, maximum=60_000) -> str:
 class StudioService:
     """Une instance par processus. Aucune configuration ni sortie de V1 n'est chargée."""
 
-    def __init__(self, base: Path | str | None = None):
+    def __init__(self, base: Path | str | None = None, runtime: str = "desktop"):
+        if runtime not in RUNTIMES:
+            raise ValueError("Mode d'exécution inconnu.")
+        self.runtime = runtime
         self.base = Path(base or os.getenv("PFE_MBSE_ROOT") or APP.parent).resolve()
         self.data = self.base / "Donnees"
         self.runs = self.data / "analyses"
@@ -259,7 +269,8 @@ class StudioService:
             return {"providers": providers, "default_provider": self.config_values.get("STUDIO_PROVIDER", "faux"),
                     "demo_cases": DEMO_CASES, "csrf_token": self.token,
                     "settings_locked": self.reglages_verrouilles,
-                    "capella": self.capella_config()}
+                    "capella": self.capella_config(),
+                    "capabilities": {"runtime": self.runtime, "capella_native": self.runtime != "docker"}}
 
     def _capella_home(self):
         tools = self.base / "Outils"
@@ -271,10 +282,13 @@ class StudioService:
         return None
 
     def capella_config(self):
+        if self.runtime == "docker":
+            return {"installed": False, "version": None, "requirements": False, "auto_import": False,
+                    "validation": "not_checked", "message": CAPELLA_DOCKER}
         home = self._capella_home()
         return {"installed": home is not None, "version": ic.version_capella(home) if home else None,
                 "requirements": ic.PLUGIN_EXIGENCES in ic.plugins(home) if home else False,
-                "auto_import": False, "validation": "not_checked"}
+                "auto_import": False, "validation": "not_checked", "message": None}
 
     def _connection_values(self, data: dict) -> tuple[str, dict]:
         """Valide un formulaire sans modifier ni le disque, ni le client actif."""
@@ -666,6 +680,9 @@ class StudioService:
 
     def validate_capella(self, run_id: str, data: dict):
         """Import sur action explicite, dans le seul workspace V2. Jamais de variables globales Capella."""
+        if self.runtime == "docker":
+            # Avant toute lecture de l'analyse : aucun job, aucun outil lancé dans le conteneur.
+            raise APIError(409, "capella_unavailable_docker", CAPELLA_DOCKER_REFUS)
         _fields(data, {"revision", "open"})
         if type(data.get("open", False)) is not bool:
             raise APIError(400, "invalid_open", "Le champ open attend un booléen.")

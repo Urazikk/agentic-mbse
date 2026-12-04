@@ -15,18 +15,36 @@
     <div class="barre-interieur">
       <a class="marque" href="#/" aria-label="Atelier MBSE, accueil">
         <svg class="marque-logo" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
-          <rect width="28" height="28" rx="8" fill="#0F5C6E"/>
-          <circle cx="9" cy="10" r="2.8" fill="#FFFFFF"/>
-          <circle cx="19" cy="18.5" r="2.8" fill="#FFFFFF"/>
-          <path d="M11.2 12.2 16.8 16.4" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
-          <path d="M20.5 6.2c-3 0-4.8 1.9-4.8 4.6 2.9 0 4.8-1.8 4.8-4.6z" fill="#F1E3C6"/>
+          <rect width="28" height="28" rx="7" fill="#1D1D1F"/>
+          <rect x="6" y="7" width="7" height="5" rx="1.6" fill="#FFFFFF"/>
+          <rect x="15" y="16" width="7" height="5" rx="1.6" fill="#FFFFFF"/>
+          <path d="M9.5 12v4.6c0 1 .8 1.9 1.9 1.9H15" stroke="#4C9BFF" stroke-width="1.6" fill="none" stroke-linecap="round"/>
         </svg>
         <span class="marque-nom">Atelier MBSE</span>
       </a>
       <nav class="nav" aria-label="Navigation principale">
-        <a href="#/" data-nav="analyses">Mes analyses</a>
-        <a href="#/rapport" data-nav="rapport">Rapport d’usage</a>
+        <a href="#/" data-nav="analyses">Analyses</a>
         <a href="#/reglages" data-nav="reglages">Réglages</a>
+        <div class="plus">
+          <button type="button" class="plus-bouton" id="plus-bouton" aria-expanded="false" aria-controls="plus-menu">
+            Plus
+            <svg class="icone" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false"><path d="M5.5 8 10 12.5 14.5 8"/></svg>
+          </button>
+          <ul class="plus-menu" id="plus-menu" hidden>
+            <li>
+              <a href="#/rapport" data-nav="rapport">
+                <span class="plus-titre">Rapport d’usage</span>
+                <span class="plus-desc">Prévisualiser et télécharger vos mesures</span>
+              </a>
+            </li>
+            <li>
+              <a href="#/agents" data-nav="agents">
+                <span class="plus-titre">Consignes des agents</span>
+                <span class="plus-desc">Avancé : rôle et consignes de l’IA</span>
+              </a>
+            </li>
+          </ul>
+        </div>
       </nav>
       <span class="version" id="version"></span>
     </div>

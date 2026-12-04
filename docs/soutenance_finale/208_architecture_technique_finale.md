@@ -1,14 +1,14 @@
 ---
 titre: Architecture technique finale
 numero: 208
-date: 03/12/2026
+date: 04/12/2026
 ---
 
 ![Architecture technique effectivement construite, statut réel au 03/12/2026](architecture_finale.png)
 
 **Lecture.** Trois accès mènent au **même moteur** : l'interface Streamlit (poste avec Python), l'application de
-bureau V2 (Mac et Windows, Python et Capella embarqués) et la web app Docker (navigateur seul, serveur de
-l'entreprise). Le moteur est un graphe LangGraph déterministe : qualification de l'entrée, agent SA, agent
+bureau V2 (Mac et Windows, Python et Capella embarqués) et une image Docker (sur le poste avec Docker Desktop, ou
+web app sur un serveur de l'entreprise, navigateur seul). Le moteur est un graphe LangGraph déterministe : qualification de l'entrée, agent SA, agent
 Exigences (seuls appels sortants, vers le LLM), réparation et contrôles SF3, correction bornée, puis pause humaine.
 Seul un accord déclenche l'export : le code, jamais le LLM, écrit l'état approuvé dans une **copie** du modèle avec
 capellambse ; Capella la valide en ligne de commande ; l'agent documentaire rédige la spécification.
@@ -17,12 +17,12 @@ capellambse ; Capella la valide en ligne de commande ; l'agent documentaire réd
 
 | Flux | Protocole, format | Frontière |
 |---|---|---|
-| Navigateur ou fenêtre native vers le serveur V2 | HTTP JSON (`studio/API_CONTRACT.md`), jeton anti-CSRF, même origine | Poste : 127.0.0.1 seulement. Docker : hôtes listés, HTTP Basic ou SSO en amont |
+| Navigateur ou fenêtre native vers le serveur V2 | HTTP JSON (`studio/API_CONTRACT.md`), jeton anti-CSRF, même origine | Poste et Docker du poste : 127.0.0.1 seulement. Serveur : hôtes listés, HTTP Basic ou SSO en amont |
 | Moteur vers LLM | HTTPS, API compatible OpenAI (Chat Completions), réponse JSON forcée | **Seul flux sortant** ; LLM interne imposé en Docker |
 | Agents vers contrôles | `EtatSRD` (pydantic), identifiants `CAP/FCT/EXC/CHN/REQ/CTR-nnn` | Contrat entre tous les agents |
 | Export vers modèle | API Python capellambse 0.8 ; fichiers `.capella`/`.aird` XML | Copie par défaut ; original modifié seulement après accord et sauvegarde (`--en-place`) |
 | Export vers Capella | processus `capellac` (ligne de commande), rapport HTML | Poste de l'ingénieur ; absent de l'image Docker |
-| Reprise | SQLite (checkpointer LangGraph) | Données locales (`sorties/` ou volume `/donnees`) |
+| Reprise | SQLite (checkpointer LangGraph) | Données locales (`sorties/` ou volume `/data`) |
 
 ## Statut réel de chaque composant
 
@@ -53,7 +53,7 @@ capellambse ; Capella la valide en ligne de commande ; l'agent documentaire réd
 | S1 sur deux niveaux, demandé et contrôlé (`DECOMPOSITION_ABSENTE`) | Recette Windows du 24/11 : SA sur un seul niveau |
 | Six défauts bloquants corrigés (dont un même run exécuté deux fois) | Recette Windows du 17 au 24/11 |
 | **Application de bureau V2** : serveur HTTP local + interface web sans dépendance, moteur figé par PyInstaller | Installation sans Python ni terminal ; même moteur, aucune règle métier dupliquée |
-| **Web app Docker** : mode serveur, LLM interne imposé, réglages verrouillés | Demande du professeur pour Thales : rien à installer sur les postes, aucun texte vers un LLM public |
+| **Docker** : une image (Hugo), sur le poste ou en web app serveur (LLM interne imposé, réglages verrouillés) | Demande du professeur pour Thales : rien à installer sur les postes, aucun texte vers un LLM public |
 | Démo sans clé étendue aux 3 scénarios | Évaluation sans clé API par le professeur |
 | Diagrammes natifs laissés désactivés | 21/11 : 6 points sur 8 OK ; 30/11 : D5 encore KO (vert foncé illisible en thème sombre) |
 

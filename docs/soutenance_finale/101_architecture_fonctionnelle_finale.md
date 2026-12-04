@@ -1,7 +1,7 @@
 ---
 titre: Architecture fonctionnelle finale
 numero: 101
-date: 03/12/2026
+date: 04/12/2026
 ---
 
 **Problème (Thales).** Produire à la main l'analyse système ARCADIA d'un sujet (couche SA : capacités, fonctions,

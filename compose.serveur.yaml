@@ -1,0 +1,38 @@
+# Atelier MBSE V2, web app sur un serveur (mode serveur) : même image que compose.yaml, joignable depuis le réseau,
+# identifiants HTTP Basic et LLM interne imposé. Réglages : docker/mbse.env (modèle docker/mbse.env.exemple),
+# guide : docker/README.md.
+#   docker compose -f compose.serveur.yaml up --build -d     ->  http://<serveur>:8080
+#   docker compose -f compose.serveur.yaml down              (garde les données)
+name: atelier-mbse-serveur
+
+services:
+  atelier:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VCS_REF: ${ATELIER_MBSE_REVISION:-unknown}
+      platforms: ["linux/amd64"]
+    image: atelier-mbse-v2:docker-preview
+    platform: linux/amd64
+    ports:
+      # Toutes les interfaces de l'hôte : l'accès est contrôlé par MBSE_HOTES et les identifiants (ou un proxy/SSO).
+      - "${MBSE_PORT:-8080}:18741"
+    env_file:
+      - path: docker/mbse.env
+        required: false
+    environment:
+      MBSE_MODE_SERVEUR: "1"
+      ATELIER_MBSE_PUBLIC_PORT: "${MBSE_PORT:-8080}"
+    volumes:
+      - atelier-serveur-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  atelier-serveur-data:
+    name: ${MBSE_VOLUME:-atelier-mbse-serveur-data}
