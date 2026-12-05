@@ -21,8 +21,16 @@ if [ ! -f "$ICI/mbse.env" ]; then
   chmod 600 "$ICI/mbse.env"
   echo "mbse.env créé depuis le modèle : seuls les exemples enregistrés sont disponibles tant que MBSE_LLM_URL est vide."
 fi
-if ! grep -q '^MBSE_UTILISATEUR=..*' "$ICI/mbse.env"; then
-  grep -q '^MBSE_AUTH_AMONT=1' "$ICI/mbse.env" \
+# Mêmes règles que le serveur (studio/server.py, ModeServeur), vérifiées avant docker load : un réglage refusé par le
+# conteneur ne se voyait qu'après 3 minutes d'attente (« Moteur pas prêt »).
+renseigne() { grep -q "^$1=..*" "$ICI/mbse.env"; }
+if renseigne MBSE_UTILISATEUR; then
+  renseigne MBSE_MOT_DE_PASSE \
+    || echec "MBSE_MOT_DE_PASSE est vide : MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE vont ensemble dans mbse.env, renseignez les deux puis relancez."
+elif renseigne MBSE_MOT_DE_PASSE; then
+  echec "MBSE_UTILISATEUR est vide : MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE vont ensemble dans mbse.env, renseignez les deux puis relancez."
+else
+  grep -q '^MBSE_AUTH_AMONT=1[[:space:]]*$' "$ICI/mbse.env" \
     || echec "Aucun identifiant : renseignez MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE dans mbse.env (ou MBSE_AUTH_AMONT=1 si un proxy ou le SSO de l'entreprise contrôle l'accès), puis relancez."
   echo "[ATTENTION] Aucun identifiant (MBSE_AUTH_AMONT=1) : l'accès repose sur le proxy ou le SSO de l'entreprise."
 fi

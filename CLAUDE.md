@@ -425,7 +425,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le ZIP », le guide (section 7) et les deux LISEZMOI ; « Système » accentué ; ombre du lien d'évitement retirée ;
   **aperçu des livrables** : toutes les vues de `diagrammes/` exposées (architecture et une par chaîne, PNG et SVG,
   `_artifact_sources`), vignettes agrandies au clic, bouton « Aperçu » de la spécification (`specification.md` rendu
-  par `rendreSpecification` sans innerHTML : titres, tableaux, puces, citations, vues), une vue comptée une fois. Capella absent de l'image (zip téléchargé). Diagrammes natifs [SAB]/[SDFB] activés
+  par `rendreSpecification` sans innerHTML : titres, tableaux, puces, citations, vues), une vue comptée une fois ;
+  05/12 : vue agrandie affichée en taille réelle au clic ou par Entrée (`imageZoomable` : SVG net, centrée sur le point
+  cliqué, défilement ; proposé seulement si la vue grandit vraiment : IFE 3 200 px réduits à la fenêtre, noms
+  d'échanges illisibles avant) ; `demarrer-serveur.sh` refuse aussi un identifiant sans mot de passe (ou l'inverse)
+  et `MBSE_AUTH_AMONT` autre que 1, avant `docker load` (avant : conteneur refusé, 3 min d'attente). Capella absent de l'image (zip téléchargé). Diagrammes natifs [SAB]/[SDFB] activés
   dans la V2 le 04/12 (`studio/service.py` impose `CAPELLA_DIAGRAMMES=1`, réserve D5 en thème sombre connue ; la V1
   garde l'essai désactivé par défaut). Essai réel 03/12 dans le conteneur :
   S2 drone exporté en 52 s ; 04/12, image commune : les deux usages sains, 3 démos exportées en 8 s chacun, 401 sans

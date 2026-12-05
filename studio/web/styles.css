@@ -1023,6 +1023,11 @@ select.champ {
 .modale-apercu .modale-outils { flex-wrap: wrap; }
 .apercu-contenu { max-height: calc(100vh - 170px); overflow: auto; margin-top: 14px; }
 .apercu-image { display: block; max-width: 100%; height: auto; margin: 0 auto; background: var(--surface); }
+.apercu-astuce { margin: 0 0 8px; }
+.apercu-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.apercu-zoom:disabled { cursor: default; }
+.apercu-zoom-reel { width: max-content; cursor: zoom-out; }
+.apercu-zoom-reel .apercu-image { max-width: none; margin: 0; }
 .spec-apercu { max-width: 860px; margin: 0 auto; line-height: 1.55; }
 .spec-apercu > * + * { margin-top: 10px; }
 .spec-titre { font-weight: 650; letter-spacing: -.01em; margin-top: 22px; }
