@@ -38,3 +38,26 @@ public du drone d'inspection et le faux LLM (réponses enregistrées), pour un r
 | Projet Capella | Dépôt d'un zip de projet, analyse S3 lancée, copie produite | « Complétez votre propre modèle Capella, sans jamais le modifier » |
 | Commandes `/` | `/aide`, `/sa`, `/sa ajoute : ...` | « Voyez et ajustez les consignes des agents » |
 | Historique | Barre latérale, réouverture d'une analyse passée | « Retrouvez toutes vos analyses » |
+
+## Vidéo guide de l'Atelier MBSE (V2, 04/12)
+
+`atelier_mbse_guide.mp4`, 1 min 43, sans voix, musique synthétisée (`musique_fond.py 103`). Compagnon du guide papier
+`docs/guide_utilisation/guide_utilisation.pdf`. Charte de l'interface V2 (Inter, bleu `#0066CC`, ambre pour l'IA,
+vert pour les contrôles), sans logo. Uniquement l'exemple enregistré du drone (aucune clé, aucun appel à une IA).
+
+| Temps | Scène | À l'écran |
+|---|---|---|
+| 0:00 | Titre | « Atelier MBSE : du besoin à l'analyse système Capella, sous votre contrôle » |
+| 0:05 | Problème | « Poser l'analyse système et les exigences dans Capella prend des jours » |
+| 0:11 | Principe | Entrée, agents IA, contrôles (boucle de correction), décision de l'ingénieur, livrables |
+| 0:26 | Deux versions | Application (poste, exemples sans clé) et web app Docker (serveur, IA interne imposée) |
+| 0:35 | Démarrer | Télécharger, lancer (installeur ou `Demarrer-Atelier-MBSE-Docker.cmd`), adresse locale |
+| 0:42 | Étapes 1 à 6 | Vraies captures, curseur et zooms : exemple, relecture, exigence, modèle, accord coché, fichiers |
+| 1:20 | Vos contenus | Réglages : choisir une IA et sa clé |
+| 1:27 | Web app serveur | Réglages verrouillés par l'administrateur |
+| 1:35 | Fin | Guide papier, guide administrateur, titre |
+
+Source dans `guide_source/` : `captures.js` refait les captures depuis l'application lancée sur
+`127.0.0.1:18742` (paquet Docker poste) et relève la position des boutons ; `video.html` décrit chaque image en
+fonction du temps (`render(t)`) ; `rendu.js` la rend à 30 images/s dans ffmpeg. Captures de la web app serveur
+(`10_serveur_reglages.png`, `11_serveur_accueil.png`) : conteneur lancé avec `MBSE_MODE_SERVEUR=1` et un LLM interne fictif.

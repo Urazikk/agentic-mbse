@@ -1,0 +1,2 @@
+# Dépendances de fabrication du lanceur Windows, incluses dans le paquet final.
+pywebview==6.2.1

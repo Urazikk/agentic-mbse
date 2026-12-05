@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier MBSE : guide d'utilisation</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm 15mm; }
+:root { --encre: #1d2530; --fonce: #153f40; --accent: #0b5cad; --doux: #e6eef0; --gris: #5b6672; --bord: #c9d2da; }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.6pt; line-height: 1.42; color: var(--encre); margin: 0; }
+h1 { font-size: 24pt; color: var(--fonce); margin: 0 0 2mm; }
+h2 { font-size: 14pt; color: var(--fonce); margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--fonce); }
+h3 { font-size: 11pt; color: var(--fonce); margin: 4mm 0 1.5mm; break-after: avoid; }
+p { margin: 1.5mm 0; }
+ul, ol { margin: 1mm 0 2mm 5mm; padding-left: 3mm; }
+li { margin: 0.8mm 0; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 0.9em; background: #f1f3f5; padding: 0 1pt; border-radius: 2pt; }
+pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.4pt; background: #f1f3f5; border-left: 3px solid var(--fonce); padding: 2mm 3mm; margin: 2mm 0; white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; font-size: 8.8pt; }
+th, td { border: 0.5pt solid var(--bord); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+th { background: var(--doux); }
+tr { break-inside: avoid; }
+section { break-before: page; }
+section.premiere { break-before: auto; }
+.couverture { background: var(--fonce); color: white; padding: 9mm 10mm 7mm; border-radius: 3mm; margin-bottom: 6mm; }
+.couverture h1 { color: white; }
+.couverture p { margin: 1mm 0; font-size: 10.5pt; }
+.couverture .petit { font-size: 8.6pt; opacity: 0.85; margin-top: 4mm; }
+.etapes { display: flex; gap: 3mm; margin: 3mm 0; }
+.etapes div { flex: 1; background: var(--doux); border-radius: 2mm; padding: 3mm; }
+.etapes b { display: block; color: var(--fonce); font-size: 11pt; margin-bottom: 1mm; }
+.note { background: #fff7e6; border-left: 3px solid #e8892b; padding: 2mm 3mm; margin: 2.5mm 0; font-size: 9pt; }
+.info { background: #eef5fc; border-left: 3px solid var(--accent); padding: 2mm 3mm; margin: 2.5mm 0; font-size: 9pt; }
+figure { margin: 2mm 0 3mm; break-inside: avoid; }
+figure img { max-width: 100%; max-height: 98mm; border: 0.5pt solid var(--bord); border-radius: 1.5mm; display: block; margin: 0 auto; }
+figure.moyen img { max-width: 82%; }
+figure.petit img { max-height: 72mm; }
+figcaption { font-size: 8pt; color: var(--gris); margin-top: 1mm; text-align: center; }
+.num { display: inline-block; width: 6mm; height: 6mm; border-radius: 50%; background: var(--fonce); color: white; text-align: center; line-height: 6mm; font-size: 8.5pt; font-weight: bold; margin-right: 1.5mm; }
+.deux { display: flex; gap: 4mm; }
+.deux > div { flex: 1; }
+.pied { font-size: 8pt; color: var(--gris); }
+</style>
+</head>
+<body>
+
+<section class="premiere">
+<div class="couverture">
+  <h1>Atelier MBSE</h1>
+  <p><b>Guide d'utilisation</b> · version 2.3 · décembre 2026</p>
+  <p>Du besoin au modèle Capella : des agents IA proposent l'analyse système (couche SA d'ARCADIA), les exigences
+  et la spécification ; l'ingénieur relit et décide ; le code écrit le modèle.</p>
+  <p class="petit">PFE ECE Paris 2026, sujet proposé par Thales · Mathis Leitao, Hugo Bassaget, Simon Gallais,
+  Gautier Deplanque, Oscar Schwartz, Nicolas Cottez</p>
+</div>
+
+<h2>L'essentiel en une page</h2>
+<div class="etapes">
+  <div><b>1. Décrire</b>Un besoin en quelques phrases, une liste d'exigences (PDF, Word, texte) ou un modèle Capella à compléter.</div>
+  <div><b>2. Relire</b>L'IA propose fonctions, échanges, chaînes et liens avec chaque exigence. Le code contrôle. Vous approuvez ou demandez une correction.</div>
+  <div><b>3. Exporter</b>Après votre accord seulement : modèle Capella (copie en ZIP), spécification Word, schémas.</div>
+</div>
+
+<h3>Quelle version utiliser ?</h3>
+<table>
+  <tr><th>Vous êtes</th><th>Version</th><th>Ce qu'il faut</th><th>Page</th></tr>
+  <tr><td>Enseignant, évaluateur : voir fonctionner</td><td><b>Application sur votre PC</b> : installeur Windows, ou paquet Docker pour Docker Desktop</td><td>Rien d'autre. <b>Aucune clé API</b> : les exemples enregistrés tournent hors ligne</td><td>2 à 6</td></tr>
+  <tr><td>Ingénieur chez Thales</td><td><b>Web app</b> ouverte dans le navigateur</td><td>L'adresse et les identifiants donnés par l'administrateur</td><td>8</td></tr>
+  <tr><td>Administrateur chez Thales</td><td><b>Paquet serveur</b> (Docker)</td><td>Un serveur Linux avec Docker, un LLM interne compatible OpenAI</td><td>9</td></tr>
+</table>
+
+<h3>Trois règles qui ne changent jamais</h3>
+<ul>
+  <li><b>Rien n'est écrit sans votre accord.</b> L'export ne part qu'après une case cochée et un clic explicites.</li>
+  <li><b>Votre modèle d'origine reste intact.</b> L'outil travaille sur une copie.</li>
+  <li><b>L'IA propose, vous décidez.</b> Les contrôles automatiques signalent les incohérences, mais le sens métier reste votre relecture.</li>
+</ul>
+
+<p class="pied">Une vidéo de présentation (2 min) accompagne ce guide : <code>docs/videos/atelier_mbse_guide.mp4</code>.</p>
+</section>
+
+<section>
+<h2>1. Installer l'application sur votre PC</h2>
+<h3>Télécharger</h3>
+<p>Page des versions du dépôt GitHub (version <code>v2.3.0-preview.1</code>, rubrique <b>Assets</b>) :</p>
+<table>
+  <tr><th>Fichier</th><th>Pour</th></tr>
+  <tr><td><code>Atelier-MBSE-Windows-x64-Setup.exe</code></td><td>PC Windows, application de bureau (Capella inclus)</td></tr>
+  <tr><td><code>Atelier-MBSE-V2-Docker-Windows-x64.zip</code></td><td>PC avec Docker Desktop</td></tr>
+  <tr><td><code>Atelier-MBSE-Serveur-Docker-linux-amd64.zip</code></td><td>Serveur de l'entreprise (web app)</td></tr>
+</table>
+
+<h3>Option A : installeur Windows (sans Docker)</h3>
+<ol>
+  <li>Télécharger <code>Atelier-MBSE-Windows-x64-Setup.exe</code> et l'ouvrir.</li>
+  <li>Suivre l'installation (dans votre compte, sans droits administrateur).</li>
+  <li>Ouvrir <b>Atelier MBSE</b> depuis le raccourci du Bureau ou le menu Démarrer.</li>
+</ol>
+<div class="note">Paquet de test non signé : Windows peut afficher « Windows a protégé votre ordinateur ». Cliquer sur
+<b>Informations complémentaires</b> puis <b>Exécuter quand même</b>. Le premier démarrage prépare les outils et prend
+un peu plus de temps.</div>
+
+<h3>Option B : paquet Docker (PC avec Docker Desktop)</h3>
+<ol>
+  <li>Démarrer Docker Desktop et attendre « Engine running » (mode conteneurs Linux).</li>
+  <li>Extraire <b>entièrement</b> <code>Atelier-MBSE-V2-Docker-Windows-x64.zip</code> dans un dossier.</li>
+  <li>Double-cliquer sur <b>Demarrer-Atelier-MBSE-Docker.cmd</b>. Le lanceur vérifie le paquet, charge l'image,
+  attend que l'application soit prête et ouvre le navigateur sur <code>http://127.0.0.1:18742</code>.</li>
+  <li>Pour arrêter : <b>Arreter-Atelier-MBSE-Docker.cmd</b>. Vos analyses sont conservées.</li>
+</ol>
+<p>Sur Mac ou Linux avec Docker : <code>sh demarrer-docker.sh</code> et <code>sh arreter-docker.sh</code>.</p>
+<div class="info">L'application Docker n'est joignable que depuis votre PC. Elle n'embarque pas Capella : le modèle
+produit est livré en ZIP, à ouvrir dans votre Capella 7.0 (page 6).</div>
+
+<h3>Ce que vous voyez au démarrage</h3>
+<figure class="petit"><img src="captures/01_accueil.jpg" alt="Accueil de l'application"><figcaption>L'accueil : « Nouvelle analyse » ou « Explorer l'exemple ». Le bandeau « Aucune IA n'est encore configurée » est normal : les exemples n'en ont pas besoin.</figcaption></figure>
+</section>
+
+<section>
+<h2>2. Premier essai, sans clé API</h2>
+<p>Les exemples rejouent des analyses réelles enregistrées par l'équipe. Aucun appel à une IA, aucun réseau, aucun coût.
+Le parcours est exactement celui d'une vraie analyse.</p>
+
+<h3><span class="num">1</span>Choisir un exemple</h3>
+<p>Cliquer sur <b>Explorer l'exemple</b> (drone), ou sur <b>Nouvelle analyse</b> puis choisir l'un des trois exemples, un
+par façon de démarrer :</p>
+<figure class="moyen"><img src="captures/02b_exemples.jpg" alt="Les trois exemples"><figcaption>S2 : à partir d'exigences ; S1 : à partir d'une consigne ; S3 : à partir d'un modèle existant.</figcaption></figure>
+
+<h3><span class="num">2</span>Relire la proposition</h3>
+<p>En quelques secondes, la proposition s'affiche. En haut, les compteurs : fonctions, exigences, liens, et
+<b>points à examiner</b> signalés par les contrôles automatiques.</p>
+<figure><img src="captures/03_relire.jpg" alt="Proposition à relire"><figcaption>La proposition à relire. Le bandeau rappelle qu'il s'agit d'un exemple enregistré.</figcaption></figure>
+</section>
+
+<section>
+<h3><span class="num">3</span>Vérifier chaque exigence</h3>
+<p>Choisir une exigence à gauche : à droite, son texte exact et les fonctions qui y répondent, avec ce qu'elles
+échangent et les capacités concernées.</p>
+<figure><img src="captures/04_exigence.jpg" alt="Détail d'une exigence"><figcaption>REQ-003 « Évitement d'obstacle » : deux fonctions du système y répondent.</figcaption></figure>
+
+<h3><span class="num">4</span>Voir le modèle</h3>
+<p><b>Voir le modèle</b> affiche le schéma : fonctions du système et des acteurs, échanges entre elles ; les fonctions
+liées à l'exigence choisie sont mises en évidence. L'onglet <b>Liste</b> donne la même information en tableau.</p>
+<figure><img src="captures/05_modele.jpg" alt="Schéma du modèle"><figcaption>Le schéma fonctionnel proposé (lecture seule).</figcaption></figure>
+</section>
+
+<section>
+<h3><span class="num">5</span>Décider</h3>
+<ul>
+  <li><b>Demander une correction</b> : écrire ce qui ne va pas ; les agents refont une proposition qui en tient compte.</li>
+  <li><b>Approuver et créer les fichiers</b> : une fenêtre récapitule ce qui va être créé. Cocher
+  « J'ai relu cette révision... » puis confirmer. Sans cette case, rien n'est créé.</li>
+</ul>
+<figure><img src="captures/06b_approuver_coche.jpg" alt="Fenêtre d'approbation"><figcaption>L'accord explicite : la version approuvée est celle affichée, sur une copie.</figcaption></figure>
+
+<h3><span class="num">6</span>Récupérer les livrables</h3>
+<p><b>Aperçu</b> ouvre la spécification en page lisible avant de télécharger le Word ; un clic sur une vue l'agrandit.</p>
+<figure><img src="captures/07_livrables.jpg" alt="Livrables"><figcaption>Modèle Capella (ZIP), spécification Word avec son bouton « Aperçu », vues du modèle (architecture SA et une par chaîne, agrandies au clic), puis « Fichiers avancés » (Markdown, état JSON).</figcaption></figure>
+</section>
+
+<section>
+<h3><span class="num">7</span>Ouvrir le modèle dans Capella 7.0</h3>
+<ol>
+  <li>Télécharger <b>Modèle Capella</b> (<code>modele-capella.zip</code>).</li>
+  <li>Dans Capella : <b>File &gt; Import...</b>, puis <b>General &gt; Existing Projects into Workspace</b>.</li>
+  <li>Choisir <b>Select archive file</b>, sélectionner le ZIP, puis <b>Finish</b>.</li>
+  <li>Capella 7.0.1 ou plus récent : le message <b>Wrong model version detected</b> est attendu (modèle enregistré en
+  7.0.0, pour rester ouvrable dans Capella 7.0.0). Clic droit sur le projet, <b>Migration &gt; Migrate Project toward
+  current version</b>, puis ouvrir le fichier <code>.aird</code>.</li>
+</ol>
+<p>L'analyse système apparaît dans la couche <b>System Analysis</b> : capacités, fonctions et leur décomposition,
+échanges, chaînes fonctionnelles, exigences reliées à leur fonction source. Avec l'installeur Windows, le bouton
+<b>Vérifier et ouvrir dans Capella</b> fait l'import et la validation automatiquement.</p>
+<div class="info">L'exemple S3 ne produit pas de fichier Capella : il complète le modèle officiel « In-Flight
+Entertainment », qui n'est pas fourni avec l'application. Ses autres livrables sont produits normalement.</div>
+
+<h3><span class="num">8</span>Retrouver ses analyses</h3>
+<figure><img src="captures/09_historique.jpg" alt="Historique"><figcaption>L'historique, sur l'accueil : chaque analyse se rouvre telle qu'elle a été laissée.</figcaption></figure>
+</section>
+
+<section>
+<h2>3. Analyser vos propres contenus</h2>
+<p>Pour un nouveau système, l'application a besoin d'une IA. Les exemples restent disponibles sans elle.</p>
+
+<h3>Configurer une IA (une seule fois)</h3>
+<ol>
+  <li>Ouvrir <b>Réglages</b>, choisir un fournisseur (Google Gemini propose une offre gratuite), coller sa clé.</li>
+  <li><b>Tester la connexion</b> (un petit appel sans donnée métier), puis <b>Enregistrer</b>.</li>
+</ol>
+<figure class="moyen"><img src="captures/08_reglages.jpg" alt="Réglages"><figcaption>Réglages : IA, Capella et mode exemple.</figcaption></figure>
+<div class="note">Avec une IA en ligne, le texte saisi est envoyé à son fournisseur. Pour des données confidentielles,
+utiliser la web app de l'entreprise avec son LLM interne (page 8) ou un modèle local.</div>
+
+<h3>Lancer une analyse</h3>
+<table>
+  <tr><th>Vous partez de</th><th>Dans « Nouvelle analyse »</th><th>Résultat</th></tr>
+  <tr><td>Un besoin (S1)</td><td><b>Un besoin</b> : quelques phrases (mission, utilisateurs, environnement)</td><td>Fonctions sur deux niveaux, exigences déduites</td></tr>
+  <tr><td>Des exigences (S2)</td><td><b>Des exigences</b> : déposer un PDF, un Word ou coller le texte</td><td>Chaque exigence reprise mot pour mot et reliée à sa fonction source</td></tr>
+  <tr><td>Un modèle (S3)</td><td><b>Un modèle Capella</b> : déposer le projet en ZIP</td><td>Modèle complété, éléments existants conservés</td></tr>
+</table>
+<p>Le parcours est ensuite le même que l'exemple : relire, corriger si besoin, approuver, récupérer les fichiers.
+Une analyse prend en général une à deux minutes.</p>
+</section>
+
+<section>
+<h2>4. Web app de l'entreprise (Thales)</h2>
+
+<h3>Pour l'ingénieur</h3>
+<ol>
+  <li>Ouvrir dans le navigateur l'adresse donnée par l'administrateur (par exemple <code>http://mbse.intranet:8080</code>).</li>
+  <li>Saisir les identifiants demandés par le navigateur.</li>
+  <li>Utiliser l'application exactement comme aux pages 3 à 6. Rien n'est installé sur votre poste.</li>
+</ol>
+<p>L'IA est celle de l'entreprise, fixée par l'administrateur : vous n'avez aucune clé à saisir et aucun texte ne peut
+partir vers un autre service.</p>
+<figure><img src="captures/10_serveur_reglages.jpg" alt="Réglages verrouillés"><figcaption>Sur la web app, les réglages de l'IA sont verrouillés par l'administrateur. Les exemples restent disponibles.</figcaption></figure>
+<div class="info">L'historique est commun à tous les utilisateurs du serveur (version pilote) et les analyses passent
+l'une après l'autre. Capella n'est pas sur le serveur : le modèle se télécharge en ZIP comme à la page 6.</div>
+</section>
+
+<section>
+<h3>Pour l'administrateur : installer le serveur</h3>
+<p>Prérequis : serveur Linux x86-64, Docker Engine avec <code>docker compose</code>, un port libre (8080 par défaut).
+Aucun Git, Python ni registre d'images : l'image est dans le paquet.</p>
+<pre>unzip Atelier-MBSE-Serveur-Docker-linux-amd64.zip && cd atelier-mbse-serveur-docker
+sha256sum -c SHA256SUMS.txt          # vérifier le paquet
+./demarrer-serveur.sh                # 1er lancement : crée mbse.env depuis le modèle
+nano mbse.env                        # adapter (tableau ci-dessous)
+./demarrer-serveur.sh                # relancer avec les réglages
+python3 smoke_serveur.py --utilisateur ... --mot-de-passe ...   # vérifier</pre>
+
+<table>
+  <tr><th>Réglage (<code>mbse.env</code>)</th><th>Rôle</th></tr>
+  <tr><td><code>MBSE_HOTES</code></td><td>Nom et port sous lesquels les ingénieurs joignent le serveur (<code>mbse.intranet:8080</code>). Tout autre nom est refusé.</td></tr>
+  <tr><td><code>MBSE_UTILISATEUR</code>, <code>MBSE_MOT_DE_PASSE</code></td><td>Identifiants demandés par le navigateur. Facultatifs si un proxy ou le SSO protège l'accès.</td></tr>
+  <tr><td><code>MBSE_LLM_URL</code>, <code>MBSE_LLM_MODELE</code></td><td>LLM interne compatible OpenAI (<code>https://llm.intranet/v1</code>) et nom du modèle. Vide : exemples seulement.</td></tr>
+  <tr><td><code>MBSE_LLM_CLE</code> ou <code>MBSE_LLM_CLE_FICHIER</code></td><td>Clé de ce LLM, facultative ; jamais affichée ni écrite dans les données.</td></tr>
+  <tr><td><code>MBSE_REGLAGES_VERROUILLES</code></td><td><code>1</code> par défaut : seuls les exemples et le LLM interne sont proposés.</td></tr>
+</table>
+<p>Vérifier le LLM dans <b>Réglages &gt; Tester la connexion</b>. Arrêter : <code>./arreter-serveur.sh</code>.
+Mettre à jour : extraire le nouveau paquet, y recopier <code>mbse.env</code>, relancer. Sauvegarder : le volume Docker
+<code>atelier-mbse-serveur-data</code> contient toutes les analyses. Détails : <code>LISEZMOI.md</code> du paquet.</p>
+<div class="info">Conteneur durci : sans droits root, système de fichiers en lecture seule, aucune capacité Linux.
+Certificat interne pour le HTTPS du LLM : voir <code>LISEZMOI.md</code> (fichier <code>compose.override.yaml</code>).</div>
+</section>
+
+<section>
+<h2>5. En cas de problème</h2>
+<table>
+  <tr><th>Ce que vous voyez</th><th>Que faire</th></tr>
+  <tr><td>« Windows a protégé votre ordinateur »</td><td>Informations complémentaires, puis Exécuter quand même (paquet de test non signé).</td></tr>
+  <tr><td>« Docker ne répond pas »</td><td>Démarrer Docker Desktop, attendre « Engine running », relancer le lanceur.</td></tr>
+  <tr><td>Le lanceur dit que le port est occupé</td><td>Une autre application utilise 18742 : la fermer, ou lancer avec un autre port (<code>ATELIER_MBSE_PORT=18743</code>).</td></tr>
+  <tr><td>« Archive corrompue »</td><td>Télécharger de nouveau le ZIP et l'extraire entièrement.</td></tr>
+  <tr><td>« L'application est accessible uniquement sur ce poste »</td><td>Utiliser l'adresse <code>http://127.0.0.1:18742</code> sur le PC qui fait tourner l'application.</td></tr>
+  <tr><td>Web app : les identifiants sont redemandés</td><td>Identifiants incorrects : les demander à l'administrateur.</td></tr>
+  <tr><td>Web app : « Nom d'hôte non autorisé »</td><td>L'administrateur ajoute ce nom dans <code>MBSE_HOTES</code>.</td></tr>
+  <tr><td>« Tester la connexion » échoue</td><td>Vérifier la clé (PC) ou l'URL, le modèle et le certificat du LLM interne (serveur).</td></tr>
+  <tr><td>Des « points à examiner » restent signalés</td><td>Les lire : demander une correction, ou approuver en connaissance de cause (ils sont repris dans la spécification).</td></tr>
+  <tr><td>Capella refuse l'import : projet déjà présent</td><td>Supprimer l'ancien projet du même nom dans Capella (sans effacer le disque) ou importer dans un autre workspace.</td></tr>
+  <tr><td>L'exemple S3 n'a pas de fichier Capella</td><td>Normal : le modèle d'origine n'est pas fourni (page 6).</td></tr>
+</table>
+
+<h3>Pour aller plus loin</h3>
+<ul>
+  <li>Vidéo de présentation : <code>docs/videos/atelier_mbse_guide.mp4</code>.</li>
+  <li>Installation pas à pas et dépannage Docker : <code>V2/docker/LISEZMOI.md</code> ; web app : <code>docker/README.md</code>.</li>
+  <li>Architecture et choix techniques : <code>docs/soutenance_finale/</code> (documents 101, 208, 313).</li>
+</ul>
+<p class="pied">Données des exemples : cas publics uniquement (drone de l'équipe ; modèle « In-Flight Entertainment »
+des exemples de Capella). Aucune donnée Thales n'a été utilisée.</p>
+</section>
+
+</body>
+</html>

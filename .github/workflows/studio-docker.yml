@@ -1,0 +1,75 @@
+name: Paquet Docker Atelier MBSE V2
+
+on:
+  workflow_dispatch:
+  # Paquets de test téléchargeables depuis la PR (artefacts), sans release : seulement si l'image change.
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - compose.serveur.yaml
+      - docker/**
+      - V2/docker/**
+      - studio/**
+      - orchestration/**
+      - sf3/**
+      - sf5/**
+      - requirements.txt
+      - constraints.txt
+      - .github/workflows/studio-docker.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atelier-docker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  docker-amd64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_DISABLE_ENV_FILE: "1"
+      ATELIER_MBSE_REVISION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construire l'image Linux amd64
+        run: docker compose build
+      - name: Vérifier démo, exports, protections et persistance
+        run: python V2/docker/smoke_docker.py --no-build --resultat build/docker-smoke.json
+      - name: Préparer le paquet sans registre
+        run: python V2/docker/paquet_docker.py --sortie build/docker-livraison
+      - name: Préparer le paquet web app serveur (même image)
+        run: python V2/docker/paquet_docker.py --sortie build/docker-livraison --serveur
+      - name: Vérifier le paquet serveur extrait (identifiants, hôtes, trois exemples)
+        working-directory: build/docker-livraison/atelier-mbse-serveur-docker
+        run: |
+          MOT=$(python -c "import secrets; print(secrets.token_urlsafe(18))")
+          sed -e "s/^MBSE_UTILISATEUR=.*/MBSE_UTILISATEUR=recette/" -e "s/^MBSE_MOT_DE_PASSE=.*/MBSE_MOT_DE_PASSE=$MOT/" \
+            mbse.env.exemple > mbse.env
+          sh demarrer-serveur.sh
+          python smoke_serveur.py --url http://127.0.0.1:8080 --utilisateur recette --mot-de-passe "$MOT"
+          docker compose -f compose.serveur.dist.yaml down -v
+          rm mbse.env
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atelier-MBSE-V2-Docker-linux-amd64
+          path: |
+            build/docker-livraison/atelier-mbse-v2-docker/*
+            build/docker-smoke.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atelier-MBSE-Serveur-Docker-linux-amd64
+          path: build/docker-livraison/atelier-mbse-serveur-docker/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

@@ -59,6 +59,7 @@ class RapportImport:
     avertissements: int = 0                              # avertissements de la validation Capella
     notes: list[str] = field(default_factory=list)       # migration
     rapport_validation: str | None = None
+    regles_ignorees: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -71,9 +72,36 @@ def configuration() -> tuple[pathlib.Path, pathlib.Path] | None:
     return (pathlib.Path(home), pathlib.Path(ws)) if home and ws else None
 
 
+def dossier_eclipse(home: pathlib.Path) -> pathlib.Path:
+    """Accepte une installation classique ou le bundle officiel macOS."""
+    home = pathlib.Path(home)
+    if (home / "Contents" / "Eclipse").is_dir():
+        return home / "Contents" / "Eclipse"
+    if home.name == "MacOS" and (home.parent / "Eclipse").is_dir():
+        return home.parent / "Eclipse"
+    return home
+
+
+def executable(home: pathlib.Path, console: bool = True) -> pathlib.Path:
+    """Le binaire Mac et les plugins se trouvent dans deux dossiers distincts."""
+    eclipse = dossier_eclipse(home)
+    mac = eclipse.parent / "MacOS" / "capella"
+    if eclipse.name == "Eclipse" and mac.is_file():
+        return mac
+    return eclipse / (("capellac.exe" if console else "capella.exe") if os.name == "nt" else "capella")
+
+
+def java_embarque(home: pathlib.Path) -> pathlib.Path:
+    eclipse = dossier_eclipse(home)
+    if eclipse.name == "Eclipse" and (eclipse.parent / "jre").is_dir():
+        return eclipse.parent / "jre"
+    return eclipse / "jre"
+
+
 def plugins(home: pathlib.Path) -> set[str]:
     """Identifiants des plugins installés (nom de fichier ou dossier sans « _version »), add-ons des dropins compris
     (dropins/<add-on>/plugins, dropins/<add-on>/eclipse/plugins, ou les jars posés directement dans dropins)."""
+    home = dossier_eclipse(home)
     if not (home / "plugins").is_dir():
         return set()
     dropins = home / "dropins"
@@ -83,6 +111,7 @@ def plugins(home: pathlib.Path) -> set[str]:
 
 
 def version_capella(home: pathlib.Path) -> str | None:
+    home = dossier_eclipse(home)
     for p in (home / "plugins").glob(f"{PLUGIN_VERSION}_*"):
         m = re.match(rf"{re.escape(PLUGIN_VERSION)}_(\d+\.\d+\.\d+)", p.name)
         if m:
@@ -129,7 +158,7 @@ def preparer_projet(copie: pathlib.Path, workspace: pathlib.Path, nom: str) -> p
 
 def lancer(home: pathlib.Path, workspace: pathlib.Path, appid: str, *args: str) -> subprocess.CompletedProcess:
     """Une commande Capella sans fenêtre. Chemins du workspace en « /projet/... » (relatifs au workspace)."""
-    cmd = [str(home / "capellac.exe" if os.name == "nt" else home / "capella"), "-nosplash", "-consolelog",
+    cmd = [str(executable(home)), "-nosplash", "-consolelog",
            "-application", APPLICATION, "-appid", appid, "-data", str(workspace), *args]
     sans_fenetre = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}   # pas de console
     # check=False : le code de retour et la sortie sont analysés par _echec, avec un message lisible
@@ -189,6 +218,11 @@ def lire_validation(rapport: pathlib.Path) -> tuple[list[str], int]:
     return erreurs, avert
 
 
+def regles_non_evaluees(sortie: str) -> list[str]:
+    """Eclipse peut produire un rapport malgré la désactivation d'une règle d'add-on."""
+    return sorted(set(re.findall(r'The constraint "([^"]+)" is disabled', sortie)))
+
+
 def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, workspace: pathlib.Path,
              origine: pathlib.Path | None = None, journaux: pathlib.Path | None = None) -> RapportImport:
     """origine : .aird dont la copie est issue ; ses propres erreurs de validation (128 sur le modèle IFE officiel,
@@ -237,6 +271,11 @@ def importer(copie_aird: str | pathlib.Path, nom: str, home: pathlib.Path, works
     res = lancer(home, workspace, VALIDATION, *importe, "-input", f"/{nom}/{aird.name}",
                  "-outputfolder", f"/{nom}/validation")
     journal = journaliser(journaux, "validation", res)
+    rap.regles_ignorees = regles_non_evaluees(res.stdout + res.stderr)
+    if rap.regles_ignorees:
+        noms = ", ".join(r.rsplit(".", 1)[-1] for r in rap.regles_ignorees)
+        rap.notes.append(f"Validation partielle : règle(s) non évaluée(s) par Capella : {noms}. "
+                         "Une revue dans Capella reste nécessaire.")
     if e := _echec(res):
         retrait = f"{retirer()} ; " if importe and e == VERROU else ""   # import fait dans cette même commande
         rap.erreurs.append(f"validation Capella : {e} ({retrait}détail : {journal})")
@@ -296,7 +335,7 @@ def erreurs_origine(origine: pathlib.Path, home: pathlib.Path,
 def ouvrir_capella(home: pathlib.Path, workspace: pathlib.Path) -> None:
     """Ouvre Capella (fenêtre) sur le workspace, sans attendre sa fermeture : le projet importé est dans
     l'explorateur. Désactivable avec CAPELLA_OUVRIR=0 dans .env."""
-    exe = home / ("capella.exe" if os.name == "nt" else "capella")
+    exe = executable(home, console=False)
     options = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} \
         if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen([str(exe), "-data", str(workspace)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

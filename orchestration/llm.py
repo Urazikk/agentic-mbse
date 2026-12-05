@@ -30,6 +30,10 @@ def creer_llm(nom: str = PAR_DEFAUT, temperature: float = 0.2, timeout: int = 18
                                                                check_every_n_seconds=0.1))
     if f.get("sortie_max"):
         options.setdefault("max_tokens", f["sortie_max"])
+    if f.get("studio_no_redirect"):
+        import httpx
+        options.setdefault("http_client", httpx.Client(follow_redirects=False))
+        options.setdefault("http_async_client", httpx.AsyncClient(follow_redirects=False))
     # 6 nouvelles tentatives espacées (Retry-After respecté) : les offres gratuites renvoient souvent 429. Le
     # diagnostic n'en fait aucune (max_retries=0) : chaque tentative compte dans un quota du jour (Gemini)
     options.setdefault("max_retries", 6)
@@ -50,7 +54,8 @@ def _ollama(f: dict, temperature: float):
     from langchain_ollama import ChatOllama
     base = re.sub(r"/v1/?$", "", f["url"])
     llm = ChatOllama(model=f["modele"], base_url=base, num_ctx=f["contexte"], format="json",
-                     temperature=temperature)
+                     temperature=temperature,
+                     client_kwargs={"follow_redirects": False} if f.get("studio_no_redirect") else {})
     return llm.with_config(metadata={"contexte": f["contexte"]})
 
 

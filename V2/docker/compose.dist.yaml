@@ -1,0 +1,28 @@
+# Atelier MBSE V2 — Docker, paquet distribué : image déjà chargée (docker load -i atelier-mbse-v2-image.tar.gz).
+#   docker compose -f compose.dist.yaml up -d --no-build   ->  http://127.0.0.1:18742
+#   docker compose -f compose.dist.yaml down            (garde les données ; ne jamais ajouter -v sauf pour tout effacer)
+# Variables (facultatives) : ATELIER_MBSE_PORT (port de l'hôte, 18742), ATELIER_MBSE_VOLUME (volume de données).
+# Les scripts du paquet posent COMPOSE_DISABLE_ENV_FILE=1 : aucun fichier .env n'est lu.
+name: atelier-mbse-v2
+
+services:
+  atelier:
+    image: atelier-mbse-v2:docker-preview
+    platform: linux/amd64
+    pull_policy: never
+    ports:
+      - "127.0.0.1:${ATELIER_MBSE_PORT:-18742}:18741"
+    environment:
+      ATELIER_MBSE_PUBLIC_PORT: "${ATELIER_MBSE_PORT:-18742}"
+    volumes:
+      - atelier-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  atelier-data:
+    name: ${ATELIER_MBSE_VOLUME:-atelier-mbse-v2-data}

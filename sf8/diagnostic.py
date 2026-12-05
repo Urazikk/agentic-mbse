@@ -55,28 +55,27 @@ def verifier_cles() -> tuple[bool, str]:
 def verifier_capella() -> list[tuple[bool, str]]:
     """Import automatique dans Capella (sf5.import_capella), si CAPELLA_HOME et CAPELLA_WORKSPACE sont dans .env :
     installation complète, add-on Requirements compilé, version de l'équipe, workspace libre."""
-    import os
     from sf5 import import_capella as ic
     conf = ic.configuration()
     if conf is None:
         return [(False, "import automatique Capella non configuré (CAPELLA_HOME et CAPELLA_WORKSPACE dans .env, "
                         "voir README) : la copie Capella sera à importer à la main")]
     home, ws = conf
-    exe = home / ("capellac.exe" if os.name == "nt" else "capella")
+    exe = ic.executable(home)
     if not exe.is_file():
         return [(False, f"Capella : CAPELLA_HOME={home} : {exe.name} introuvable "
                         "(dossier qui contient capella.exe attendu)")]
     installes = ic.plugins(home)
-    if len(installes) < 500 or not (home / "jre").is_dir():
+    if len(installes) < 500 or not ic.java_embarque(home).is_dir():
         return [(False, f"Capella : installation incomplète dans {home} ({len(installes)} plugins, jre "
-                        f"{'présent' if (home / 'jre').is_dir() else 'absent'}) : extraction du zip coupée par Windows "
+                        f"{'présent' if ic.java_embarque(home).is_dir() else 'absent'}) : extraction du zip incomplète "
                         "(chemins trop longs) ; réextraire dans un chemin court, ex. C:\\Capella70")]
     version = ic.version_capella(home) or "?"
     res = [(True, f"Capella {version} dans {home}")]
     if not version.startswith(VERSION_EQUIPE + "."):
         res.append((False, f"Capella : {version} au lieu de {VERSION_EQUIPE} (version de l'équipe) : les copies "
                            f"migrées en {version} ne s'ouvriront pas chez les collègues en {VERSION_EQUIPE}"))
-    sources = [d.name for d in (home / "dropins").glob("*") if (d / "pom.xml").is_file()]
+    sources = [d.name for d in (ic.dossier_eclipse(home) / "dropins").glob("*") if (d / "pom.xml").is_file()]
     if sources:
         res.append((False, f"Capella : dropins/{sources[0]} contient les sources de l'add-on (pom.xml), pas "
                            "l'add-on compilé : le retirer et installer Requirements-dropins-0.14.0 "

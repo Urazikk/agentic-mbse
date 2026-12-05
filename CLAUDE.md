@@ -403,16 +403,52 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le dernier contrôle de chaque cycle et les refus : il pilote la boucle et le benchmark, inchangé) ; confirmation de
   suppression réactivable ; `?run=` vérifié (`ID_RUN`) ; pypdf 6.21.4, certifi, langgraph-sdk montés (pillow bloqué
   < 13 par Streamlit : risque accepté).
-- Tests : `python -m pytest tests -q` (468 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- `studio/` (V2 « Atelier MBSE », Hugo, branche `feat/studio-v2-plug-and-play`, 30/11) : application de bureau Mac et
+  Windows (lanceur natif Swift / pywebview, moteur figé par PyInstaller, installeurs DMG et Inno Setup avec Capella
+  7.0.1 + Requirements, `studio/README.md`) sur le même moteur ; serveur HTTP local `studio/server.py` + interface
+  JS sans dépendance `studio/web/`, contrat `studio/API_CONTRACT.md`. Démo sans clé (03/12) : trois cas enregistrés, tous proposés dans « Nouvelle analyse » (04/12 ; avant, S1 et S3 seulement dans Réglages),
+  `drone_s2_provisoire` (S2), `ife_s1` (S1), `ife_s3` (S3, sans copie Capella : uuid du modèle IFE officiel absent).
+  Docker (04/12, une seule image, celle de Hugo : `Dockerfile` en liste positive, python 3.12.13 figé, lecture seule,
+  uid 10001, volume `/data`, port interne 18741, `studio/docker_entry.py`, `docker_health.py`, mode `--docker` du
+  serveur, Capella refusé en 409 `capella_unavailable_docker`). Deux usages : **poste** (`compose.yaml`, paquet
+  `V2/docker/` avec lanceurs .cmd/.sh, `127.0.0.1:18742`, clé saisie dans Réglages, release v2.2.0-docker-preview.1) et
+  **serveur** pour Thales (`compose.serveur.yaml`, `docker/README.md`, `docker/mbse.env`, port 8080) : mode serveur
+  seulement en Docker avec `MBSE_MODE_SERVEUR=1` (hôtes `MBSE_HOTES` en plus de 127.0.0.1/localhost du port publié,
+  HTTP Basic facultatif `MBSE_UTILISATEUR`/`MBSE_MOT_DE_PASSE`, `/api/health` sans chemin des données) ; LLM interne
+  imposé par `MBSE_LLM_URL`/`MBSE_LLM_MODELE`/`MBSE_LLM_CLE(_FICHIER)` (profil `custom`, réglages verrouillés : seuls
+  la démo et ce LLM proposés ; consignes des agents figées aussi, 05/12 : 403 `settings_locked` sur ajout ou
+  réinitialisation, formulaire masqué). Retours d'Oscar (04/12, commentaire de la PR #61) traités le 05/12 : mode
+  serveur refusé sans identifiants, sauf `MBSE_AUTH_AMONT=1` (proxy ou SSO en amont, avertissement au démarrage ;
+  `demarrer-serveur.sh` s'arrête avant `docker load`) ; HTTPS, proxy et SSO à la charge de Thales (HTTP Basic sans
+  HTTPS = mot de passe en clair, dit dans `docker/README.md` et `LISEZMOI-serveur.md`) ; étape de migration Capella
+  7.0.1 (« Wrong model version detected », modèle gardé en 7.0.0 pour rester ouvrable en 7.0.0) dans l'encart « Ouvrir
+  le ZIP », le guide (section 7) et les deux LISEZMOI ; « Système » accentué ; ombre du lien d'évitement retirée ;
+  **aperçu des livrables** : toutes les vues de `diagrammes/` exposées (architecture et une par chaîne, PNG et SVG,
+  `_artifact_sources`), vignettes agrandies au clic, bouton « Aperçu » de la spécification (`specification.md` rendu
+  par `rendreSpecification` sans innerHTML : titres, tableaux, puces, citations, vues), une vue comptée une fois. Capella absent de l'image (zip téléchargé). Diagrammes natifs [SAB]/[SDFB] activés
+  dans la V2 le 04/12 (`studio/service.py` impose `CAPELLA_DIAGRAMMES=1`, réserve D5 en thème sombre connue ; la V1
+  garde l'essai désactivé par défaut). Essai réel 03/12 dans le conteneur :
+  S2 drone exporté en 52 s ; 04/12, image commune : les deux usages sains, 3 démos exportées en 8 s chacun, 401 sans
+  identifiants, hôte inconnu 403. Autorité de certification facultative à la construction (`--secret id=ca`).
+  Paquet serveur (04/12) : `python V2/docker/paquet_docker.py --serveur` (même image, `docker/compose.serveur.dist.yaml`,
+  `demarrer-serveur.sh` : empreinte vérifiée, `docker load`, `mbse.env` créé depuis le modèle, attente de l'état sain ;
+  `docker/smoke_serveur.py` ; guide `docker/LISEZMOI-serveur.md`) ; `studio-docker.yml` produit et vérifie les deux
+  paquets. Essai local du 04/12 : paquets extraits installés depuis zéro, smoke poste de Hugo et smoke serveur OK.
+  Tests : `tests/test_studio_serveur.py`, `tests/test_studio_docker.py`. Version V2 `2.3.0-preview` (05/12, alignée
+  sur les guides : `studio/__init__.py`, lanceurs Windows et macOS, `.iss` ; release `v2.3.0-preview.1` citée par les
+  guides, pas encore publiée). 05/12 : image reconstruite derrière le proxy TLS (`--secret id=ca`), smoke serveur OK.
+  Guide d'utilisation (04/12) : `docs/guide_utilisation/guide_utilisation.pdf` (10 pages A4, généré par Chrome depuis
+  le `.html`, captures du paquet poste) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
+  captures, source `docs/videos/guide_source/`, storyboard `docs/videos/storyboard.md`).
+- Tests : `python -m pytest tests -q` (620 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
-Livrer la version 1.0.0 au tuteur Thales pour recueillir des données d'usage réelles (rapport d'usage, questionnaire,
-retours demandés avant le 07/12) et s'en servir à la soutenance finale du **16/12**. Avant la livraison : séance
-`docs/seance_validation.md` (critère 4 par un tiers, régression `capellac` depuis le 15/10, diagrammes natifs, en-têtes
-de quota Mistral, benchmark sur le code actuel), puis tag `v1.0.0` et release GitHub. Ensuite : qualité de la SA
-générée seule (F1 fonctions 0,50, seuil à fixer avec le tuteur), modifications d'éléments importés en S3.
-Soutenance finale : mettre en valeur ce que l'équipe a construit, sans répéter les chiffres (retours du jury du 04/11).
+Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Avant : publier la release `v2.3.0-preview.1` citée par `V2/README.md`, `docker/README.md` et le guide d'utilisation
+(paquets Docker poste et serveur produits par `studio-docker.yml`, installeur Windows par `studio-distribution.yml`),
+régénérer les PDF avec le numéro de projet (`construire_pdf.py --projet ... --date ...`), essayer les lanceurs Docker
+sur un vrai Windows (critère 4 par un tiers). Retours du tuteur (rapport d'usage, questionnaire) attendus avant le
+07/12. Soutenance : mettre en valeur ce que l'équipe a construit, sans répéter les chiffres (jury du 04/11).
 
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.

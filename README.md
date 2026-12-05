@@ -1,5 +1,18 @@
 # Agentic MBSE
 
+> **Quatre façons de l'utiliser, même moteur :**
+> - **Application clé en main** (Windows, Mac Apple Silicon ; Python, Capella et Requirements inclus) :
+>   [téléchargements et installation](V2/README.md). « Explorer l'exemple » fonctionne **sans clé API**
+>   (analyses enregistrées : drone S2 dans les paquets 2.1 ; S1, S2 et S3 depuis le 03/12, paquets à reconstruire).
+> - **Docker sur le poste** (Docker Desktop, interface épurée, sans Python) : paquet [`V2/docker/`](V2/docker/LISEZMOI.md)
+>   ou `docker compose up --build -d`, puis `http://127.0.0.1:18742`.
+> - **Web app sur un serveur** (même image, navigateur seul, identifiants, LLM interne de l'entreprise) :
+>   [`docker/README.md`](docker/README.md).
+> - **Depuis les sources** (Python 3.11 à 3.13, interface Streamlit) : ci-dessous.
+>
+> Documentation de la soutenance finale (architecture, recette, indicateurs, transmission) :
+> [`docs/soutenance_finale/`](docs/soutenance_finale/).
+
 Chaîne d'agents LLM qui produit l'analyse système ARCADIA (couche SA), les exigences système et la
 spécification système, sous le contrôle de l'ingénieur. PFE ECE Paris 2026, sujet proposé par Thales.
 
