@@ -927,9 +927,16 @@ class StudioService:
 
     def _artifact_sources(self, run_id, view):
         root = self.runs / run_id
-        for name in view.get("fichiers", []):
+        # Toutes les vues de sf5.images (architecture SA et une par chaîne, PNG et SVG) pour l'aperçu des livrables
+        # (demande d'Oscar, 04/12) : le journal ne cite que l'architecture.
+        dossier = root / "diagrammes"
+        vues = sorted(p for p in dossier.iterdir() if p.suffix.lower() in {".png", ".svg"}) if dossier.is_dir() else []
+        vus = set()
+        for name in [*view.get("fichiers", []), *vues]:
             path = _inside(Path(name), root)
-            if path.is_file() and path.suffix.lower() in {".md", ".docx", ".json", ".aird", ".svg", ".png"}:
+            if path not in vus and path.is_file() and path.suffix.lower() in {".md", ".docx", ".json", ".aird", ".svg",
+                                                                                ".png"}:
+                vus.add(path)
                 artifact_id = hashlib.sha256(str(path.relative_to(root)).encode()).hexdigest()[:20]
                 yield artifact_id, path
 

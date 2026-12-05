@@ -105,6 +105,13 @@ def test_workflow_human_gate_exports_restart_and_stale_approval(service):
     assert any(item["kind"] == "diagram" and item["name"].endswith(".png") for item in final["artifacts"])
     vues = list((service.runs / identifier).rglob("diagrammes/*"))
     assert {".svg", ".png"} <= {p.suffix for p in vues}
+    # aperçu des livrables (04/12) : toutes les vues (architecture et une par chaîne), PNG et SVG, chacune une fois,
+    # téléchargeables par leur identifiant
+    diagrammes = sorted(item["name"] for item in final["artifacts"] if item["kind"] == "diagram")
+    assert diagrammes == sorted(p.name for p in vues) and len(set(diagrammes)) == len(diagrammes)
+    for item in final["artifacts"]:
+        if item["kind"] == "diagram":
+            assert service.artifact(identifier, item["id"]).name == item["name"]
     # L'historique se reconstruit sans job en mémoire ni appel LLM.
     service.jobs.clear()
     assert service.list_sessions()["sessions"][0]["id"] == identifier

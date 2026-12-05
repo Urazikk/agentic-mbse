@@ -21,8 +21,11 @@ if [ ! -f "$ICI/mbse.env" ]; then
   chmod 600 "$ICI/mbse.env"
   echo "mbse.env créé depuis le modèle : seuls les exemples enregistrés sont disponibles tant que MBSE_LLM_URL est vide."
 fi
-grep -q '^MBSE_UTILISATEUR=..*' "$ICI/mbse.env" \
-  || echo "[ATTENTION] Aucun identifiant (MBSE_UTILISATEUR) : protégez l'accès par un proxy ou le SSO de l'entreprise."
+if ! grep -q '^MBSE_UTILISATEUR=..*' "$ICI/mbse.env"; then
+  grep -q '^MBSE_AUTH_AMONT=1' "$ICI/mbse.env" \
+    || echec "Aucun identifiant : renseignez MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE dans mbse.env (ou MBSE_AUTH_AMONT=1 si un proxy ou le SSO de l'entreprise contrôle l'accès), puis relancez."
+  echo "[ATTENTION] Aucun identifiant (MBSE_AUTH_AMONT=1) : l'accès repose sur le proxy ou le SSO de l'entreprise."
+fi
 
 EXPECTED=$(awk -v file="$ARCHIVE" '$2 == file { print $1 }' "$ICI/SHA256SUMS.txt")
 [ ${#EXPECTED} -eq 64 ] || echec "Empreinte SHA256 absente ou ambiguë."

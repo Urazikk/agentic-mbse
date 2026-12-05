@@ -168,9 +168,15 @@ esac
     journal = tmp_path / "load.txt"
     env = os.environ | {"PATH": str(commandes) + os.pathsep + os.environ.get("PATH", ""), "LOAD_LOG": str(journal)}
     commande = ["sh", str(paquet / "demarrer-serveur.sh")]
+    # Premier lancement : mbse.env créé depuis le modèle, sans identifiants : arrêt avant tout chargement d'image.
+    premier = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
+    assert premier.returncode != 0 and "MBSE_AUTH_AMONT" in premier.stderr and not journal.exists()
+    assert (paquet / "mbse.env").read_text() == (paquet / "mbse.env.exemple").read_text()
+    # Accès confié au proxy ou au SSO de l'entreprise : démarrage avec un avertissement.
+    reglages = paquet / "mbse.env"
+    reglages.write_text(reglages.read_text().replace("MBSE_AUTH_AMONT=0", "MBSE_AUTH_AMONT=1"))
     resultat = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
-    assert (paquet / "mbse.env").read_text() == (paquet / "mbse.env.exemple").read_text()
     assert "Aucun identifiant" in resultat.stdout and journal.read_text() == "load\n"
     archive.write_bytes(b"autre")
     refus = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)

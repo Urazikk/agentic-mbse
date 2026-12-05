@@ -417,7 +417,15 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   HTTP Basic facultatif `MBSE_UTILISATEUR`/`MBSE_MOT_DE_PASSE`, `/api/health` sans chemin des données) ; LLM interne
   imposé par `MBSE_LLM_URL`/`MBSE_LLM_MODELE`/`MBSE_LLM_CLE(_FICHIER)` (profil `custom`, réglages verrouillés : seuls
   la démo et ce LLM proposés ; consignes des agents figées aussi, 05/12 : 403 `settings_locked` sur ajout ou
-  réinitialisation, formulaire masqué ; avertissement au démarrage si `MBSE_HOTES` vide sans identifiants). Capella absent de l'image (zip téléchargé). Diagrammes natifs [SAB]/[SDFB] activés
+  réinitialisation, formulaire masqué). Retours d'Oscar (04/12, commentaire de la PR #61) traités le 05/12 : mode
+  serveur refusé sans identifiants, sauf `MBSE_AUTH_AMONT=1` (proxy ou SSO en amont, avertissement au démarrage ;
+  `demarrer-serveur.sh` s'arrête avant `docker load`) ; HTTPS, proxy et SSO à la charge de Thales (HTTP Basic sans
+  HTTPS = mot de passe en clair, dit dans `docker/README.md` et `LISEZMOI-serveur.md`) ; étape de migration Capella
+  7.0.1 (« Wrong model version detected », modèle gardé en 7.0.0 pour rester ouvrable en 7.0.0) dans l'encart « Ouvrir
+  le ZIP », le guide (section 7) et les deux LISEZMOI ; « Système » accentué ; ombre du lien d'évitement retirée ;
+  **aperçu des livrables** : toutes les vues de `diagrammes/` exposées (architecture et une par chaîne, PNG et SVG,
+  `_artifact_sources`), vignettes agrandies au clic, bouton « Aperçu » de la spécification (`specification.md` rendu
+  par `rendreSpecification` sans innerHTML : titres, tableaux, puces, citations, vues), une vue comptée une fois. Capella absent de l'image (zip téléchargé). Diagrammes natifs [SAB]/[SDFB] activés
   dans la V2 le 04/12 (`studio/service.py` impose `CAPELLA_DIAGRAMMES=1`, réserve D5 en thème sombre connue ; la V1
   garde l'essai désactivé par défaut). Essai réel 03/12 dans le conteneur :
   S2 drone exporté en 52 s ; 04/12, image commune : les deux usages sains, 3 démos exportées en 8 s chacun, 401 sans
@@ -436,8 +444,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
-Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Avant : fusionner la PR #61 (rendu final, contient
-#60), publier la release `v2.3.0-preview.1` citée par `V2/README.md`, `docker/README.md` et le guide d'utilisation
+Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Avant : publier la release `v2.3.0-preview.1` citée par `V2/README.md`, `docker/README.md` et le guide d'utilisation
 (paquets Docker poste et serveur produits par `studio-docker.yml`, installeur Windows par `studio-distribution.yml`),
 régénérer les PDF avec le numéro de projet (`construire_pdf.py --projet ... --date ...`), essayer les lanceurs Docker
 sur un vrai Windows (critère 4 par un tiers). Retours du tuteur (rapport d'usage, questionnaire) attendus avant le

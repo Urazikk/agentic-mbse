@@ -93,6 +93,7 @@ const ICONES = {
   modele: ['M3 4h5.5v4H3z', 'M11.5 12H17v4h-5.5z', 'M8.5 6h2.5v8h.5'],
   bas: ['M5.5 8 10 12.5 14.5 8'],
   image: ['M3.5 4.5h13v11h-13z', 'M3.5 13l4-4 3.5 3.5 2-2 3.5 3.5', 'M12.6 7.6v.1'],
+  apercu: ['M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z', 'M10 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z'],
   ecran: ['M3 4h14v9.5H3z', 'M7.5 16.5h5', 'M10 13.5v3'],
 };
 
@@ -579,6 +580,7 @@ function indexer(m) {
   });
   const nom = (id) => {
     const o = tous.get(String(id));
+    if (!o && String(id) === 'Systeme') return 'Système';   // identifiant interne de l'allocation au Système
     return o ? String(o.nom || o.titre || o.label || id) : String(id);
   };
   return { tous, fonctions, exigences, fctParExigence, exigencesParFct, capsParFct, entrants, sortants, nom };
@@ -1562,7 +1564,10 @@ function ongletsAnalyse() {
   const sess = state.session;
   const m = modele(sess);
   const nbEx = (m?.exigences || []).length;
-  const nbArt = artefacts(sess).length;
+  // Une vue de diagramme compte une fois, qu'elle existe en PNG, en SVG ou dans les deux formats.
+  const fichiers = artefacts(sess);
+  const diag = fichiers.filter((a) => a.kind === 'diagram');
+  const nbArt = fichiers.length - diag.length + vuesDiagrammes(diag).length;
   const k = cleStatut(sess);
   const relue = k === 'termine' || k === 'incomplet';
   // Les onglets suivent le parcours : Décrire (la demande), Relire (la proposition), Exporter (les fichiers).
@@ -2194,7 +2199,8 @@ function controleCapella(sess, archive) {
       h('ol', { class: 'manuel-etapes' },
         h('li', null, 'Téléchargez le modèle Capella (archive ZIP) ci-dessus.'),
         h('li', null, 'Dans Capella : menu « File › Import… », puis « General › Existing Projects into Workspace ».'),
-        h('li', null, 'Choisissez « Select archive file », sélectionnez le ZIP, puis « Finish ».'))),
+        h('li', null, 'Choisissez « Select archive file », sélectionnez le ZIP, puis « Finish ».'),
+        h('li', null, 'Capella 7.0.1 ou plus récent : si « Wrong model version detected » s’affiche, clic droit sur le projet › « Migration › Migrate Project toward current version », puis ouvrez le fichier .aird.'))),
     natif && h('div', { class: 'capella-action' },
       bouton,
       h('p', { class: 'aide', id: 'capella-aide' }, aide)));
@@ -2210,7 +2216,7 @@ const DESCRIPTIONS_LIVRABLE = {
   capella_report: ['Rapport de validation Capella', 'Résultat détaillé des règles de Capella (page HTML).'],
 };
 
-function carteLivrable(a, principal) {
+function carteLivrable(a, principal, apercu = null) {
   const url = urlLivrable(a);
   const nom = String(a.name || a.id || 'Fichier');
   const [titre, desc] = DESCRIPTIONS_LIVRABLE[a.kind] || [typeLivrable(a), null];
@@ -2221,10 +2227,149 @@ function carteLivrable(a, principal) {
       h('span', { class: 'livrable-nom' }, principal ? titre : nom),
       principal && desc ? h('span', { class: 'livrable-desc' }, desc) : null,
       h('span', { class: 'livrable-meta' }, [principal ? nom : typeLivrable(a), taille(a.size)].filter(Boolean).join(' · '))),
-    url
-      ? h('a', { class: `bouton ${principal ? 'bouton-principal' : 'bouton-secondaire'}`, href: url, download: nom, 'aria-label': `Télécharger ${nom}` },
-        icone('telecharger'), h('span', { class: 'masque-etroit' }, 'Télécharger'))
-      : h('span', { class: 'muet' }, 'Lien non fourni'));
+    h('span', { class: 'livrable-actions' },
+      apercu,
+      url
+        ? h('a', { class: `bouton ${principal ? 'bouton-principal' : 'bouton-secondaire'}`, href: url, download: nom, 'aria-label': `Télécharger ${nom}` },
+          icone('telecharger'), h('span', { class: 'masque-etroit' }, 'Télécharger'))
+        : h('span', { class: 'muet' }, 'Lien non fourni')));
+}
+
+/* Aperçu des livrables avant téléchargement (demande d'Oscar, 04/12) : diagrammes en vignettes agrandissables,
+   spécification rendue en page lisible. Rien n'est interprété comme du HTML : texte et images du même serveur. */
+
+function libelleVue(nomFichier, m) {
+  const base = String(nomFichier).replace(/\.(png|svg)$/i, '');
+  if (base === 'architecture_sa') return 'Architecture SA';
+  const id = /^chaine_(.+)$/.exec(base)?.[1];
+  if (id) {
+    const ch = (m?.chaines || []).find((c) => c && String(c.id) === id);
+    return ch?.nom ? `Chaîne ${id} : ${ch.nom}` : `Chaîne ${id}`;
+  }
+  return base.replace(/_/g, ' ');
+}
+
+/* Une vue par nom de fichier : PNG pour l'aperçu (rendu identique partout), SVG proposé au téléchargement. */
+function vuesDiagrammes(diagrammes) {
+  const vues = new Map();
+  diagrammes.forEach((a) => {
+    const nom = String(a.name || '');
+    const base = nom.replace(/\.(png|svg)$/i, '');
+    const v = vues.get(base) || { base };
+    if (/\.png$/i.test(nom)) v.png = a; else if (/\.svg$/i.test(nom)) v.svg = a; else v.autre = a;
+    vues.set(base, v);
+  });
+  return [...vues.values()].sort((x, y) => (x.base !== 'architecture_sa') - (y.base !== 'architecture_sa') || x.base.localeCompare(y.base));
+}
+
+function ouvrirModaleApercu(titre, contenu, telechargements, declencheur) {
+  const dialogue = h('dialog', { class: 'modale modale-large modale-apercu', 'aria-labelledby': 'apercu-titre' },
+    h('div', { class: 'modale-corps' },
+      h('div', { class: 'modale-tete' },
+        h('h2', { id: 'apercu-titre', class: 'modale-titre' }, titre),
+        h('div', { class: 'modale-outils' },
+          telechargements.map(([libelle, url, nom]) => h('a', { class: 'bouton bouton-secondaire', href: url, download: nom }, icone('telecharger'), libelle)),
+          h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer l’aperçu', onclick: () => dialogue.close() }, icone('fermer')))),
+      h('div', { class: 'apercu-contenu' }, contenu)));
+  dialogue.addEventListener('close', () => {
+    dialogue.remove();
+    if (declencheur?.isConnected) declencheur.focus();
+  });
+  document.body.append(dialogue);
+  dialogue.showModal();
+}
+
+function blocApercuDiagrammes(diagrammes, sess) {
+  const m = modele(sess);
+  const vues = vuesDiagrammes(diagrammes);
+  return h('ul', { class: 'vignettes', role: 'list' }, vues.map((v) => {
+    const image = v.png || v.svg;
+    const titre = libelleVue(v.base, m);
+    const liens = [v.png && ['PNG', urlLivrable(v.png), v.png.name], v.svg && ['SVG', urlLivrable(v.svg), v.svg.name]].filter((l) => l && l[1]);
+    const agrandir = image && urlLivrable(image)
+      ? h('button', { type: 'button', class: 'vignette-image', 'aria-label': `Agrandir : ${titre}`,
+        onclick: (e) => ouvrirModaleApercu(titre, h('img', { class: 'apercu-image', src: urlLivrable(image), alt: titre }), liens, e.currentTarget) },
+        h('img', { src: urlLivrable(image), alt: '', loading: 'lazy' }))
+      : h('span', { class: 'vignette-image vignette-vide' }, icone('image'));
+    return h('li', { class: 'vignette' },
+      agrandir,
+      h('p', { class: 'vignette-titre' }, titre),
+      h('p', { class: 'vignette-liens' }, liens.length
+        ? liens.map(([libelle, url, nom]) => h('a', { class: 'lien-texte', href: url, download: nom, 'aria-label': `Télécharger ${titre} en ${libelle}` }, icone('telecharger'), libelle))
+        : h('span', { class: 'muet' }, 'Lien non fourni')));
+  }));
+}
+
+/* Texte avec « **gras** », sans jamais passer par innerHTML. */
+function enligne(texte) {
+  return String(texte).split(/(\*\*[^*]+\*\*)/).filter(Boolean)
+    .map((morceau) => /^\*\*[^*]+\*\*$/.test(morceau) ? h('strong', null, morceau.slice(2, -2)) : morceau);
+}
+
+/* Rendu de specification.md, écrit par sf5.documentaire.markdown : titres, paragraphes, notes en italique,
+   citations, puces, tableaux et images des vues (rattachées aux livrables par leur nom de fichier). */
+function rendreSpecification(texte, diagrammes) {
+  const parNom = new Map(diagrammes.map((a) => [String(a.name || ''), a]));
+  const lignes = String(texte).replace(/\r\n?/g, '\n').split('\n');
+  const blocs = [];
+  let i = 0;
+  while (i < lignes.length) {
+    const l = lignes[i];
+    if (!l.trim()) { i += 1; continue; }
+    const titre = /^(#{1,4})\s+(.*)$/.exec(l);
+    if (titre) {
+      blocs.push(h(`h${Math.min(titre[1].length + 2, 6)}`, { class: `spec-titre spec-titre-${titre[1].length}` }, enligne(titre[2])));
+      i += 1;
+    } else if (l.startsWith('|')) {
+      const rangees = [];
+      while (i < lignes.length && lignes[i].startsWith('|')) { rangees.push(lignes[i]); i += 1; }
+      const cellules = (r) => r.replace(/^\|\s?/, '').replace(/\s?\|$/, '').split(' | ');
+      const corps = rangees.slice(2).map(cellules);
+      blocs.push(h('div', { class: 'spec-tableau' }, h('table', null,
+        h('thead', null, h('tr', null, cellules(rangees[0]).map((c) => h('th', { scope: 'col' }, enligne(c))))),
+        h('tbody', null, corps.map((r) => h('tr', null, r.map((c) => h('td', null, enligne(c)))))))));
+    } else if (l.startsWith('- ')) {
+      const puces = [];
+      while (i < lignes.length && lignes[i].startsWith('- ')) { puces.push(lignes[i].slice(2)); i += 1; }
+      blocs.push(h('ul', { class: 'spec-puces' }, puces.map((p) => h('li', null, enligne(p)))));
+    } else if (l.startsWith('> ')) {
+      blocs.push(h('blockquote', { class: 'spec-citation' }, enligne(l.slice(2))));
+      i += 1;
+    } else if (/^!\[[^\]]*\]\([^)]*\)$/.test(l)) {
+      const [, legende, chemin] = /^!\[([^\]]*)\]\(([^)]*)\)$/.exec(l);
+      const nom = chemin.split('/').pop();
+      const a = parNom.get(nom.replace(/\.svg$/i, '.png')) || parNom.get(nom);
+      const url = a && urlLivrable(a);
+      if (url) blocs.push(h('figure', { class: 'spec-figure' }, h('img', { src: url, alt: legende, loading: 'lazy' })));
+      i += 1;
+    } else if (/^\*[^*].*\*$/.test(l)) {
+      blocs.push(h('p', { class: 'spec-note' }, l.slice(1, -1)));
+      i += 1;
+    } else {
+      blocs.push(h('p', null, enligne(l)));
+      i += 1;
+    }
+  }
+  return h('article', { class: 'spec-apercu' }, blocs);
+}
+
+async function ouvrirApercuSpecification(md, word, diagrammes, declencheur) {
+  const url = urlLivrable(md);
+  if (!url) return;
+  occuper(declencheur, 'Ouverture…');
+  let texte;
+  try {
+    const rep = await fetch(url, { credentials: 'same-origin' });
+    if (!rep.ok) throw new Error(String(rep.status));
+    texte = await rep.text();
+  } catch {
+    liberer(declencheur);
+    notifier('Aperçu indisponible : téléchargez le document Word.', 'erreur');
+    return;
+  }
+  liberer(declencheur);
+  const liens = [word && urlLivrable(word) && ['Word', urlLivrable(word), word.name], ['Markdown', url, md.name]].filter(Boolean);
+  ouvrirModaleApercu('Aperçu de la spécification', rendreSpecification(texte, diagrammes), liens, declencheur);
 }
 
 function ongletLivrables() {
@@ -2251,12 +2396,19 @@ function ongletLivrables() {
         aideTerme('copie')),
       h('p', { class: 'muet' }, 'Créés à partir de la version que vous avez approuvée.'),
       principaux.length
-        ? h('ul', { class: 'livrables livrables-principaux', role: 'list' }, principaux.map((a) => carteLivrable(a, true)))
+        ? h('ul', { class: 'livrables livrables-principaux', role: 'list' }, principaux.map((a) => {
+          const md = a.kind === 'word' && liste.find((x) => x.kind === 'markdown' && /^specification\.md$/i.test(String(x.name || '')));
+          const apercu = md && urlLivrable(md)
+            ? h('button', { type: 'button', class: 'bouton bouton-secondaire', 'aria-label': 'Aperçu de la spécification',
+              onclick: (e) => ouvrirApercuSpecification(md, a, diagrammes, e.currentTarget) }, icone('apercu'), h('span', { class: 'masque-etroit' }, 'Aperçu'))
+            : null;
+          return carteLivrable(a, true, apercu);
+        }))
         : h('p', { class: 'alerte-douce' }, icone('alerte'), 'Ni le modèle Capella ni la spécification Word ne figurent parmi les fichiers transmis.'),
-      diagrammes.length ? h('details', { class: 'accordeon' },
-        h('summary', null, 'Diagrammes', h('span', { class: 'compte' }, String(diagrammes.length))),
-        h('p', { class: 'aide' }, 'Images des vues du modèle, reprises dans la spécification.'),
-        h('ul', { class: 'livrables', role: 'list' }, diagrammes.map((a) => carteLivrable(a, false)))) : null,
+      diagrammes.length ? h('section', { class: 'diagrammes-apercu', 'aria-labelledby': 'diagrammes-titre' },
+        h('h3', { id: 'diagrammes-titre', class: 'titre-section' }, 'Diagrammes', h('span', { class: 'compte' }, String(vuesDiagrammes(diagrammes).length))),
+        h('p', { class: 'aide' }, 'Vues du modèle reprises dans la spécification. Cliquez sur une vue pour l’agrandir.'),
+        blocApercuDiagrammes(diagrammes, sess)) : null,
       techniques.length ? h('details', { class: 'accordeon' },
         h('summary', null, 'Fichiers avancés', h('span', { class: 'compte' }, String(techniques.length))),
         h('p', { class: 'aide' }, 'Texte Markdown (même contenu que le Word, en texte brut) et données JSON (pour un traitement automatique).'),

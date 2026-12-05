@@ -77,9 +77,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   padding: 8px 14px;
   background: var(--surface);
   border-radius: var(--r-s);
-  box-shadow: var(--ombre-flottante);
 }
-.evitement:focus { top: 10px; }
+/* Ombre seulement une fois visible : hors écran, elle dépassait en haut à gauche (retour d'Oscar, 04/12). */
+.evitement:focus { top: 10px; box-shadow: var(--ombre-flottante); }
 
 .noscript { padding: 24px; text-align: center; }
 
@@ -996,6 +996,48 @@ select.champ {
 .livrable-texte { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .livrable-nom { font-weight: 600; }
 .livrable-meta { color: var(--encre-3); font-size: 13px; }
+.livrable-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.livrable-principal .livrable-actions .bouton { margin-top: 8px; }
+
+/* Aperçu des livrables : vignettes des diagrammes et spécification lisible (04/12). */
+.diagrammes-apercu { margin: 8px 0 18px; }
+.diagrammes-apercu .titre-section { display: flex; align-items: center; gap: 8px; }
+.vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
+.vignette { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.vignette-image {
+  display: grid; place-items: center;
+  height: 150px; padding: 8px;
+  background: var(--surface); border: 1px solid var(--ligne); border-radius: var(--r-s);
+  cursor: zoom-in; overflow: hidden;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.vignette-image:hover, .vignette-image:focus-visible { border-color: var(--petrole); box-shadow: 0 0 0 3px var(--petrole-pale); }
+.vignette-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.vignette-vide { cursor: default; color: var(--encre-3); }
+.vignette-titre { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.vignette-liens { display: flex; gap: 12px; font-size: 13px; }
+.vignette-liens .lien-texte { display: inline-flex; align-items: center; gap: 4px; }
+.vignette-liens .icone { width: 14px; height: 14px; }
+
+.modale-apercu .modale-tete { gap: 12px; flex-wrap: wrap; }
+.modale-apercu .modale-outils { flex-wrap: wrap; }
+.apercu-contenu { max-height: calc(100vh - 170px); overflow: auto; margin-top: 14px; }
+.apercu-image { display: block; max-width: 100%; height: auto; margin: 0 auto; background: var(--surface); }
+.spec-apercu { max-width: 860px; margin: 0 auto; line-height: 1.55; }
+.spec-apercu > * + * { margin-top: 10px; }
+.spec-titre { font-weight: 650; letter-spacing: -.01em; margin-top: 22px; }
+.spec-titre-1 { font-size: 22px; margin-top: 0; }
+.spec-titre-2 { font-size: 18px; padding-bottom: 4px; border-bottom: 1px solid var(--ligne-douce); }
+.spec-titre-3, .spec-titre-4 { font-size: 15.5px; }
+.spec-note { color: var(--encre-3); font-style: italic; font-size: 13.5px; }
+.spec-citation { padding: 8px 14px; border-left: 3px solid var(--petrole); background: var(--petrole-voile); border-radius: 0 var(--r-s) var(--r-s) 0; }
+.spec-puces { padding-left: 22px; list-style: disc; }
+.spec-puces li + li { margin-top: 4px; }
+.spec-tableau { overflow-x: auto; }
+.spec-tableau table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.spec-tableau th, .spec-tableau td { border: 1px solid var(--ligne); padding: 6px 8px; text-align: left; vertical-align: top; }
+.spec-tableau th { background: var(--ivoire); font-weight: 600; }
+.spec-figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 
 .preuves { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .preuve { padding: 12px 14px; border: 1px solid var(--ligne-douce); border-radius: var(--r-m); }

@@ -154,7 +154,8 @@ liées à l'exigence choisie sont mises en évidence. L'onglet <b>Liste</b> donn
 <figure><img src="captures/06b_approuver_coche.jpg" alt="Fenêtre d'approbation"><figcaption>L'accord explicite : la version approuvée est celle affichée, sur une copie.</figcaption></figure>
 
 <h3><span class="num">6</span>Récupérer les livrables</h3>
-<figure><img src="captures/07_livrables.jpg" alt="Livrables"><figcaption>Modèle Capella (ZIP), spécification Word, puis « Diagrammes » et « Fichiers avancés » (Markdown, état JSON).</figcaption></figure>
+<p><b>Aperçu</b> ouvre la spécification en page lisible avant de télécharger le Word ; un clic sur une vue l'agrandit.</p>
+<figure><img src="captures/07_livrables.jpg" alt="Livrables"><figcaption>Modèle Capella (ZIP), spécification Word avec son bouton « Aperçu », vues du modèle (architecture SA et une par chaîne, agrandies au clic), puis « Fichiers avancés » (Markdown, état JSON).</figcaption></figure>
 </section>
 
 <section>
@@ -163,6 +164,9 @@ liées à l'exigence choisie sont mises en évidence. L'onglet <b>Liste</b> donn
   <li>Télécharger <b>Modèle Capella</b> (<code>modele-capella.zip</code>).</li>
   <li>Dans Capella : <b>File &gt; Import...</b>, puis <b>General &gt; Existing Projects into Workspace</b>.</li>
   <li>Choisir <b>Select archive file</b>, sélectionner le ZIP, puis <b>Finish</b>.</li>
+  <li>Capella 7.0.1 ou plus récent : le message <b>Wrong model version detected</b> est attendu (modèle enregistré en
+  7.0.0, pour rester ouvrable dans Capella 7.0.0). Clic droit sur le projet, <b>Migration &gt; Migrate Project toward
+  current version</b>, puis ouvrir le fichier <code>.aird</code>.</li>
 </ol>
 <p>L'analyse système apparaît dans la couche <b>System Analysis</b> : capacités, fonctions et leur décomposition,
 échanges, chaînes fonctionnelles, exigences reliées à leur fonction source. Avec l'installeur Windows, le bouton

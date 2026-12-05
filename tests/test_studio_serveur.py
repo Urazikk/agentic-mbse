@@ -36,7 +36,8 @@ def test_ecoute_hors_du_poste_refusee_sans_mode_serveur(service):
         StudioHTTPServer(("0.0.0.0", 0), service)
     # Le mode serveur n'existe que dans le conteneur (mode Docker de Hugo), jamais pour l'application de bureau.
     with pytest.raises(ValueError, match="mode Docker"):
-        StudioHTTPServer(("127.0.0.1", 0), service, mode=ModeServeur({"MBSE_MODE_SERVEUR": "1"}))
+        StudioHTTPServer(("127.0.0.1", 0), service, mode=ModeServeur({"MBSE_MODE_SERVEUR": "1",
+                                                                      "MBSE_AUTH_AMONT": "1"}))
     with pytest.raises(ValueError, match="vont ensemble"):
         ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_UTILISATEUR": "ingenieur"})
 
@@ -113,12 +114,18 @@ def test_llm_impose_verrouille_les_reglages(impose, service):
     assert not service.config_file.exists()   # rien d'écrit : la clé reste hors du volume de données
 
 
-def test_avertissement_serveur_ouvert():
-    assert ModeServeur({"MBSE_MODE_SERVEUR": "1"}).avertissement()
-    assert ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_HOTES": "mbse.intranet:8080"}).avertissement() is None
+def test_serveur_sans_identifiants_refuse_sauf_acces_amont():
+    """Retour d'Oscar (04/12) : sans identifiants, le serveur répondait à tout le réseau. Il refuse de démarrer,
+    sauf si l'administrateur déclare un contrôle d'accès en amont (proxy, SSO) ; il l'avertit alors au démarrage."""
+    with pytest.raises(ValueError, match="MBSE_AUTH_AMONT"):
+        ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_HOTES": "mbse.intranet:8080"})
+    amont = ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_AUTH_AMONT": "1"})
+    assert amont.identifiants is None and "tout nom d'hôte" in amont.avertissement()
+    assert "tout nom" not in ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_AUTH_AMONT": "1",
+                                          "MBSE_HOTES": "mbse.intranet:8080"}).avertissement()
     assert ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_UTILISATEUR": "a", "MBSE_MOT_DE_PASSE": "b"}
                        ).avertissement() is None
-    assert ModeServeur({}).avertissement() is None
+    assert ModeServeur({}).avertissement() is None   # application de bureau et Docker du poste : inchangés
 
 
 def test_reglages_verrouilles_figent_les_consignes(impose, service):

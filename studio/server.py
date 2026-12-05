@@ -40,8 +40,11 @@ class ModeServeur:
     MBSE_MODE_SERVEUR=1      écoute possible hors de 127.0.0.1 (0.0.0.0 dans le conteneur)
     MBSE_HOTES               noms d'hôte acceptés dans l'en-tête Host, séparés par des virgules (ex.
                              « mbse.intranet:8080 ») ; vide : tout nom accepté (réseau isolé ou proxy qui filtre)
-    MBSE_UTILISATEUR,        authentification HTTP Basic de toute l'application, sauf /api/health ; à défaut,
-    MBSE_MOT_DE_PASSE        l'accès est contrôlé en amont (proxy, SSO de l'entreprise)
+    MBSE_UTILISATEUR,        authentification HTTP Basic de toute l'application, sauf /api/health ; obligatoire,
+    MBSE_MOT_DE_PASSE        sauf avec MBSE_AUTH_AMONT=1
+    MBSE_AUTH_AMONT=1        l'accès est contrôlé en amont (proxy, SSO de l'entreprise) : démarrage permis sans
+                             identifiants. Sans l'un ni l'autre, le serveur refuse de démarrer (retour d'Oscar, 04/12 :
+                             il répondait à tout le réseau, historique commun compris).
     """
 
     def __init__(self, environ=None):
@@ -53,13 +56,18 @@ class ModeServeur:
         if bool(utilisateur) != bool(mot_de_passe):
             raise ValueError("MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE vont ensemble.")
         self.identifiants = f"{utilisateur}:{mot_de_passe}".encode() if utilisateur else None
+        self.amont = environ.get("MBSE_AUTH_AMONT", "").strip() == "1"
+        if self.actif and self.identifiants is None and not self.amont:
+            raise ValueError("Mode serveur sans identifiants : renseignez MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE dans "
+                             "mbse.env, ou MBSE_AUTH_AMONT=1 si un proxy ou le SSO de l'entreprise contrôle l'accès.")
 
     def avertissement(self) -> str | None:
-        """Tout nom d'hôte accepté et aucun identifiant : une page web malveillante ouverte par un ingénieur pourrait
-        joindre le serveur par rebond DNS. Acceptable seulement derrière un proxy ou un SSO qui filtre."""
-        if self.actif and not self.hotes and self.identifiants is None:
-            return ("ATTENTION : MBSE_HOTES vide et aucun identifiant (MBSE_UTILISATEUR) : l'application n'est "
-                    "protégée que si un proxy ou un SSO filtre l'accès en amont.")
+        """Accès confié à l'amont sans liste d'hôtes : une page web malveillante ouverte par un ingénieur pourrait
+        joindre le serveur par rebond DNS si le proxy ne filtre pas le nom d'hôte."""
+        if self.actif and self.identifiants is None:
+            return ("ATTENTION : aucun identifiant (MBSE_AUTH_AMONT=1) : l'accès repose entièrement sur le proxy ou le "
+                    "SSO de l'entreprise" + (" ; MBSE_HOTES est vide, tout nom d'hôte est accepté." if not self.hotes
+                                             else "."))
         return None
 
 
@@ -322,7 +330,10 @@ def arguments(argv=None):
 
 def main(argv=None):
     args = arguments(argv)
-    mode = ModeServeur() if args.docker else ModeServeur({})
+    try:
+        mode = ModeServeur() if args.docker else ModeServeur({})
+    except ValueError as erreur:   # réglage de mbse.env : message lisible dans « docker logs », sans trace Python
+        raise SystemExit(f"[ERREUR] {erreur}") from None
     service = StudioService(args.root, runtime="docker" if args.docker else "desktop")
     try:
         server = StudioHTTPServer((args.host, args.port), service, public_port=args.public_port, mode=mode)

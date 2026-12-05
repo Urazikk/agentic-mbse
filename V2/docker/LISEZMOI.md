@@ -27,6 +27,7 @@ Conserver le ZIP extrait pour les prochains démarrages.
 
 Pour vérifier le modèle : télécharger l'archive ZIP, l'importer dans Capella 7.0 sur le poste
 (File > Import > Existing Projects into Workspace > Select archive file), puis valider le modèle.
+Capella 7.0.1 ou plus récent affiche « Wrong model version detected » : c'est attendu (modèle enregistré en 7.0.0, pour rester ouvrable dans Capella 7.0.0). Clic droit sur le projet, Migration > Migrate Project toward current version, puis ouvrir le `.aird`.
 L'interface l'indique (`capabilities.capella_native = false`) et l'API répond 409 `capella_unavailable_docker`.
 
 ## Prérequis
