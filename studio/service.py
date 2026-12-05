@@ -489,7 +489,7 @@ class StudioService:
             raise APIError(409, "unsafe_session", "Le profil enregistré ne correspond pas à cette analyse.")
 
     def create_session(self, data: dict) -> dict:
-        _fields(data, {"text", "upload_id", "case_id", "provider", "max_corrections", "title"})
+        _fields(data, {"text", "upload_id", "case_id", "provider", "max_corrections", "title", "step_by_step"})
         with self.lock:
             if self.testing_connection:
                 raise APIError(409, "busy", "Attendez la fin du test de connexion avant de lancer une analyse.")
@@ -503,6 +503,10 @@ class StudioService:
             limit = data.get("max_corrections", 3)
             if type(limit) is not int or not 0 <= limit <= 5:
                 raise APIError(400, "invalid_limit", "Le nombre de corrections doit être compris entre 0 et 5.")
+            # génération pas à pas : pause après l'agent SA pour valider l'analyse système avant les exigences
+            step_by_step = data.get("step_by_step", False)
+            if type(step_by_step) is not bool:
+                raise APIError(400, "invalid_step_by_step", "Le champ step_by_step attend un booléen.")
             case_id, upload_id = data.get("case_id"), data.get("upload_id")
             if case_id:
                 if not isinstance(case_id, str) or case_id not in {c["id"] for c in DEMO_CASES} or text or upload_id:
@@ -547,7 +551,8 @@ class StudioService:
                                                   "provider_config": connection, "demo": provider == "faux",
                                                   "updated": _now(), "steps": []})
                 session.lancer(case, effective, modele=model, max_corrections=limit, sortie=self.runs,
-                               en_place=False, suivi=lambda step: self._step(job, step), au_depart=start)
+                               en_place=False, suivi=lambda step: self._step(job, step), au_depart=start,
+                               pas_a_pas=step_by_step)
 
             self._submit(job, launch)
             return {"job_id": job["id"], "session_id": None}
@@ -625,6 +630,9 @@ class StudioService:
                              "view": view, "model": model,
                              "anomalies": pause.get("anomalies", meta.get("anomalies", [])),
                              "demo": meta["demo"], "artifacts": items, "steps": steps,
+                             # « sa » : analyse système à valider avant les exigences (pas à pas) ; « final » sinon
+                             "stage": ({"sa": "sa"}.get(view.get("etape"), "final") if view["en_pause"] else None),
+                             "step_by_step": bool(view.get("pas_a_pas")),
                              "capella": {k: v for k, v in meta.get("capella", {}).items() if k != "report_path"},
                              "updated": meta["updated"], "scenario": meta["scenario"], "error": meta.get("last_error")})
 

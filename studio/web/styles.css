@@ -636,6 +636,7 @@ select.champ {
 }
 .case input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--petrole); flex: none; }
 .case:has(input:checked) { border-color: var(--petrole); background: var(--petrole-voile); }
+.case-pas-a-pas { margin: 0; }
 
 /* ---------- Progression ---------- */
 

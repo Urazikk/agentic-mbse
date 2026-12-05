@@ -5,6 +5,13 @@ qualifier -> [S2] agent_sa -> agent_exigences -> controle -> validation_humaine 
                    |                +-- correction ---+              |   (boucle bornée par max_corrections)
                    +------ correction SA ou refus ----+--------------+
 S1, S2 et S3 suivent le même chemin ; seules l'entrée et la consigne de l'agent SA changent.
+
+Génération pas à pas (pas_a_pas dans l'entrée du graphe) : une pause de plus, après l'agent SA, pour valider
+l'analyse système avant que l'agent Exigences ne s'appuie dessus :
+agent_sa -> controle_sa -> validation_sa -> agent_exigences -> controle -> validation_humaine -> ...
+   ^           |                |
+   +-----------+-- correction --+-- refus (l'analyse système est refaite, puis revalidée)
+Un refus de la proposition finale ramène aussi à la validation de l'analyse système. Sans pas_a_pas : inchangé.
 """
 from __future__ import annotations
 import functools
@@ -30,7 +37,10 @@ def apres_qualification(etat: EtatGraphe) -> str:
 
 def apres_agent_sa(etat: EtatGraphe) -> str:
     """Réponse SA illisible (JSON cassé ou tronqué) : l'agent Exigences n'a pas de modèle sur lequel travailler,
-    on économise son appel et SF3 renvoie directement la correction à l'agent SA."""
+    on économise son appel et SF3 renvoie directement la correction à l'agent SA. Pas à pas, tant que l'analyse
+    système du cycle n'est pas validée : contrôle de la SA seule, puis pause."""
+    if etat.get("pas_a_pas") and not etat.get("sa_validee"):
+        return "controle_sa"
     try:
         d, _ = charger_json(etat.get("sortie_sa") or "")
     except json.JSONDecodeError:
@@ -38,12 +48,7 @@ def apres_agent_sa(etat: EtatGraphe) -> str:
     return "agent_exigences" if isinstance(d, dict) else "controle"
 
 
-def agent_responsable(anomalie: dict) -> str:
-    """Exigences et liens -> agent Exigences ; le reste -> agent SA (qui relance aussi Exigences)."""
-    el = anomalie["element"]
-    if el.startswith(("REQ-", "CTR-")) or el == "sortie_exigences" or el.split(".")[0] in noeuds.CHAMPS_EXIGENCES:
-        return "agent_exigences"
-    return "agent_sa"
+agent_responsable = noeuds.agent_responsable   # nom historique, utilisé par les tests
 
 
 def apres_controle(etat: EtatGraphe) -> str:
@@ -60,8 +65,26 @@ def apres_controle(etat: EtatGraphe) -> str:
     return "validation_humaine"   # anomalies de traçabilité restantes : l'ingénieur tranche
 
 
+def apres_controle_sa(etat: EtatGraphe) -> str:
+    """Pas à pas : l'agent SA corrige ses anomalies (même borne que le contrôle complet) avant la pause."""
+    anomalies = [a for a in etat.get("anomalies", []) if not a.get("preexistante") or a["niveau"] == "structure"]
+    if not anomalies:
+        return "validation_sa"
+    if etat["corrections"] <= etat.get("plafond", etat["max_corrections"]):
+        return "agent_sa"
+    if any(a["niveau"] == "structure" for a in anomalies):
+        return "echec"
+    return "validation_sa"   # traçabilité restante : l'ingénieur tranche
+
+
 def apres_validation(etat: EtatGraphe) -> str:
     return {"approuve": "export", "en_cours": "agent_sa"}.get(etat["statut"], END)
+
+
+def apres_validation_sa(etat: EtatGraphe) -> str:
+    if etat.get("statut") != "en_cours":
+        return END   # refus au-delà de la borne
+    return "agent_exigences" if etat.get("sa_validee") else "agent_sa"
 
 
 def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None,
@@ -78,6 +101,8 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
         "agent_sa": functools.partial(noeuds.agent_sa, llm=llm, consignes=consignes),
         "agent_exigences": functools.partial(noeuds.agent_exigences, llm=llm, consignes=consignes),
         "controle": noeuds.controle,
+        "controle_sa": functools.partial(noeuds.controle, sa_seule=True),
+        "validation_sa": noeuds.validation_sa,
         "validation_humaine": noeuds.validation_humaine,
         "export": functools.partial(noeuds.export, dossier=pathlib.Path(dossier_sortie),
                                     modele=pathlib.Path(modele) if modele else None, en_place=en_place),
@@ -95,7 +120,9 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
         g.add_node(nom, fn)
     g.add_edge(START, "qualifier")
     g.add_conditional_edges("qualifier", apres_qualification, ["agent_sa", END])
-    g.add_conditional_edges("agent_sa", apres_agent_sa, ["agent_exigences", "controle"])
+    g.add_conditional_edges("agent_sa", apres_agent_sa, ["agent_exigences", "controle", "controle_sa"])
+    g.add_conditional_edges("controle_sa", apres_controle_sa, ["agent_sa", "validation_sa", "echec"])
+    g.add_conditional_edges("validation_sa", apres_validation_sa, ["agent_exigences", "agent_sa", END])
     g.add_edge("agent_exigences", "controle")
     g.add_conditional_edges("controle", apres_controle,
                             ["agent_sa", "agent_exigences", "validation_humaine", "echec"])

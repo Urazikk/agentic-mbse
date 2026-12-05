@@ -30,6 +30,8 @@ class EtatGraphe(TypedDict, total=False):
     plafond: int                # valeur de corrections jusqu'à laquelle SF3 relance les agents (cycle en cours)
     refus: int                  # refus de l'ingénieur
     demande: str                # dernier commentaire de refus, rappelé aux agents pendant les corrections
+    pas_a_pas: bool             # génération pas à pas : pause après l'agent SA, avant l'agent Exigences
+    sa_validee: bool            # pas à pas : l'ingénieur a validé l'analyse système du cycle en cours
     statut: str                 # en_cours | approuve | refuse | echec | exporte | export_incomplet
     fichiers: list[str]
     journal: Annotated[list[str], operator.add]
@@ -55,7 +57,8 @@ def qualifier(etat: EtatGraphe) -> dict:
         return {"statut": "echec", "journal": ["SF1 : S1 sans consigne"]}
     borne = etat.get("max_corrections", 3)
     maj = {"statut": "en_cours", "corrections": 0, "retour": "", "importe": None, "max_corrections": borne,
-           "plafond": borne, "refus": 0, "demande": ""}
+           "plafond": borne, "refus": 0, "demande": "", "pas_a_pas": bool(etat.get("pas_a_pas")),
+           "sa_validee": False}
     if scenario is Scenario.S3:
         try:
             srd = importer_modele(cas.get("modele_entree", ""))
@@ -162,8 +165,11 @@ def agent_sa(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = Non
     msg = [SystemMessage(prompts.systeme("sa", consignes)),
            HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
     texte, conso = appeler(llm, msg, "SA")
+    apres_validation = (["SF2 : agent SA : correction automatique d'une analyse système déjà validée (pas à pas) : "
+                         "la proposition finale montre la version corrigée"]
+                        if etat.get("pas_a_pas") and etat.get("sa_validee") else [])
     return {"sortie_sa": texte, "consommation": [conso],
-            "journal": ["SF2 : agent SA"] + _consignes_appliquees("sa", consignes)
+            "journal": ["SF2 : agent SA"] + apres_validation + _consignes_appliquees("sa", consignes)
             + ([f"SF7 : alerte : {conso['alerte']}"] if "alerte" in conso else [])}
 
 
@@ -236,7 +242,31 @@ def reinjecter_import(base: dict, importe: dict) -> None:
                 e["source"] = "import"
 
 
-def controle(etat: EtatGraphe) -> dict:
+def agent_responsable(anomalie: dict) -> str:
+    """Exigences et liens -> agent Exigences ; le reste -> agent SA (qui relance aussi Exigences)."""
+    el = anomalie["element"]
+    if el.startswith(("REQ-", "CTR-")) or el == "sortie_exigences" or el.split(".")[0] in CHAMPS_EXIGENCES:
+        return "agent_exigences"
+    return "agent_sa"
+
+
+# Pas à pas : contrôles qui n'ont de sens qu'une fois les exigences produites (une exigence peut encore référencer
+# une fonction qu'aucune capacité ni chaîne n'utilise)
+CODES_APRES_EXIGENCES = {"FONCTION_ORPHELINE"}
+
+
+def exigences_de_depart(etat: EtatGraphe) -> str:
+    """Pas à pas, contrôle de l'analyse système seule : exigences, liens et contraintes du modèle d'entrée (S3),
+    sinon aucun ; jamais ceux d'une proposition précédente, que l'agent Exigences refera sur la nouvelle SA."""
+    importe = etat.get("importe") or {}
+    return json.dumps({k: importe.get(k, []) for k in CHAMPS_EXIGENCES}, ensure_ascii=False)
+
+
+def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
+    """SF3. sa_seule (génération pas à pas) : contrôle de l'analyse système avant l'agent Exigences, seules les
+    anomalies que l'agent SA corrige sont gardées."""
+    if sa_seule:
+        etat = {**etat, "sortie_exigences": exigences_de_depart(etat)}
     srd, rapport, reparations = assembler(etat)
     deja: set[tuple[str, str]] = set()
     if srd is not None:
@@ -244,6 +274,9 @@ def controle(etat: EtatGraphe) -> dict:
         rapport = controler(srd, importe=importe, fournies=etat["cas"].get("exigences_fournies", []))
         if importe is not None:   # S3 : défauts déjà présents dans le modèle d'entrée
             deja = {(a.code, a.element) for a in controler(importe).anomalies}
+    if sa_seule:
+        rapport = Rapport([a for a in rapport.anomalies
+                           if agent_responsable(asdict(a)) == "agent_sa" and a.code not in CODES_APRES_EXIGENCES])
     # un défaut préexistant de traçabilité est montré à l'ingénieur sans boucle ; un défaut de structure, lui, ne
     # peut pas être écrit dans Capella : il est à corriger même s'il vient du modèle d'entrée
     nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja or a.niveau == "structure"])
@@ -253,7 +286,7 @@ def controle(etat: EtatGraphe) -> dict:
     maj: dict[str, Any] = {
         "anomalies": [asdict(a) | {"preexistante": (a.code, a.element) in deja} for a in rapport.anomalies],
         "retour": retour,
-        "journal": [f"SF3 : {len(nouvelles.anomalies)} anomalie(s)"
+        "journal": [f"SF3{' (analyse système)' if sa_seule else ''} : {len(nouvelles.anomalies)} anomalie(s)"
                     + (" dont bloquantes" if nouvelles.bloquant else "")
                     + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]
                    + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else []),
@@ -268,7 +301,7 @@ def controle(etat: EtatGraphe) -> dict:
 # SF4 : faire valider les changements (pause humaine)
 def validation_humaine(etat: EtatGraphe) -> dict:
     """Suspend le graphe. Reprise avec Command(resume={"verdict": "accord"|"refus", "commentaire": str})."""
-    reponse = interrupt({"etat": etat["etat"], "anomalies": etat.get("anomalies", []),
+    reponse = interrupt({"etape": "finale", "etat": etat["etat"], "anomalies": etat.get("anomalies", []),
                          "question": "Accord ou refus de la proposition ?"})
     verdict = reponse.get("verdict")
     if verdict not in ("accord", "refus"):
@@ -291,7 +324,32 @@ def validation_humaine(etat: EtatGraphe) -> dict:
         maj["demande"] = commentaire
         maj["retour"] = f"Refus de l'ingénieur : {commentaire}"
         maj["statut"] = "refuse" if refus > etat["max_corrections"] else "en_cours"
+        maj["sa_validee"] = False   # pas à pas : la nouvelle analyse système repasse par sa validation
     return maj
+
+
+def validation_sa(etat: EtatGraphe) -> dict:
+    """Génération pas à pas : suspend le graphe après l'agent SA et ses contrôles, avant l'agent Exigences. Même
+    reprise que validation_humaine. Un accord ne fait que passer à l'étape suivante : rien n'est écrit, et seule la
+    validation finale autorise l'export. Un refus relance l'agent SA (même borne que les refus de la proposition)."""
+    reponse = interrupt({"etape": "sa", "etat": etat["etat"], "anomalies": etat.get("anomalies", []),
+                         "question": "Accord sur l'analyse système avant la génération des exigences ?"})
+    verdict = reponse.get("verdict")
+    if verdict not in ("accord", "refus"):
+        raise ValueError(f"verdict attendu 'accord' ou 'refus', reçu {verdict!r}")
+    commentaire = reponse.get("commentaire", "")
+    journal = [f"SF4 : analyse système : {verdict} {commentaire}".rstrip()]
+    if verdict == "accord":
+        # la dernière demande de l'ingénieur (refus de la proposition finale) vaut aussi pour les exigences
+        rappel = (f"Demande de l'ingénieur, toujours à respecter : {etat['demande']}" if etat.get("demande") else "")
+        # l'étape des exigences ouvre son propre cycle de corrections automatiques (sinon celles de la SA l'amputent)
+        return {"sa_validee": True, "retour": rappel, "plafond": etat["corrections"] + etat["max_corrections"],
+                "journal": journal}
+    refus = etat.get("refus", 0) + 1
+    corrections = etat["corrections"] + 1
+    return {"corrections": corrections, "plafond": corrections + etat["max_corrections"], "refus": refus,
+            "demande": commentaire, "retour": f"Refus de l'ingénieur (analyse système) : {commentaire}",
+            "statut": "refuse" if refus > etat["max_corrections"] else "en_cours", "journal": journal}
 
 
 # SF5 : exporter (état approuvé uniquement) : copie Capella optionnelle, JSON et spécification

@@ -249,6 +249,18 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Ollama : `creer_llm("ollama-qwen")` passe par l'API native (`langchain-ollama`) avec `num_ctx` fixé
   (`contexte` dans `benchmark/fournisseurs.py`, 16 384 par défaut, `OLLAMA_NUM_CTX`) ; `noeuds.appeler`
   ajoute une alerte `SF7 : alerte` si le prompt estimé + 4 000 tokens de réponse dépasse ce contexte.
+- Génération pas à pas (05/12, demande d'Oscar, branche `oscar/generation-pas-à-pas`) : `pas_a_pas` dans l'entrée du
+  graphe ; l'agent SA est suivi de `controle_sa` (contrôles de la SA seule : anomalies que l'agent SA corrige, sans
+  `FONCTION_ORPHELINE` qu'une exigence pourra lever ; exigences de départ = celles du modèle d'entrée S3 ou aucune) et
+  de `validation_sa` (interrupt `etape: "sa"`) avant l'agent Exigences ; accord = l'agent Exigences tourne, sur un
+  nouveau cycle de corrections, avec la dernière demande de l'ingénieur ; refus = agent SA seul (même borne de refus) ;
+  un refus de la proposition finale ramène à la validation de la SA ; correction automatique d'une SA déjà validée
+  signalée au journal ; seule la validation finale (`etape: "finale"`) peut exporter. Sans l'option : graphe
+  inchangé. `run.py --pas-a-pas` (gardé pour `--reprendre`), V1 « Génération pas à pas » (barre latérale,
+  préférence), V2 case de « Nouvelle analyse » (`step_by_step`, `stage` « sa »/« final » dans le détail, écran de
+  l'analyse système avec fonctions et échanges, bouton « Valider l'analyse système » sans fenêtre de confirmation) ;
+  rapport d'usage : relecture de la SA comptée, `pas_a_pas`, `validations_analyse_systeme`. Tests :
+  `tests/test_pas_a_pas.py`. Non mesuré par le benchmark (qui s'arrête à la première pause, sans l'option).
 - CLI : à chaque pause, la proposition complète est écrite dans `sorties/<run>/proposition.md` ; `--en-place`
   refuse tout accord scripté (`--auto accord`, `--decisions ...accord`).
 - Reprise (SF4) : `run.py --differer` (ou « plus tard ») s'arrête à la pause humaine ; checkpointer SQLite
@@ -444,7 +456,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Guide d'utilisation (04/12) : `docs/guide_utilisation/guide_utilisation.pdf` (10 pages A4, généré par Chrome depuis
   le `.html`, captures du paquet poste) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
   captures, source `docs/videos/guide_source/`, storyboard `docs/videos/storyboard.md`).
-- Tests : `python -m pytest tests -q` (620 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (634 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

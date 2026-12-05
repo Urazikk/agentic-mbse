@@ -21,7 +21,7 @@ from collections import Counter
 from interface import session
 from sf8 import VERSION
 
-ANOMALIES_SF3 = re.compile(r"^SF3 : (\d+) anomalie")
+ANOMALIES_SF3 = re.compile(r"^SF3(?: \(analyse système\))? : (\d+) anomalie")   # pas à pas : contrôle de la SA seule
 FINAUX = ("exporte", "export_incomplet", "refuse", "echec")   # statuts d'une analyse finie (sinon : etat_run)
 
 
@@ -34,7 +34,7 @@ def _chronologie(graphe, config) -> tuple[float, float, int]:
     for avant, apres in itertools.pairwise(etapes):
         ecart = (datetime.datetime.fromisoformat(apres.created_at)
                  - datetime.datetime.fromisoformat(avant.created_at)).total_seconds()
-        if "validation_humaine" in avant.next:
+        if {"validation_humaine", "validation_sa"} & set(avant.next):   # pas à pas : relecture de la SA aussi
             humain += ecart
             decisions += 1
         else:
@@ -94,6 +94,8 @@ def resumer(run_id: str, sortie: pathlib.Path | None = None, commentaires: bool 
                                else "erreurs" if any(ligne.startswith("SF5 : import Capella :") for ligne in journal)
                                else "non lancée"),
         "consignes_personnalisees": any("consigne" in ligne and "personnalis" in ligne for ligne in journal),
+        "pas_a_pas": bool(valeurs.get("pas_a_pas")),
+        "validations_analyse_systeme": sum(ligne.startswith("SF4 : analyse système : ") for ligne in journal),
     }
     if commentaires:
         resume["commentaires_refus"] = [d.get("commentaire", "") for d in decisions if d.get("verdict") == "refus"]
