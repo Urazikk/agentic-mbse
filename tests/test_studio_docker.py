@@ -172,12 +172,30 @@ esac
     premier = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
     assert premier.returncode != 0 and "MBSE_AUTH_AMONT" in premier.stderr and not journal.exists()
     assert (paquet / "mbse.env").read_text() == (paquet / "mbse.env.exemple").read_text()
-    # Accès confié au proxy ou au SSO de l'entreprise : démarrage avec un avertissement.
+    # Identifiant sans mot de passe, ou l'inverse : arrêt immédiat, avant tout chargement (le conteneur le refuserait
+    # et le script attendait 3 minutes avant « Moteur pas prêt »).
     reglages = paquet / "mbse.env"
-    reglages.write_text(reglages.read_text().replace("MBSE_AUTH_AMONT=0", "MBSE_AUTH_AMONT=1"))
+    modele = reglages.read_text()
+    utilisateur = modele.replace("MBSE_UTILISATEUR=\n", "MBSE_UTILISATEUR=ingenieur\n")
+    mot_de_passe = modele.replace("MBSE_MOT_DE_PASSE=\n", "MBSE_MOT_DE_PASSE=secret\n")
+    for incomplet in (utilisateur, mot_de_passe):
+        assert incomplet != modele
+        reglages.write_text(incomplet)
+        refus = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
+        assert refus.returncode != 0 and "vont ensemble" in refus.stderr and not journal.exists()
+    # « MBSE_AUTH_AMONT=10 » n'est pas « 1 » pour le serveur : refusé ici aussi.
+    reglages.write_text(modele.replace("MBSE_AUTH_AMONT=0", "MBSE_AUTH_AMONT=10"))
+    refus = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
+    assert refus.returncode != 0 and "Aucun identifiant" in refus.stderr and not journal.exists()
+    # Accès confié au proxy ou au SSO de l'entreprise : démarrage avec un avertissement.
+    reglages.write_text(modele.replace("MBSE_AUTH_AMONT=0", "MBSE_AUTH_AMONT=1"))
     resultat = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
     assert "Aucun identifiant" in resultat.stdout and journal.read_text() == "load\n"
+    # Identifiants complets : démarrage sans avertissement.
+    reglages.write_text(utilisateur.replace("MBSE_MOT_DE_PASSE=\n", "MBSE_MOT_DE_PASSE=secret\n"))
+    complet = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
+    assert complet.returncode == 0 and "Aucun identifiant" not in complet.stdout, complet.stdout + complet.stderr
     archive.write_bytes(b"autre")
     refus = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
     assert refus.returncode != 0 and "corrompue" in refus.stderr

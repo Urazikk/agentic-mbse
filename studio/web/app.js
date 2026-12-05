@@ -2279,6 +2279,57 @@ function ouvrirModaleApercu(titre, contenu, telechargements, declencheur) {
   dialogue.showModal();
 }
 
+/* Vue agrandie, ajustée à la fenêtre ; un clic (ou Entrée) l'affiche en taille réelle, en SVG net, centrée sur le
+   point cliqué, avec défilement (retour d'Oscar, 05/12 : l'architecture IFE, 3 200 px réduits à la largeur de la
+   fenêtre, avait des noms d'échanges illisibles). Le zoom n'est proposé que s'il agrandit vraiment la vue. */
+function imageZoomable(v, titre) {
+  const ajustee = urlLivrable(v.png || v.svg);
+  const reelle = urlLivrable(v.svg || v.png);
+  const img = h('img', { class: 'apercu-image', src: ajustee, alt: titre });
+  const astuce = h('p', { class: 'aide apercu-astuce', hidden: true });
+  const bouton = h('button', { type: 'button', class: 'apercu-zoom', 'aria-pressed': 'false', disabled: true }, img);
+  const zoome = () => bouton.getAttribute('aria-pressed') === 'true';
+  const libeller = () => {
+    bouton.setAttribute('aria-label', `${titre} : ${zoome() ? 'ajuster à la fenêtre' : 'afficher en taille réelle'}`);
+    astuce.textContent = zoome() ? 'Faites défiler la vue ; cliquez de nouveau pour l’ajuster à la fenêtre.'
+      : 'Cliquez sur la vue pour l’afficher en taille réelle.';
+  };
+  let largeurReelle = 0;
+  const majZoomable = () => {
+    const utile = zoome() || largeurReelle > img.clientWidth + 40;
+    bouton.disabled = !utile;
+    astuce.hidden = !utile;
+  };
+  const cible = new Image();
+  cible.addEventListener('load', () => { largeurReelle = cible.naturalWidth; majZoomable(); });
+  cible.src = reelle;
+  img.addEventListener('load', majZoomable);
+  libeller();
+  bouton.addEventListener('click', (e) => {
+    const cadre = bouton.closest('.apercu-contenu');
+    const r = img.getBoundingClientRect();
+    const clavier = e.detail === 0 || !r.width || !r.height;
+    const fx = clavier ? 0.5 : Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
+    const fy = clavier ? 0.5 : Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1);
+    bouton.setAttribute('aria-pressed', String(!zoome()));
+    bouton.classList.toggle('apercu-zoom-reel', zoome());
+    libeller();
+    const centrer = () => {
+      if (!cadre) return;
+      const ri = img.getBoundingClientRect();
+      const rc = cadre.getBoundingClientRect();
+      cadre.scrollLeft += ri.left - rc.left + fx * ri.width - rc.width / 2;
+      cadre.scrollTop += ri.top - rc.top + fy * ri.height - rc.height / 2;
+    };
+    const src = zoome() ? reelle : ajustee;
+    if (img.getAttribute('src') !== src) {
+      img.addEventListener('load', () => requestAnimationFrame(centrer), { once: true });
+      img.src = src;
+    } else requestAnimationFrame(centrer);
+  });
+  return h('div', { class: 'apercu-vue' }, astuce, bouton);
+}
+
 function blocApercuDiagrammes(diagrammes, sess) {
   const m = modele(sess);
   const vues = vuesDiagrammes(diagrammes);
@@ -2288,7 +2339,7 @@ function blocApercuDiagrammes(diagrammes, sess) {
     const liens = [v.png && ['PNG', urlLivrable(v.png), v.png.name], v.svg && ['SVG', urlLivrable(v.svg), v.svg.name]].filter((l) => l && l[1]);
     const agrandir = image && urlLivrable(image)
       ? h('button', { type: 'button', class: 'vignette-image', 'aria-label': `Agrandir : ${titre}`,
-        onclick: (e) => ouvrirModaleApercu(titre, h('img', { class: 'apercu-image', src: urlLivrable(image), alt: titre }), liens, e.currentTarget) },
+        onclick: (e) => ouvrirModaleApercu(titre, imageZoomable(v, titre), liens, e.currentTarget) },
         h('img', { src: urlLivrable(image), alt: '', loading: 'lazy' }))
       : h('span', { class: 'vignette-image vignette-vide' }, icone('image'));
     return h('li', { class: 'vignette' },
