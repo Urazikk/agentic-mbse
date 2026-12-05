@@ -18,7 +18,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 ORIGIN = "http://127.0.0.1:18741"
 APP_ID = "pfe-mbse-studio"
-ENGINE_VERSION = "2.1.0-preview"
+ENGINE_VERSION = "2.3.0-preview"
 
 
 class NoRedirect(HTTPRedirectHandler):

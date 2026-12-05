@@ -876,6 +876,11 @@ class StudioService:
             before = prompts.lire_consignes(path)
             changed = False
             if action in {"add", "reset"}:
+                if self.reglages_verrouilles:
+                    # Serveur partagé : une consigne ajoutée changerait les analyses de tous les ingénieurs, avec
+                    # des prompts que le benchmark ne mesure pas. Lecture (/sa, /aide...) toujours permise.
+                    raise APIError(403, "settings_locked", "Les consignes des agents sont fixées par "
+                                   "l’administrateur de ce serveur. Leur contexte reste consultable.")
                 if self._is_busy():
                     raise APIError(409, "busy", "Attendez la fin de l'analyse ou du test de connexion en cours avant "
                                    "de modifier les consignes des agents. Leur contexte reste consultable.")

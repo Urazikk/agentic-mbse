@@ -13,7 +13,7 @@ date: 04/12/2026
   (SF2, SF6, SF7), `sf5/` (export, Capella, documentaire), `sf8/` (diagnostic, rapport d'usage), `interface/` et
   `studio/` (SF4, accès), `cas/` (données publiques, références, comparateur), `benchmark/`, `tests/`.
 - **Versions figées** (`constraints.txt`, régénération documentée) ; lint `ruff` imposé en CI.
-- **Tests** : 618 (617 verts, 1 propre à Windows), aucun réseau ni clé ; LLM simulé. CI à chaque push : Ubuntu
+- **Tests** : 620 (619 verts, 1 propre à Windows), aucun réseau ni clé ; LLM simulé. CI à chaque push : Ubuntu
   Python 3.11 à 3.13 et Windows 3.12, lint, tests, démos S1, S2 et S3 de bout en bout.
 - **Part générée identifiée** : le code a été écrit avec un assistant de programmation (Claude Code) : 120 commits
   sur 206 sont signés par l'assistant. Chaque modification passe par une PR relue par un membre ; les choix

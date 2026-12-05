@@ -14,7 +14,7 @@
 [Setup]
 AppId={{0EE566A7-662E-409C-B7F5-52F34CFDB3EB}
 AppName=Atelier MBSE
-AppVersion=2.1.0-preview
+AppVersion=2.3.0-preview
 AppPublisher=Projet PFE MBSE
 DefaultDirName={localappdata}\Programs\Atelier MBSE
 DefaultGroupName=Atelier MBSE

@@ -214,7 +214,7 @@ def test_windows_absolute_is_explicit_and_version_independent(path, absolute):
 @pytest.mark.parametrize("changes", [{"version": "2.0.0-preview"}, {"data_root": None},
                                       {"data_root": "C:\\Other\\Atelier MBSE"}])
 def test_windows_health_refuses_old_engine_or_other_data_root(tmp_path, monkeypatch, changes):
-    health = {"app": "pfe-mbse-studio", "ready": True, "version": "2.1.0-preview", "data_root": str(tmp_path)}
+    health = {"app": "pfe-mbse-studio", "ready": True, "version": "2.3.0-preview", "data_root": str(tmp_path)}
     health.update(changes)
 
     class Opener:

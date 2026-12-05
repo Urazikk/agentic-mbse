@@ -3526,7 +3526,7 @@ async function vueAgents(r) {
     const s = idSur(a.id);
     const bloque = occupe();
     const n = a.consignes.length;
-    const reinit = n ? h('button', { type: 'button', class: 'bouton bouton-discret bouton-discret-danger', id: `reinit-${s}`, disabled: bloque,
+    const reinit = n && !cfg().settings_locked ? h('button', { type: 'button', class: 'bouton bouton-discret bouton-discret-danger', id: `reinit-${s}`, disabled: bloque,
       'aria-describedby': bloque ? 'agents-occupe-texte' : null, onclick: (e) => confirmerReinit(a.id, e.currentTarget) }, 'Réinitialiser les consignes') : null;
 
     const apercu = h('code', { class: 'commande-code' });
@@ -3601,7 +3601,9 @@ async function vueAgents(r) {
         n
           ? h('ol', { class: 'consignes' }, a.consignes.map((c) => h('li', null, c)))
           : h('p', { class: 'muet' }, 'Aucune consigne ajoutée : l’agent suit ses consignes par défaut.')),
-      formulaire,
+      cfg().settings_locked
+        ? h('p', { class: 'aide', id: `consignes-fixees-${s}` }, 'Consignes fixées par l’administrateur de ce serveur : elles valent pour tous les ingénieurs. Le contexte de l’agent reste consultable.')
+        : formulaire,
       h('div', { class: 'agent-depliants' },
         h('details', { class: 'accordeon accordeon-compact' }, h('summary', null, sid ? 'Réglages IA de cette analyse' : 'Réglages IA'), reglagesIA()),
         h('div', { class: 'agent-contexte' },

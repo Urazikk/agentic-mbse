@@ -118,7 +118,7 @@ Matrice complète, preuve par exigence : document 310.
 
 ## Transmission et retour d'expérience
 
-- **Un moteur, plusieurs accès** : application clé en main (démo sans clé), Docker sur le poste ou en web app serveur, sources (618 tests).
+- **Un moteur, plusieurs accès** : application clé en main (démo sans clé), Docker sur le poste ou en web app serveur, sources (620 tests).
 - **Kit** : README, document 313, `CLAUDE.md` (état et preuve de chaque décision), procédures de recette.
 - **Priorités pour un repreneur** : essai par un tiers ; remesurer Capella sur 5 runs ; seuil de qualité avec Thales.
 - **RETEX** : mesurer avant de conclure (le bruit nous a trompés) ; Capella est le seul juge fiable de ses règles ; le LLM se remplace, les contrôles restent ; un tiers trouve des défauts que l'équipe ne voit pas (6 bloquants en recette Windows).

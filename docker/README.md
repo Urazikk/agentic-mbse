@@ -81,6 +81,10 @@ ailleurs puis la transférer (`docker save atelier-mbse-v2:docker-preview | gzip
   son Capella. La validation par `capellac` reste celle de l'application de bureau.
 - Un seul moteur par conteneur : les analyses de tous les utilisateurs passent l'une après l'autre et l'historique
   est commun. Adapté à une équipe pour un pilote, pas à un service multi-équipes.
+- Réglages verrouillés (`MBSE_REGLAGES_VERROUILLES=1`, défaut avec `MBSE_LLM_URL`) : les consignes des agents sont
+  figées aussi (`/sa ajoute`, `/sa reinitialiser` refusés, consultation permise) ; sur un serveur partagé, une
+  consigne ajoutée changerait les analyses de tous. Au démarrage, le journal du conteneur avertit si `MBSE_HOTES` est
+  vide sans identifiants (protection laissée au proxy ou au SSO).
 - Pas de dictée vocale (Voxtral de Mistral : elle ferait sortir la voix du réseau).
 
 ## Vérifié le 03/12/2026 (première image) et le 04/12/2026 (image commune)

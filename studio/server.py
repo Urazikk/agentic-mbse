@@ -54,6 +54,14 @@ class ModeServeur:
             raise ValueError("MBSE_UTILISATEUR et MBSE_MOT_DE_PASSE vont ensemble.")
         self.identifiants = f"{utilisateur}:{mot_de_passe}".encode() if utilisateur else None
 
+    def avertissement(self) -> str | None:
+        """Tout nom d'hôte accepté et aucun identifiant : une page web malveillante ouverte par un ingénieur pourrait
+        joindre le serveur par rebond DNS. Acceptable seulement derrière un proxy ou un SSO qui filtre."""
+        if self.actif and not self.hotes and self.identifiants is None:
+            return ("ATTENTION : MBSE_HOTES vide et aucun identifiant (MBSE_UTILISATEUR) : l'application n'est "
+                    "protégée que si un proxy ou un SSO filtre l'accès en amont.")
+        return None
+
 
 class StudioHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -324,6 +332,8 @@ def main(argv=None):
     if mode.actif:
         acces = "identifiants HTTP Basic" if mode.identifiants else "sans authentification de l'application"
         print(f"Agentic MBSE V2 (Docker, mode serveur) : port {args.public_port} de l'hôte ({acces})", flush=True)
+        if avertissement := mode.avertissement():
+            print(avertissement, flush=True)
     elif args.docker:
         print(f"Agentic MBSE V2 (Docker) : http://127.0.0.1:{args.public_port}", flush=True)
     else:

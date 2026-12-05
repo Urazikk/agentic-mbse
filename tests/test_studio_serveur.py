@@ -113,6 +113,24 @@ def test_llm_impose_verrouille_les_reglages(impose, service):
     assert not service.config_file.exists()   # rien d'écrit : la clé reste hors du volume de données
 
 
+def test_avertissement_serveur_ouvert():
+    assert ModeServeur({"MBSE_MODE_SERVEUR": "1"}).avertissement()
+    assert ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_HOTES": "mbse.intranet:8080"}).avertissement() is None
+    assert ModeServeur({"MBSE_MODE_SERVEUR": "1", "MBSE_UTILISATEUR": "a", "MBSE_MOT_DE_PASSE": "b"}
+                       ).avertissement() is None
+    assert ModeServeur({}).avertissement() is None
+
+
+def test_reglages_verrouilles_figent_les_consignes(impose, service):
+    """Serveur partagé : aucun ingénieur ne change les prompts des autres ; la lecture reste permise."""
+    assert service.command({"command": "/sa"})["action"] == "context"
+    for commande in ("/sa ajoute : Nomme les acteurs au singulier.", "/sa reinitialiser"):
+        with pytest.raises(APIError) as refus:
+            service.command({"command": commande})
+        assert refus.value.code == "settings_locked"
+    assert not service._instructions_file().exists()
+
+
 def test_llm_impose_teste_seulement_le_llm_impose(impose, service, monkeypatch):
     vus = []
     monkeypatch.setattr(providers, "connection", lambda config, cle: vus.append((config["url"], cle)) or
