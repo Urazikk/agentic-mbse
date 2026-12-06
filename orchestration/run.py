@@ -11,6 +11,7 @@ Usage :
   python -m orchestration.run --cas ... --modele ~/capella/Projet/Projet.aird --en-place
                                                             # import direct après accord (sauvegarde avant)
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
+  python -m orchestration.run --cas ... --pas-a-pas         # valider l'analyse système avant les exigences
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
 LLM par défaut : gemini-lite (Gemini, gratuit, depuis le 29/11) ; codestral (Mistral) avec une clé facturée.
 Les clés API sont lues dans .env (voir .env.exemple).
@@ -35,16 +36,21 @@ def afficher(pause: dict, dossier: pathlib.Path | None = None) -> None:
     """Résumé de la proposition à la pause ; la proposition complète est écrite dans dossier/proposition.md pour
     être lue avant de répondre (sans elle, l'accord se donnait sur de simples compteurs)."""
     e = pause["etat"]
-    print(f"\n{len(e['capacites'])} capacités, {len(e['fonctions'])} fonctions, "
-          f"{len(e['echanges'])} échanges, {len(e['exigences'])} exigences, {len(e['liens'])} liens")
+    sa = pause.get("etape") == "sa"   # génération pas à pas : l'analyse système seule, avant l'agent Exigences
+    if sa:
+        print("\nÉtape 1 sur 2 : analyse système à valider. Votre accord lance l'agent Exigences sur cette SA ; "
+              "rien n'est écrit avant la validation finale.")
+    print(f"\n{len(e['capacites'])} capacités, {len(e['fonctions'])} fonctions, {len(e['echanges'])} échanges"
+          + ("" if sa else f", {len(e['exigences'])} exigences, {len(e['liens'])} liens"))
     for a in pause["anomalies"]:
         print(f"  [{a['code']}] {a['element']} : {a['message']}"
               + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else ""))
     if dossier is not None:
         dossier.mkdir(parents=True, exist_ok=True)
         anomalies = [f"- [{a['code']}] {a['element']} : {a['message']}" for a in pause["anomalies"]]
-        texte = specification_markdown(EtatSRD.model_validate(e)).replace(
-            "# Spécification système", "# Proposition à valider (rien n'est encore écrit)", 1)
+        titre = ("# Analyse système à valider (étape 1 sur 2 : les exigences viendront après votre accord ; rien "
+                 "n'est encore écrit)" if sa else "# Proposition à valider (rien n'est encore écrit)")
+        texte = specification_markdown(EtatSRD.model_validate(e)).replace("# Spécification système", titre, 1)
         (dossier / "proposition.md").write_text(texte + ("\n## Anomalies restantes\n" + "\n".join(anomalies) + "\n"
                                                         if anomalies else ""), encoding="utf-8")
         print(f"Proposition complète à relire : {dossier / 'proposition.md'}")
@@ -105,6 +111,9 @@ def main() -> None:
     p.add_argument("--differer", action="store_true",
                    help="s'arrêter à la pause humaine (après les --decisions) ; reprendre avec --reprendre")
     p.add_argument("--reprendre", metavar="RUN_ID", help="reprendre un run arrêté à la pause humaine")
+    p.add_argument("--pas-a-pas", action="store_true",
+                   help="génération pas à pas : pause après l'agent SA pour valider l'analyse système avant que "
+                        "l'agent Exigences ne travaille dessus (puis validation finale, comme sans l'option)")
     a = p.parse_args()
     load_dotenv()
 
@@ -123,7 +132,7 @@ def main() -> None:
         if a.en_place and not a.modele:
             raise SystemExit("Erreur : --en-place demande --modele")
         meta = {"cas": a.cas, "llm": a.llm, "modele": a.modele, "en_place": a.en_place,
-                "max_corrections": a.max_corrections,
+                "max_corrections": a.max_corrections, "pas_a_pas": a.pas_a_pas,
                 "reponses": str(a.reponses or reponses_par_defaut(pathlib.Path(a.cas), cas_brut))}
         (sortie / "reprise").mkdir(parents=True, exist_ok=True)
         (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -151,7 +160,8 @@ def main() -> None:
         print(f"Reprise du run {run_id} ({meta['cas']}, LLM {meta['llm']})")
         res = {"__interrupt__": pauses} if pauses else graphe.invoke(None, config)
     else:
-        res = graphe.invoke({"cas": cas, "max_corrections": meta["max_corrections"]}, config)
+        res = graphe.invoke({"cas": cas, "max_corrections": meta["max_corrections"],
+                             "pas_a_pas": meta.get("pas_a_pas", False)}, config)
     while "__interrupt__" in res:
         afficher(res["__interrupt__"][0].value, sortie / run_id)
         decision = demander(a.auto, decisions, a.differer)

@@ -38,18 +38,22 @@ Origine : `http://127.0.0.1:18741` (mode serveur Docker : hôtes de `MBSE_HOTES`
   Les réglages et les tests sont refusés pendant une analyse en cours.
 - `POST /api/uploads` : multipart `files` (répétable), `text` facultatif →
   `{upload_id,kind,names,text,scenario,requirements_count}`. Pas d’analyse déclenchée.
-- `POST /api/sessions` : `{text?,upload_id?,case_id?,provider?,max_corrections?:3,title?}`
+- `POST /api/sessions` : `{text?,upload_id?,case_id?,provider?,max_corrections?:3,title?,step_by_step?:false}`
   → HTTP 202 `{job_id,session_id:null}`. Démo : `provider:"faux"` exige un cas
   enregistré, par exemple `case_id:"drone_s2_provisoire"` ; pas de besoin personnalisé silencieusement ignoré.
+  `step_by_step:true` (génération pas à pas) : une première pause après l'agent SA (`stage:"sa"`), puis la
+  proposition complète (`stage:"final"`) ; seule la décision à l'étape `final` peut créer des fichiers.
 - `GET /api/jobs/{job_id}` → `{id,state:"queued"|"running"|"done"|"failed",
   session_id,steps:[string],error:null|{code,message}}`. Polling conseillé 750 ms.
 - `GET /api/sessions` → `{sessions:[{id,title,status,updated,scenario,requirement_count}]}`.
 - `GET /api/sessions/{id}` → `{id,title,status,revision,provider,
-  view:{en_pause,pause,etat,journal,fichiers,corrections,refus,max_corrections,consommation,llm},
-  model,anomalies,demo,artifacts:[{id,name,kind,url,size}],steps:[string]}`.
+  view:{en_pause,pause,etape,pas_a_pas,etat,journal,fichiers,corrections,refus,max_corrections,consommation,llm},
+  model,anomalies,demo,artifacts:[{id,name,kind,url,size}],steps:[string],
+  stage:"sa"|"final"|null,step_by_step}`. `stage` : étape de la pause (`null` hors pause).
 - `POST /api/sessions/{id}/decision` : `{verdict:"accord"|"refus",comment?:"",revision}`
   → HTTP 202 `{job_id,session_id}`. Refus : commentaire obligatoire. Révision obsolète,
-  double accord ou analyse occupée : HTTP 409. Accord explicite avant tout export.
+  double accord ou analyse occupée : HTTP 409. Accord explicite avant tout export. À l'étape `sa`, l'accord lance
+  l'agent Exigences (aucun fichier) et le refus relance l'agent SA seul.
 - `POST /api/sessions/{id}/resume` : `{revision}` → même enveloppe de job.
 - `GET /api/sessions/{id}/artifacts/{artifact_id}` : téléchargement réel autorisé.
   Modèle Capella fourni en ZIP complet, jamais comme `.aird` seul.

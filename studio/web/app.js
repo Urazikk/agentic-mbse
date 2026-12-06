@@ -321,6 +321,16 @@ const memoire = {
   },
 };
 
+/* Génération pas à pas (préférence de ce poste) : pause après l'agent SA, avant les exigences. */
+function pasAPas() {
+  return memoire.lire().pasAPas === true;
+}
+
+/* Analyse en pause à l'étape de l'analyse système (génération pas à pas) : l'accord lance l'agent Exigences. */
+function etapeSA(sess) {
+  return sess?.stage === 'sa';
+}
+
 function oublierJob(sid) {
   memoire.ecrire((v) => { if (v.jobs) delete v.jobs[sid]; });
 }
@@ -828,6 +838,7 @@ async function lancerExemple(casId, bouton) {
   occuper(bouton, 'Lancement…');
   const cas = casExemple().find((item) => item.id === casId);
   const corps = { case_id: casId, provider: 'faux', max_corrections: 3, title: cas?.label };
+  if (pasAPas()) corps.step_by_step = true;
   try {
     const r = await api.creer(corps);
     state.dernierEnvoi = corps;
@@ -1128,6 +1139,7 @@ function vueNouvelle() {
     const v = etatEnvoi(c);
     if (!v.ok) { annoncer(v.raison); return; }
     const corps = { provider: c.fournisseur, max_corrections: 3 };
+    if (pasAPas()) corps.step_by_step = true;
     if (c.source !== 'document') corps.text = c.texte.trim();
     if (c.source !== 'description' && c.upload?.upload_id) corps.upload_id = c.upload.upload_id;
     if (c.titre.trim()) corps.title = c.titre.trim();
@@ -1200,6 +1212,10 @@ function vueNouvelle() {
         h('h2', { class: 'legende', id: 'titre-contenu' }, 'Votre contenu'),
         champs),
       repliIA,
+      h('label', { class: 'case case-pas-a-pas', for: 'pas-a-pas' },
+        h('input', { type: 'checkbox', id: 'pas-a-pas', checked: pasAPas(), onchange: (e) => memoire.ecrire((v) => { v.pasAPas = e.target.checked; }) }),
+        h('span', null, h('strong', null, 'Génération pas à pas'),
+          h('span', { class: 'aide case-aide' }, 'L’IA s’arrête après l’analyse système (fonctions, échanges, capacités, chaînes) : vous la validez ou la faites corriger avant qu’elle ne rédige les exigences. Vaut aussi pour les exemples.'))),
       h('div', { class: 'envoi' }, h('div', { class: 'envoi-texte' }, aide, lienIA, erreur), bouton)),
     h('aside', { class: 'encart-exemple', 'aria-labelledby': 'encart-titre' },
       h('div', { class: 'encart-tete' },
@@ -1273,7 +1289,9 @@ function vuePreparation(jobId) {
     if (job.state === 'done') {
       const sid = prep.sessionId;
       state.creation = null;
-      notifier('La proposition est prête à être relue.', 'succes');
+      // pas à pas : le calcul s'arrête sur les contrôles de l'analyse système, avant l'agent Exigences
+      const sa = /analyse système/.test(libelleEtape(job.steps[job.steps.length - 1] || ''));
+      notifier(sa ? 'L’analyse système est prête à être relue (étape 1 sur 2).' : 'La proposition est prête à être relue.', 'succes');
       location.replace(sid ? `#/analyse/${enc(sid)}/proposition` : '#/');
       return false;
     }
@@ -1381,6 +1399,7 @@ function suivreSessionEnCalcul() {
 const TITRES_MOTIF = {
   capella: 'Vérification et ouverture de la copie dans Capella',
   accord: 'Création de la copie et des livrables',
+  'accord-sa': 'Rédaction des exigences sur l’analyse système validée',
   refus: 'Prise en compte de votre demande de correction',
   reprise: 'Reprise de l’analyse',
 };
@@ -1418,12 +1437,15 @@ function suivreJobSession(jobId, motif, nouveau = true) {
       state.analyse.onglet = 'livrables';
       const resultat = resultatCapella(sess.capella);
       notifier(resultat.libelle, resultat.ton === 'vert' ? 'succes' : 'ambre');
+    } else if (motif === 'accord-sa' && k === 'revue') {
+      state.analyse.onglet = 'proposition';
+      notifier('Analyse système validée : la proposition complète, exigences comprises, est prête à être relue.', 'succes');
     } else if (motif === 'accord' || k === 'termine' || k === 'incomplet') {
       state.analyse.onglet = 'livrables';
       notifier(artefacts(sess).length ? 'Les livrables sont disponibles.' : 'Le calcul est terminé.', 'succes');
     } else if (motif === 'refus' && k === 'revue') {
       state.analyse.onglet = 'proposition';
-      notifier('Une nouvelle révision de la proposition est prête à être relue.', 'succes');
+      notifier(etapeSA(sess) ? 'Une nouvelle analyse système est prête à être relue.' : 'Une nouvelle révision de la proposition est prête à être relue.', 'succes');
     }
     renderAnalyse();
     if (k === 'calcul') suivreSessionEnCalcul();
@@ -1573,7 +1595,7 @@ function ongletsAnalyse() {
   // Les onglets suivent le parcours : Décrire (la demande), Relire (la proposition), Exporter (les fichiers).
   const defs = [
     ['entrees', 'Décrire', 'Votre demande', !!m],
-    ['proposition', 'Relire', nbEx ? pluriel(nbEx, 'exigence', 'exigences') : (k === 'revue' ? 'À faire' : 'Proposition'), relue],
+    ['proposition', 'Relire', etapeSA(sess) ? 'Analyse système' : (nbEx ? pluriel(nbEx, 'exigence', 'exigences') : (k === 'revue' ? 'À faire' : 'Proposition')), relue],
     ['livrables', 'Exporter', nbArt ? pluriel(nbArt, 'fichier', 'fichiers') : 'Après accord', nbArt > 0],
   ];
   const liste = h('div', { class: 'etapes-analyse', role: 'tablist', 'aria-label': 'Étapes de l’analyse', onkeydown: (e) => {
@@ -1734,21 +1756,53 @@ function ongletProposition() {
     : h('p', { class: 'points-aucun' }, icone('check'), 'Les contrôles automatiques n’ont signalé aucun point. Votre relecture reste nécessaire.');
 
   const doc = h('div', { class: 'lecture-doc', id: 'lecture-doc' });
+  // pas à pas, étape de l'analyse système : fonctions et échanges à relire ; pas encore d'exigence à relire une à
+  // une (S3 : celles du modèle d'entrée restent montrées)
+  const grille = etapeSA(sess) && !exigences.length ? blocAnalyseSysteme(m, idx)
+    : h('div', { class: 'lecture-grille' }, panneauExigences(exigences, idx), doc);
   const wrap = h('div', { class: 'proposition' },
     orientationRelecture(sess, decidable),
-    syntheseProposition(m, anomalies),
+    syntheseProposition(m, anomalies, etapeSA(sess)),
     resume,
-    h('div', { class: 'lecture-grille' }, panneauExigences(exigences, idx), doc),
+    grille,
     ensembleProposition(m, idx));
   if (decidable) wrap.append(barreDecision(sess, anomalies));
   remplirLecture(doc);
   return wrap;
 }
 
+/* Pas à pas, étape de l'analyse système : fonctions (acteur qui les réalise, fonction mère) et échanges, ouverts
+   d'emblée ; le schéma par acteur reste dans « Voir le modèle ». */
+function blocAnalyseSysteme(m, idx) {
+  const fonctions = (m.fonctions || []).filter((f) => f && f.id != null);
+  const echanges = (m.echanges || []).filter((x) => x && x.id != null);
+  const liste = (items, rendu) => h('ul', { class: 'capacites', role: 'list' }, items.map(rendu));
+  return h('section', { class: 'ensemble', 'aria-labelledby': 'analyse-titre' },
+    h('div', { class: 'section-tete' },
+      h('h2', { id: 'analyse-titre', class: 'titre-section' }, 'Analyse système proposée'),
+      aideTerme('fonction')),
+    h('p', { class: 'aide' }, 'Vérifiez les fonctions, qui les réalise et les échanges entre elles. ',
+      h('button', { type: 'button', class: 'bouton bouton-discret', onclick: ouvrirModele }, icone('modele'), 'Voir le schéma')),
+    h('details', { class: 'accordeon', open: true },
+      h('summary', null, 'Fonctions', h('span', { class: 'compte' }, String(fonctions.length))),
+      liste(fonctions, (f) => h('li', null,
+        h('p', { class: 'fonction-nom' }, `${f.id} ${f.nom || ''}`.trim()),
+        h('p', { class: 'fonction-meta' }, [`réalisée par ${idx.nom(f.allouee_a || 'Systeme')}`,
+          f.parent ? `sous-fonction de ${idx.nom(f.parent)}` : null].filter(Boolean).join(' · '))))),
+    echanges.length ? h('details', { class: 'accordeon', open: echanges.length <= 15 },
+      h('summary', null, 'Échanges', h('span', { class: 'compte' }, String(echanges.length))),
+      liste(echanges, (x) => h('li', null,
+        h('p', { class: 'fonction-nom' }, String(x.nom || x.id)),
+        h('p', { class: 'fonction-meta' }, `${idx.nom(x.source_fct)} → ${idx.nom(x.cible_fct)}`)))) : null);
+}
+
 /* En tête de la relecture : ce que l'on attend de l'ingénieur, en une phrase. */
 function orientationRelecture(sess, decidable) {
   const k = cleStatut(sess);
-  const [titre, texteOrientation] = decidable
+  const [titre, texteOrientation] = decidable && etapeSA(sess)
+    ? ['Étape 1 sur 2 : vérifiez l’analyse système.',
+      'Génération pas à pas : voici les fonctions, les échanges, les capacités et les chaînes, avant que l’IA ne rédige les exigences. Si quelque chose ne va pas, demandez une correction ; sinon, validez pour lancer l’agent Exigences. Aucun fichier n’est créé à cette étape.']
+    : decidable
     ? ['Voici la proposition. Vérifiez-la, puis choisissez.',
       'Pour chaque exigence, regardez si les fonctions proposées y répondent bien. Si quelque chose ne va pas, demandez une correction ; sinon, approuvez pour créer les fichiers.']
     : k === 'termine' || k === 'incomplet'
@@ -1762,13 +1816,22 @@ function orientationRelecture(sess, decidable) {
 }
 
 /* Synthèse en quatre chiffres, chacun avec sa définition. */
-function syntheseProposition(m, anomalies) {
+function syntheseProposition(m, anomalies, sa = false) {
   const fonctions = (m.fonctions || []).filter((f) => f && f.id != null);
   const exigences = (m.exigences || []).filter((e) => e && e.id != null);
   const liens = (m.liens || []).filter((l) => l && l.exigence != null && l.fonction != null);
   const chiffre = (valeur, libelle, cle, alerte) => h('div', { class: `synthese-item${alerte ? ' synthese-alerte' : ''}` },
     h('dt', null, libelle, aideTerme(cle)),
     h('dd', null, String(valeur)));
+  if (sa) {   // pas à pas : analyse système seule, les exigences viendront après la validation
+    const n = (cle) => (m[cle] || []).filter((x) => x && x.id != null).length;
+    const [nx, nc, nch] = [n('echanges'), n('capacites'), n('chaines')];
+    return h('dl', { class: 'synthese', 'aria-label': 'Synthèse de l’analyse système' },
+      chiffre(fonctions.length, fonctions.length > 1 ? 'Fonctions' : 'Fonction', 'fonction'),
+      chiffre(nx, nx > 1 ? 'Échanges' : 'Échange', 'echange'),
+      chiffre(nc + nch, `Capacités et chaînes`, 'capacite'),
+      chiffre(anomalies.length, anomalies.length > 1 ? 'Points à examiner' : 'Point à examiner', 'point', anomalies.length > 0));
+  }
   return h('dl', { class: 'synthese', 'aria-label': 'Synthèse de la proposition' },
     chiffre(fonctions.length, fonctions.length > 1 ? 'Fonctions' : 'Fonction', 'fonction'),
     chiffre(exigences.length, exigences.length > 1 ? 'Exigences' : 'Exigence', 'exigence'),
@@ -1942,15 +2005,38 @@ function barreDecision(sess, anomalies) {
   const pause = sess.view?.pause;
   const messagePause = pause && typeof pause === 'object' ? (pause.message || pause.question) : null;
   const boutonCorr = h('button', { type: 'button', class: 'bouton bouton-secondaire', 'aria-haspopup': 'dialog', onclick: () => ouvrirCorrection(sess, boutonCorr) }, 'Demander une correction');
-  const boutonAccord = h('button', { type: 'button', class: 'bouton bouton-principal', 'aria-haspopup': 'dialog', onclick: () => ouvrirApprobation(sess, anomalies, boutonAccord) }, 'Approuver et créer les fichiers');
+  const sa = etapeSA(sess);
+  const boutonAccord = sa
+    ? h('button', { type: 'button', class: 'bouton bouton-principal', onclick: () => validerAnalyseSysteme(rev, boutonAccord) }, 'Valider l’analyse système')
+    : h('button', { type: 'button', class: 'bouton bouton-principal', 'aria-haspopup': 'dialog', onclick: () => ouvrirApprobation(sess, anomalies, boutonAccord) }, 'Approuver et créer les fichiers');
 
   return h('section', { class: 'decision', 'aria-labelledby': 'decision-titre' },
     h('div', { class: 'decision-ligne' },
       h('div', { class: 'decision-texte' },
-        h('h2', { id: 'decision-titre', class: 'decision-titre' }, 'Votre décision'),
+        h('h2', { id: 'decision-titre', class: 'decision-titre' }, sa ? 'Votre décision sur l’analyse système' : 'Votre décision'),
+        sa && h('p', { class: 'decision-message' }, 'Valider lance l’agent Exigences sur cette analyse système ; vous relirez ensuite la proposition complète avant la création des fichiers.'),
         h('p', { class: 'decision-meta' }, [libelleRevision(rev), anomalies.length ? pluriel(anomalies.length, 'point à examiner', 'points à examiner') : 'aucun point signalé'].filter(Boolean).join(' · ')),
         messagePause && h('p', { class: 'decision-message' }, texte(messagePause))),
       h('div', { class: 'decision-actions' }, boutonCorr, boutonAccord)));
+}
+
+/* Pas à pas : accord sur l'analyse système. Aucun fichier n'est créé (seule la validation finale le peut), d'où
+   l'absence de la fenêtre de confirmation de l'approbation. */
+async function validerAnalyseSysteme(rev, bouton) {
+  if (state.envoi) return;
+  state.envoi = true;
+  occuper(bouton, 'Envoi…');
+  try {
+    const r = await api.decision(state.sessionId, { verdict: 'accord', comment: '', revision: rev });
+    if (r?.job_id) suivreJobSession(String(r.job_id), 'accord-sa');
+    else rechargerAnalyse();
+  } catch (err) {
+    liberer(bouton);
+    if (err.status === 409) gererErreurMutation(err);
+    else notifier(err.message, 'erreur');
+  } finally {
+    state.envoi = false;
+  }
 }
 
 /* Demande de correction : commentaire obligatoire, envoyé comme refus de cette révision. */
@@ -1996,7 +2082,7 @@ function ouvrirCorrection(sess, declencheur) {
     h('div', { class: 'modale-tete' },
       h('h2', { id: 'correction-titre', class: 'modale-titre' }, 'Demander une correction'),
       h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer'))),
-    h('p', { class: 'muet' }, `Les agents prépareront une nouvelle révision en tenant compte de votre demande. Rien n’est exporté${rev != null ? ` ; la ${libelleRevision(rev).toLowerCase()} reste consultable` : ''}.`),
+    h('p', { class: 'muet' }, `${etapeSA(sess) ? 'L’agent SA préparera une nouvelle analyse système' : 'Les agents prépareront une nouvelle révision'} en tenant compte de votre demande. Rien n’est exporté${rev != null ? ` ; la ${libelleRevision(rev).toLowerCase()} reste consultable` : ''}.`),
     h('label', { class: 'etiquette', for: 'commentaire-correction' }, 'Que faut-il corriger ?'),
     zone,
     h('p', { class: 'aide', id: 'correction-aide' }, 'Nommez l’élément concerné et la modification souhaitée.'),

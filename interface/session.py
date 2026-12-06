@@ -43,6 +43,14 @@ def etape_lisible(noeud: str, maj: dict) -> str:
         n = len([a for a in maj.get("anomalies", []) if not a.get("preexistante")])
         suite = "correction automatique demandée" if "corrections" in maj else "proposition prête"
         return f"Contrôles SF3 : {accord(n, 'anomalie')}, {suite}" if n else "Contrôles SF3 : aucune anomalie"
+    if noeud == "controle_sa":   # génération pas à pas : contrôles de l'analyse système seule
+        n = len([a for a in maj.get("anomalies", []) if not a.get("preexistante")])
+        suite = "correction automatique demandée" if "corrections" in maj else "analyse système prête"
+        return (f"Contrôles SF3 de l'analyse système : {accord(n, 'anomalie')}, {suite}" if n
+                else "Contrôles SF3 de l'analyse système : aucune anomalie")
+    if noeud == "validation_sa":
+        return ("Analyse système validée par l'ingénieur" if maj.get("sa_validee")
+                else "Refus de l'analyse système transmis à l'agent SA")
     if noeud == "validation_humaine":
         return "Accord de l'ingénieur" if maj.get("statut") == "approuve" else "Refus transmis aux agents"
     if noeud == "export":
@@ -244,7 +252,7 @@ def avis_demonstration(run_id: str, sortie: pathlib.Path | None = None) -> str |
         pathlib.Path(meta["cas"]), json.loads(pathlib.Path(meta["cas"]).read_text(encoding="utf-8"))))
 
 
-ANOMALIES_SF3 = re.compile(r"^SF3 : (\d+) anomalie")
+ANOMALIES_SF3 = re.compile(r"^SF3(?: \(analyse système\))? : (\d+) anomalie")   # pas à pas : contrôle de la SA seule
 
 
 def corrections_automatiques(journal: list[str]) -> int:
@@ -611,8 +619,10 @@ def commande(message: str, llm: str = "faux", max_corrections: int = 3,
 
 def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_corrections: int = 3,
            sortie: pathlib.Path | None = None, en_place: bool = False,
-           suivi: Callable[[str], None] | None = None, au_depart: Callable[[str], None] | None = None) -> str:
+           suivi: Callable[[str], None] | None = None, au_depart: Callable[[str], None] | None = None,
+           pas_a_pas: bool = False) -> str:
     """Lance la chaîne jusqu'à la pause humaine (ou jusqu'à l'échec) et renvoie l'identifiant du run.
+    pas_a_pas : génération pas à pas, première pause après l'agent SA (analyse système à valider).
     nom_cas : nom d'un cas de cas/definitions, ou cas écrit dans le chat (enregistré avec le run).
     suivi : appelé avec une ligne lisible à la fin de chaque étape (affichage en direct).
     au_depart : appelé avec l'identifiant avant le travail des agents (l'interface le garde : si la page est
@@ -629,13 +639,13 @@ def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_correct
         chemin = DEFINITIONS / f"{nom_cas}.json"
     cas = json.loads(chemin.read_text(encoding="utf-8"))
     meta = {"cas": str(chemin), "llm": llm, "modele": modele, "en_place": bool(en_place and modele),
-            "max_corrections": max_corrections,
+            "max_corrections": max_corrections, "pas_a_pas": bool(pas_a_pas),
             "reponses": str(reponses_par_defaut(chemin, cas)), "origine": "interface"}   # format de run.py
     (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     g, cas, config = _graphe(meta, sortie, run_id)
     if au_depart:
         au_depart(run_id)
-    _derouler(g, {"cas": cas, "max_corrections": max_corrections}, config, suivi)
+    _derouler(g, {"cas": cas, "max_corrections": max_corrections, "pas_a_pas": bool(pas_a_pas)}, config, suivi)
     return run_id
 
 
@@ -680,6 +690,9 @@ def lire(run_id: str, sortie: pathlib.Path | None = None) -> dict:
     valeurs = instantane.values
     pauses = [i.value for t in instantane.tasks for i in t.interrupts]
     return {"en_pause": bool(pauses), "pause": pauses[0] if pauses else None,
+            # « sa » : génération pas à pas, analyse système à valider avant les exigences ; sinon « finale »
+            "etape": (pauses[0].get("etape") or "finale") if pauses else None,
+            "pas_a_pas": bool(valeurs.get("pas_a_pas")),
             "statut": valeurs.get("statut"), "etat": valeurs.get("etat"), "journal": valeurs.get("journal", []),
             "fichiers": valeurs.get("fichiers", []), "corrections": valeurs.get("corrections", 0),
             "refus": valeurs.get("refus", 0), "max_corrections": valeurs.get("max_corrections", 3),

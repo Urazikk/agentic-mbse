@@ -57,7 +57,7 @@ TERMINE = ("Ce run est terminé. Pour une nouvelle analyse, décrivez le systèm
            "« Nouvelle analyse » repart de zéro.")
 EN_COURS = ("Les agents travaillent encore sur cette analyse : votre message n'est pas pris en compte. Renvoyez-le "
             "quand la proposition sera affichée.")
-QUESTION_EN_PAUSE = ("La proposition attend votre décision : « ok » ou « Valider et exporter » pour l'exporter, ou "
+QUESTION_EN_PAUSE = ("La proposition attend votre décision : « ok » ou le bouton de validation pour l'accepter, ou "
                      "« Demander une correction » en disant ce qu'il faut changer. Rien n'a été relancé.")
 st.html(f"<style>{STYLE.read_text(encoding='utf-8')}</style>")
 # Textes anglais de la zone de saisie que Streamlit 1.64 ne permet pas de régler (info-bulle du trombone, zone de
@@ -257,14 +257,20 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
     if v["en_pause"]:
         etat, anomalies = v["pause"]["etat"], v["pause"]["anomalies"]
         auto, refus = session.corrections_automatiques(v["journal"]), v.get("refus", 0)
-        st.markdown(f"**Proposition à valider** ({session.accord(auto, 'correction')} "
-                    f"{'automatique' if auto < 2 else 'automatiques'}"
+        sa = v.get("etape") == "sa"   # génération pas à pas : analyse système seule, avant l'agent Exigences
+        st.markdown(f"**{'Analyse système à valider' if sa else 'Proposition à valider'}** "
+                    f"({session.accord(auto, 'correction')} {'automatique' if auto < 2 else 'automatiques'}"
                     + (f", {refus} à votre demande)" if refus else ")"))
+        if sa:
+            st.caption("Génération pas à pas, étape 1 sur 2 : fonctions, échanges, capacités et chaînes. Votre accord "
+                       "lance l'agent Exigences sur cette analyse système ; rien n'est écrit avant la validation "
+                       "finale.")
+        compteurs = [("Capacités", "capacites"), ("Fonctions", "fonctions"), ("Échanges", "echanges"),
+                     ("Chaînes", "chaines")] + ([] if sa else [("Exigences", "exigences"),
+                                                               ("Contraintes", "contraintes")])
         with st.container(key=f"chiffres-{cle_bulle}"):   # clé : mise en page téléphone (style.css)
-            cols = st.columns(6)
-            for col, (titre, cle) in zip(cols, [("Capacités", "capacites"), ("Fonctions", "fonctions"),
-                                                 ("Échanges", "echanges"), ("Chaînes", "chaines"),
-                                                 ("Exigences", "exigences"), ("Contraintes", "contraintes")]):
+            cols = st.columns(len(compteurs))
+            for col, (titre, cle) in zip(cols, compteurs):
                 col.metric(titre, len(etat.get(cle, [])))
         if not detail and not st.toggle("Afficher le détail de cette proposition", key=f"voir-{cle_bulle}"):
             return
@@ -285,6 +291,8 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
         else:
             st.success("Aucune anomalie SF3")
         tables = session.tableaux(etat)
+        if sa:   # exigences pas encore produites (S3 : celles du modèle d'entrée restent montrées)
+            tables = {nom: lignes for nom, lignes in tables.items() if lignes}
         onglets = st.tabs(["Schéma", *tables])
         with onglets[0]:
             afficher_schema(etat, cle_bulle)
@@ -364,8 +372,9 @@ def lancer(cas, texte: str, modele: str | None = None) -> None:
     déposé est déjà une copie de travail dans sorties/, l'export en écrit une autre copie)."""
     avant = st.session_state.get("run_id")
     executer(lambda suivi: session.lancer(cas, llm, modele or chemin_modele, max_corr,
-                                          en_place=en_place and not modele, suivi=suivi, au_depart=noter_run),
-             "Agents SA et Exigences, contrôles SF3...")
+                                          en_place=en_place and not modele, suivi=suivi, au_depart=noter_run,
+                                          pas_a_pas=pas_a_pas),
+             "Agent SA, contrôles SF3..." if pas_a_pas else "Agents SA et Exigences, contrôles SF3...")
     if st.session_state.get("run_id") != avant and session.etat_run(st.session_state.run_id) != "interrompu":
         # faux LLM qui rejoue un autre sujet (IFE pour un projet déposé...) : dit clairement, avec la proposition
         if avis := session.avis_demonstration(st.session_state.run_id):
@@ -600,6 +609,13 @@ with st.sidebar:
         st.caption(":material/warning: Avant de valider : enregistrez et fermez ce projet dans Capella.")
     chemin_modele = projet.strip() or session.MODELES[modele]
     max_corr = int(st.number_input("Tours de correction automatique", 0, 5, 3, key="max_corr"))
+    pas_a_pas = st.toggle(
+        "Génération pas à pas", value=session.preference("pas_a_pas"), key="pas_a_pas",
+        help="L'IA s'arrête après l'analyse système (fonctions, échanges, capacités, chaînes) : vous la validez ou la "
+             "corrigez avant que l'agent Exigences ne travaille dessus. La validation finale reste obligatoire "
+             "avant l'export. Vaut pour les prochaines analyses.")
+    if pas_a_pas != session.preference("pas_a_pas"):   # gardé d'un lancement à l'autre
+        session.regler_preference("pas_a_pas", pas_a_pas)
     if session.preference("suppression_sans_confirmation") and st.button(
             "Redemander confirmation avant de supprimer", key="reactiver_confirmation", icon=":material/undo:",
             help="Vous aviez coché « Ne plus afficher ce message » : la corbeille de l'historique supprime "
@@ -620,39 +636,53 @@ with st.sidebar:
 
 
 def repondre(run_id: str, verdict: str, commentaire: str) -> None:
-    """Décision de l'ingénieur, qu'elle vienne du chat ou des boutons : accord (export) ou refus commenté."""
+    """Décision de l'ingénieur, qu'elle vienne du chat ou des boutons : accord (export) ou refus commenté.
+    Génération pas à pas : un accord sur l'analyse système lance l'agent Exigences, il n'exporte rien."""
+    sa = session.lire(run_id).get("etape") == "sa"
+    if verdict == "accord" and sa:
+        executer(lambda suivi: session.decider(run_id, "accord", commentaire, suivi=suivi),
+                 "Agent Exigences, contrôles SF3...")
+        v = session.lire(run_id)
+        dire("assistant", "Analyse système validée ; voici la proposition complète, exigences comprises. Elle "
+             "attend votre validation finale avant tout export." if v["en_pause"] else "", run_id)
+        return
     if verdict == "accord":
         executer(lambda suivi: session.decider(run_id, "accord", commentaire, suivi=suivi), "Export...")
         dire("assistant", run_id=run_id)
         return
     executer(lambda suivi: session.decider(run_id, "refus", commentaire, suivi=suivi),
-             "Correction par les agents...")
+             "Correction par l'agent SA..." if sa else "Correction par les agents...")
     v = session.lire(run_id)
     if v["en_pause"]:
         reste = v["max_corrections"] - v["refus"]
         avis = {0: " C'était la dernière demande de correction possible : un nouveau refus arrêtera le run.",
                 1: " Il reste une demande de correction possible."}.get(reste, "")
-        dire("assistant", "Correction prise en compte ; voici la nouvelle proposition." + avis, run_id)
+        suite = ("la nouvelle analyse système" if v.get("etape") == "sa" else "la nouvelle proposition")
+        dire("assistant", f"Correction prise en compte ; voici {suite}." + avis, run_id)
     else:
         dire("assistant", "Le nombre maximal de demandes de correction est atteint : rien n'a été écrit. "
              "Relancez une analyse avec vos précisions." if v["statut"] == "refuse" else "", run_id)
 
 
-def boutons_decision(run_id: str, i: int) -> tuple[str, str] | None:
+def boutons_decision(run_id: str, i: int, etape: str | None = "finale") -> tuple[str, str] | None:
     """Boutons sous la proposition en pause ; renvoie (verdict, commentaire) si l'ingénieur a décidé.
-    Les clés portent le run et la position de la bulle : uniques et stables d'une exécution à l'autre."""
+    Les clés portent le run et la position de la bulle : uniques et stables d'une exécution à l'autre.
+    etape « sa » (génération pas à pas) : l'accord lance l'agent Exigences au lieu d'exporter."""
     suffixe = f"{run_id}-{i}"
     ouvert = f"corriger-ouvert-{suffixe}"
+    sa = etape == "sa"
+    libelle = "Valider l'analyse système" if sa else "Valider et exporter"
     with st.container(key=f"decision-{suffixe}"):
         gauche, droite = st.columns(2)
-        valider = gauche.button("Valider et exporter", key=f"valider-{suffixe}", type="primary",
+        valider = gauche.button(libelle, key=f"valider-{suffixe}", type="primary",
                                 icon=":material/check:", width="stretch")
         droite.button("Demander une correction", key=f"corriger-{suffixe}", icon=":material/edit:",
                       width="stretch", on_click=lambda: st.session_state.update({ouvert: True}))
-        st.caption("Rien n'est écrit dans le modèle sans votre accord. Le chat reste possible : **ok**, "
+        st.caption(("Votre accord lance l'agent Exigences sur cette analyse système. " if sa else "")
+                   + "Rien n'est écrit dans le modèle sans votre accord. Le chat reste possible : **ok**, "
                    "ou ce qu'il faut corriger.")
         if valider:
-            return "accord", "Valider et exporter"
+            return "accord", libelle
         if st.session_state.get(ouvert):
             commentaire = st.text_area("Ce qu'il faut corriger", key=f"commentaire-{suffixe}",
                                        placeholder="Par exemple : ajouter une fonction de retour au point de départ.")
@@ -750,7 +780,7 @@ for i, m in enumerate(messages):
             if conso := session.ligne_consommation(m["vue"]):
                 st.caption(conso)
             if i == dernier and m["vue"]["en_pause"] and not agents_ailleurs:
-                decision = boutons_decision(run_courant, i)
+                decision = boutons_decision(run_courant, i, m["vue"].get("etape"))
 
 # Commande « / » (/aide, /sa, /exigences, /documentaire) : traitée avant tout le reste, sans lancer le graphe ; jamais
 # une analyse ni une décision, même pendant une pause (la proposition attend toujours la réponse de l'ingénieur)

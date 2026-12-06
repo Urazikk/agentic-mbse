@@ -397,3 +397,25 @@ def test_capella_workspace_lock_and_artifact_path_escape(service, monkeypatch, t
     with pytest.raises(APIError) as escaped:
         service.artifact(identifier, "untrusted")
     assert escaped.value.code == "invalid_path"
+
+
+def test_generation_pas_a_pas_dans_la_v2(service):
+    """step_by_step : pause sur l'analyse système (stage « sa »), puis proposition complète (stage « final ») ; seule
+    la décision finale crée des fichiers."""
+    with pytest.raises(APIError) as refus:
+        service.create_session({"provider": "faux", "case_id": "drone_s2_provisoire", "step_by_step": "oui"})
+    assert refus.value.code == "invalid_step_by_step"
+    identifier = done(service, service.create_session({"provider": "faux", "case_id": "drone_s2_provisoire",
+                                                       "step_by_step": True}))
+    sa = service.detail(identifier)
+    assert sa["status"] == "awaiting_review" and sa["stage"] == "sa" and sa["step_by_step"]
+    assert sa["model"]["fonctions"] and not sa["model"]["exigences"] and sa["artifacts"] == []
+    done(service, service.decide(identifier, {"verdict": "accord", "revision": sa["revision"]}))
+    final = service.detail(identifier)
+    assert final["status"] == "awaiting_review" and final["stage"] == "final" and final["model"]["exigences"]
+    assert not (service.runs / identifier / "etat_approuve.json").exists()
+    done(service, service.decide(identifier, {"verdict": "accord", "revision": final["revision"]}))
+    fin = service.detail(identifier)
+    assert fin["status"] == "exported" and fin["stage"] is None
+    sans = service.detail(demo(service))
+    assert sans["stage"] == "final" and not sans["step_by_step"]
