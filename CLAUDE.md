@@ -254,8 +254,11 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `FONCTION_ORPHELINE` qu'une exigence pourra lever ; exigences de départ = celles du modèle d'entrée S3 ou aucune) et
   de `validation_sa` (interrupt `etape: "sa"`) avant l'agent Exigences ; accord = l'agent Exigences tourne, sur un
   nouveau cycle de corrections, avec la dernière demande de l'ingénieur ; refus = agent SA seul (même borne de refus) ;
-  un refus de la proposition finale ramène à la validation de la SA ; correction automatique d'une SA déjà validée
-  signalée au journal ; seule la validation finale (`etape: "finale"`) peut exporter. Sans l'option : graphe
+  un refus de la proposition finale ramène à la validation de la SA ; une fois la SA validée, ses anomalies de
+  traçabilité ne relancent plus l'agent SA (06/12, relecture de Simon sur la PR #64 : une anomalie acceptée à l'étape
+  SA revenait au contrôle final et l'agent SA changeait la SA validée) : marquées `sa_validee`, montrées à la
+  validation finale ; seul un défaut de structure la fait encore corriger (signalé au journal) ; seule la
+  validation finale (`etape: "finale"`) peut exporter. Sans l'option : graphe
   inchangé. `run.py --pas-a-pas` (gardé pour `--reprendre`), V1 « Génération pas à pas » (barre latérale,
   préférence), V2 case de « Nouvelle analyse » (`step_by_step`, `stage` « sa »/« final » dans le détail, écran de
   l'analyse système avec fonctions et échanges, bouton « Valider l'analyse système » sans fenêtre de confirmation) ;
@@ -456,7 +459,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   Guide d'utilisation (04/12) : `docs/guide_utilisation/guide_utilisation.pdf` (10 pages A4, généré par Chrome depuis
   le `.html`, captures du paquet poste) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
   captures, source `docs/videos/guide_source/`, storyboard `docs/videos/storyboard.md`).
-- Tests : `python -m pytest tests -q` (634 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (635 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

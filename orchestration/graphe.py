@@ -53,8 +53,10 @@ agent_responsable = noeuds.agent_responsable   # nom historique, utilisé par le
 
 def apres_controle(etat: EtatGraphe) -> str:
     # les défauts préexistants de traçabilité du modèle d'entrée (S3) sont montrés à l'ingénieur, pas corrigés en
-    # boucle ; un défaut de structure l'est toujours (il ne peut pas être écrit dans Capella)
-    anomalies = [a for a in etat.get("anomalies", []) if not a.get("preexistante") or a["niveau"] == "structure"]
+    # boucle ; un défaut de structure l'est toujours (il ne peut pas être écrit dans Capella). Pas à pas : de même pour
+    # les défauts de traçabilité d'une analyse système déjà validée (marqués sa_validee par le contrôle)
+    anomalies = [a for a in etat.get("anomalies", [])
+                 if (not a.get("preexistante") and not a.get("sa_validee")) or a["niveau"] == "structure"]
     if not anomalies:
         return "validation_humaine"
     if etat["corrections"] <= etat.get("plafond", etat["max_corrections"]):
