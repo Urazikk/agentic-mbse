@@ -151,11 +151,15 @@ liées à l'exigence choisie sont mises en évidence. L'onglet <b>Liste</b> donn
   <li><b>Approuver et créer les fichiers</b> : une fenêtre récapitule ce qui va être créé. Cocher
   « J'ai relu cette révision... » puis confirmer. Sans cette case, rien n'est créé.</li>
 </ul>
-<figure><img src="captures/06b_approuver_coche.jpg" alt="Fenêtre d'approbation"><figcaption>L'accord explicite : la version approuvée est celle affichée, sur une copie.</figcaption></figure>
+<figure class="petit"><img src="captures/06b_approuver_coche.jpg" alt="Fenêtre d'approbation"><figcaption>L'accord explicite : la version approuvée est celle affichée, sur une copie.</figcaption></figure>
 
 <h3><span class="num">6</span>Récupérer les livrables</h3>
-<p><b>Aperçu</b> ouvre la spécification en page lisible avant de télécharger le Word ; un clic sur une vue l'agrandit.</p>
-<figure><img src="captures/07_livrables.jpg" alt="Livrables"><figcaption>Modèle Capella (ZIP), spécification Word avec son bouton « Aperçu », vues du modèle (architecture SA et une par chaîne, agrandies au clic), puis « Fichiers avancés » (Markdown, état JSON).</figcaption></figure>
+<ul>
+  <li><b>Aperçu</b> ouvre la spécification en page lisible, avant de télécharger le Word.</li>
+  <li>Un clic sur une vue l'ouvre en grand. Sur une grande vue, un clic dans l'image l'affiche en <b>taille réelle</b>
+  (noms d'échanges lisibles, défilement) ; un autre clic la rajuste à la fenêtre. Chaque vue se télécharge en PNG ou SVG.</li>
+</ul>
+<figure class="petit"><img src="captures/07_livrables.jpg" alt="Livrables"><figcaption>Modèle Capella (ZIP), spécification Word avec son bouton « Aperçu », vues du modèle (architecture SA et une par chaîne), puis « Fichiers avancés » (Markdown, état JSON).</figcaption></figure>
 </section>
 
 <section>
@@ -169,8 +173,12 @@ liées à l'exigence choisie sont mises en évidence. L'onglet <b>Liste</b> donn
   current version</b>, puis ouvrir le fichier <code>.aird</code>.</li>
 </ol>
 <p>L'analyse système apparaît dans la couche <b>System Analysis</b> : capacités, fonctions et leur décomposition,
-échanges, chaînes fonctionnelles, exigences reliées à leur fonction source. Avec l'installeur Windows, le bouton
+échanges, chaînes fonctionnelles, exigences reliées à leur fonction source. Deux diagrammes créés par l'outil
+l'accompagnent : <b>[SAB] Architecture SA (Agentic MBSE)</b>, sous System Analysis &gt; Structure, et <b>[SDFB]
+Fonctions et échanges (Agentic MBSE)</b>, sous Root System Function. Avec l'installeur Windows, le bouton
 <b>Vérifier et ouvrir dans Capella</b> fait l'import et la validation automatiquement.</p>
+<div class="note">Diagrammes : avec le thème sombre de Capella, certains libellés vert foncé sont peu lisibles ;
+le thème clair est recommandé. Vous pouvez déplacer les éléments et enregistrer comme dans tout diagramme.</div>
 <div class="info">L'exemple S3 ne produit pas de fichier Capella : il complète le modèle officiel « In-Flight
 Entertainment », qui n'est pas fourni avec l'application. Ses autres livrables sont produits normalement.</div>
 
@@ -224,15 +232,16 @@ l'une après l'autre. Capella n'est pas sur le serveur : le modèle se télécha
 Aucun Git, Python ni registre d'images : l'image est dans le paquet.</p>
 <pre>unzip Atelier-MBSE-Serveur-Docker-linux-amd64.zip && cd atelier-mbse-serveur-docker
 sha256sum -c SHA256SUMS.txt          # vérifier le paquet
-./demarrer-serveur.sh                # 1er lancement : crée mbse.env depuis le modèle
-nano mbse.env                        # adapter (tableau ci-dessous)
+./demarrer-serveur.sh                # 1er lancement : crée mbse.env et s'arrête (identifiants à saisir)
+nano mbse.env                        # adapter (tableau ci-dessous), identifiants obligatoires
 ./demarrer-serveur.sh                # relancer avec les réglages
 python3 smoke_serveur.py --utilisateur ... --mot-de-passe ...   # vérifier</pre>
 
 <table>
   <tr><th>Réglage (<code>mbse.env</code>)</th><th>Rôle</th></tr>
   <tr><td><code>MBSE_HOTES</code></td><td>Nom et port sous lesquels les ingénieurs joignent le serveur (<code>mbse.intranet:8080</code>). Tout autre nom est refusé.</td></tr>
-  <tr><td><code>MBSE_UTILISATEUR</code>, <code>MBSE_MOT_DE_PASSE</code></td><td>Identifiants demandés par le navigateur. Facultatifs si un proxy ou le SSO protège l'accès.</td></tr>
+  <tr><td><code>MBSE_UTILISATEUR</code>, <code>MBSE_MOT_DE_PASSE</code></td><td>Identifiants demandés par le navigateur. <b>Obligatoires</b> : sans eux, le serveur refuse de démarrer.</td></tr>
+  <tr><td><code>MBSE_AUTH_AMONT</code></td><td><code>1</code> seulement si un proxy ou le SSO de l'entreprise contrôle déjà l'accès : démarrage sans identifiants.</td></tr>
   <tr><td><code>MBSE_LLM_URL</code>, <code>MBSE_LLM_MODELE</code></td><td>LLM interne compatible OpenAI (<code>https://llm.intranet/v1</code>) et nom du modèle. Vide : exemples seulement.</td></tr>
   <tr><td><code>MBSE_LLM_CLE</code> ou <code>MBSE_LLM_CLE_FICHIER</code></td><td>Clé de ce LLM, facultative ; jamais affichée ni écrite dans les données.</td></tr>
   <tr><td><code>MBSE_REGLAGES_VERROUILLES</code></td><td><code>1</code> par défaut : seuls les exemples et le LLM interne sont proposés.</td></tr>
@@ -240,6 +249,8 @@ python3 smoke_serveur.py --utilisateur ... --mot-de-passe ...   # vérifier</pre
 <p>Vérifier le LLM dans <b>Réglages &gt; Tester la connexion</b>. Arrêter : <code>./arreter-serveur.sh</code>.
 Mettre à jour : extraire le nouveau paquet, y recopier <code>mbse.env</code>, relancer. Sauvegarder : le volume Docker
 <code>atelier-mbse-serveur-data</code> contient toutes les analyses. Détails : <code>LISEZMOI.md</code> du paquet.</p>
+<div class="note">Le conteneur sert du HTTP simple : HTTPS, proxy et SSO sont fournis par l'hébergeur. Sans HTTPS
+devant le serveur, le mot de passe circule en clair sur le réseau.</div>
 <div class="info">Conteneur durci : sans droits root, système de fichiers en lecture seule, aucune capacité Linux.
 Certificat interne pour le HTTPS du LLM : voir <code>LISEZMOI.md</code> (fichier <code>compose.override.yaml</code>).</div>
 </section>
@@ -257,6 +268,8 @@ Certificat interne pour le HTTPS du LLM : voir <code>LISEZMOI.md</code> (fichier
   <tr><td>Web app : « Nom d'hôte non autorisé »</td><td>L'administrateur ajoute ce nom dans <code>MBSE_HOTES</code>.</td></tr>
   <tr><td>« Tester la connexion » échoue</td><td>Vérifier la clé (PC) ou l'URL, le modèle et le certificat du LLM interne (serveur).</td></tr>
   <tr><td>Des « points à examiner » restent signalés</td><td>Les lire : demander une correction, ou approuver en connaissance de cause (ils sont repris dans la spécification).</td></tr>
+  <tr><td>Capella : « Wrong model version detected »</td><td>Attendu en Capella 7.0.1 : clic droit sur le projet, Migration &gt; Migrate Project toward current version, puis ouvrir le <code>.aird</code>.</td></tr>
+  <tr><td>Serveur : « Mode serveur sans identifiants »</td><td>Renseigner <code>MBSE_UTILISATEUR</code> et <code>MBSE_MOT_DE_PASSE</code> dans <code>mbse.env</code> (ou <code>MBSE_AUTH_AMONT=1</code> derrière un proxy ou un SSO), puis relancer.</td></tr>
   <tr><td>Capella refuse l'import : projet déjà présent</td><td>Supprimer l'ancien projet du même nom dans Capella (sans effacer le disque) ou importer dans un autre workspace.</td></tr>
   <tr><td>L'exemple S3 n'a pas de fichier Capella</td><td>Normal : le modèle d'origine n'est pas fourni (page 6).</td></tr>
 </table>

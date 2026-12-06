@@ -457,7 +457,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   sur les guides : `studio/__init__.py`, lanceurs Windows et macOS, `.iss` ; release `v2.3.0-preview.1` citée par les
   guides, pas encore publiée). 05/12 : image reconstruite derrière le proxy TLS (`--secret id=ca`), smoke serveur OK.
   Guide d'utilisation (04/12) : `docs/guide_utilisation/guide_utilisation.pdf` (10 pages A4, généré par Chrome depuis
-  le `.html`, captures du paquet poste) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
+  le `.html`, captures du paquet poste ; 05/12 : vue en taille réelle, diagrammes natifs [SAB]/[SDFB] dans Capella avec la réserve
+  du thème sombre, identifiants serveur obligatoires et `MBSE_AUTH_AMONT`, dépannage migration 7.0.1) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
   captures, source `docs/videos/guide_source/`, storyboard `docs/videos/storyboard.md`).
 - Tests : `python -m pytest tests -q` (635 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
