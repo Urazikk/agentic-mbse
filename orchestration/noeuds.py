@@ -280,15 +280,27 @@ def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
     # un défaut préexistant de traçabilité est montré à l'ingénieur sans boucle ; un défaut de structure, lui, ne
     # peut pas être écrit dans Capella : il est à corriger même s'il vient du modèle d'entrée
     nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja or a.niveau == "structure"])
+    # pas à pas, analyse système validée : ses anomalies de traçabilité ont été vues par l'ingénieur à l'étape de la
+    # SA ; elles lui sont remontrées à la validation finale, sans relancer l'agent SA (qui changerait la SA validée ;
+    # relecture de Simon, PR #64). Un défaut de structure, lui, reste corrigé : il ne peut pas être écrit dans Capella.
+    acceptees: set[tuple[str, str]] = set()
+    if etat.get("pas_a_pas") and etat.get("sa_validee") and not sa_seule:
+        acceptees = {(a.code, a.element) for a in nouvelles.anomalies
+                     if a.niveau != "structure" and agent_responsable(asdict(a)) == "agent_sa"}
+        nouvelles = Rapport([a for a in nouvelles.anomalies if (a.code, a.element) not in acceptees])
     retour = nouvelles.pour_agent()
     if retour and etat.get("demande"):   # sinon la correction automatique ferait oublier la demande de l'ingénieur
         retour += f"\n\nRappel de la demande de l'ingénieur, toujours à respecter : {etat['demande']}"
     maj: dict[str, Any] = {
-        "anomalies": [asdict(a) | {"preexistante": (a.code, a.element) in deja} for a in rapport.anomalies],
+        "anomalies": [asdict(a) | {"preexistante": (a.code, a.element) in deja}
+                      | ({"sa_validee": True} if (a.code, a.element) in acceptees else {}) for a in rapport.anomalies],
         "retour": retour,
         "journal": [f"SF3{' (analyse système)' if sa_seule else ''} : {len(nouvelles.anomalies)} anomalie(s)"
                     + (" dont bloquantes" if nouvelles.bloquant else "")
-                    + (f", {len(rapport.anomalies) - len(nouvelles.anomalies)} préexistante(s)" if deja else "")]
+                    + (f", {len(rapport.anomalies) - len(nouvelles.anomalies) - len(acceptees)} préexistante(s)"
+                       if deja else "")
+                    + (f", {len(acceptees)} de l'analyse système validée, laissée(s) à l'ingénieur" if acceptees
+                       else "")]
                    + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else []),
         "reparations": compter(reparations)}
     if srd is not None:

@@ -94,6 +94,27 @@ def test_refus_final_ramene_a_la_validation_de_la_sa(tmp_path):
     assert reprendre(g, "accord")["statut"] == "exporte"
 
 
+
+def test_sa_validee_n_est_plus_corrigee_automatiquement(tmp_path):
+    """Relecture de Simon (PR #64) : une anomalie de traçabilité de la SA, acceptée à l'étape de la SA, revenait au
+    contrôle final et relançait l'agent SA, qui changeait la SA validée. Elle est désormais remontrée à la
+    validation finale, sans nouvel appel à l'agent SA ; les anomalies d'exigences restent corrigées."""
+    sa_vide = json.loads(SA_OK)
+    sa_vide["capacites"][1]["fonctions"] = []           # CAP-002 vide : traçabilité, que l'agent SA ne corrige pas
+    exig_orpheline = json.dumps(DRONE["EXIGENCES"][0])  # REQ-005 orpheline : corrigée par l'agent Exigences
+    llm = FauxLLM(reponses={"SA": [json.dumps(sa_vide)], "EXIGENCES": [exig_orpheline, EXIG_OK]})
+    g, res = lancer(llm, tmp_path, max_corrections=1)
+    assert pause(res)["etape"] == "sa" and [a["code"] for a in pause(res)["anomalies"]] == ["CAPACITE_VIDE"]
+    appels_sa = len(appels(llm, "SA"))
+    res = reprendre(g, "accord", "CAP-002 vide accepté")
+    p = pause(res)
+    assert p["etape"] == "finale" and len(appels(llm, "SA")) == appels_sa   # SA validée inchangée
+    assert len(appels(llm, "EXIGENCES")) == 2                               # REQ-005 corrigée
+    assert [(a["code"], a.get("sa_validee")) for a in p["anomalies"]] == [("CAPACITE_VIDE", True)]
+    assert not any("déjà validée" in ligne for ligne in res["journal"])
+    assert "SF3 : 0 anomalie(s), 1 de l'analyse système validée, laissée(s) à l'ingénieur" in res["journal"]
+    assert reprendre(g, "accord")["statut"] == "exporte"   # l'ingénieur tranche, comme pour toute traçabilité
+
 def test_refus_de_la_sa_au_dela_de_la_borne(tmp_path):
     llm = FauxLLM(reponses={"SA": [SA_OK], "EXIGENCES": [EXIG_OK]})
     g, _ = lancer(llm, tmp_path, max_corrections=1)

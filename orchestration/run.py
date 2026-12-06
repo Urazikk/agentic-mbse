@@ -44,7 +44,8 @@ def afficher(pause: dict, dossier: pathlib.Path | None = None) -> None:
           + ("" if sa else f", {len(e['exigences'])} exigences, {len(e['liens'])} liens"))
     for a in pause["anomalies"]:
         print(f"  [{a['code']}] {a['element']} : {a['message']}"
-              + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else ""))
+              + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else "")
+              + (" (analyse système validée : pas corrigée automatiquement)" if a.get("sa_validee") else ""))
     if dossier is not None:
         dossier.mkdir(parents=True, exist_ok=True)
         anomalies = [f"- [{a['code']}] {a['element']} : {a['message']}" for a in pause["anomalies"]]
