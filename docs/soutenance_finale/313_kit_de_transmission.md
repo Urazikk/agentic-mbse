@@ -58,7 +58,7 @@ Mesures : `benchmark/graphe.py`, résultats dans `docs/benchmark_2026-10-06/` et
 - La SA générée seule reste éloignée d'une SA d'expert (F1 fonctions 0,58 sur AIDA S2) : la relecture est
   indispensable. Les liens exigence-fonction sont bons quand la SA est donnée (F1 0,92).
 - Avec gemini-lite, l'acceptation par Capella n'est mesurée que sur 2 analyses AIDA S2 (1 refusée puis corrigée).
-- Diagrammes Capella natifs désactivés (contraste en thème sombre) ; schémas livrés en images.
+- Diagrammes Capella natifs activés dans la V2 seulement, peu lisibles en thème sombre ; schémas aussi livrés en images.
 - En S3, les modifications d'éléments importés sont signalées et jamais appliquées.
 - Import automatique dans Capella : Windows et Mac ARM ; pas dans Docker (zip à importer à la main).
 - Paquets de l'application non signés ni notariés ; installation par un tiers non chronométrée.
@@ -86,8 +86,8 @@ retouche de prompt se mesure sur 5 runs avec un témoin, sinon les chiffres ne v
 1. Faire installer l'application par une personne extérieure, chronométrée (critère 4).
 2. Remesurer l'acceptation par Capella avec le LLM par défaut sur 5 runs AIDA S2.
 3. Fixer avec un expert Thales un seuil de qualité de la SA, puis améliorer l'agent SA en mesurant chaque essai.
-4. Signer l'EXE, notariser le DMG ; publier la version (tag) une fois validée.
-5. Rendre les libellés des diagrammes natifs lisibles dans les deux thèmes, refaire D1 à D8, puis les activer.
+4. Signer l'EXE, notariser le DMG ; publier une version avec la génération pas à pas (la `v2.3.0-preview.1` du 05/12 ne l'a pas).
+5. Rendre les libellés des diagrammes natifs lisibles dans les deux thèmes, refaire D1 à D8, puis les activer aussi dans la V1.
 6. Web app multi-utilisateurs (historique par utilisateur, authentification de l'entreprise).
 7. Autoriser en S3 les modifications voulues d'éléments importés.
 

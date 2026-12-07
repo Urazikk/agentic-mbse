@@ -454,8 +454,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `docker/smoke_serveur.py` ; guide `docker/LISEZMOI-serveur.md`) ; `studio-docker.yml` produit et vérifie les deux
   paquets. Essai local du 04/12 : paquets extraits installés depuis zéro, smoke poste de Hugo et smoke serveur OK.
   Tests : `tests/test_studio_serveur.py`, `tests/test_studio_docker.py`. Version V2 `2.3.0-preview` (05/12, alignée
-  sur les guides : `studio/__init__.py`, lanceurs Windows et macOS, `.iss` ; release `v2.3.0-preview.1` citée par les
-  guides, pas encore publiée). 05/12 : image reconstruite derrière le proxy TLS (`--secret id=ca`), smoke serveur OK.
+  sur les guides : `studio/__init__.py`, lanceurs Windows et macOS, `.iss` ; release `v2.3.0-preview.1` publiée le 05/12
+  par Oscar, avant la génération pas à pas : installeur Windows et deux paquets Docker). 05/12 : image reconstruite derrière le proxy TLS (`--secret id=ca`), smoke serveur OK.
   Guide d'utilisation (04/12) : `docs/guide_utilisation/guide_utilisation.pdf` (10 pages A4, généré par Chrome depuis
   le `.html`, captures du paquet poste ; 05/12 : vue en taille réelle, diagrammes natifs [SAB]/[SDFB] dans Capella avec la réserve
   du thème sombre, identifiants serveur obligatoires et `MBSE_AUTH_AMONT`, dépannage migration 7.0.1) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
@@ -464,8 +464,8 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)
-Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Avant : publier la release `v2.3.0-preview.1` citée par `V2/README.md`, `docker/README.md` et le guide d'utilisation
-(paquets Docker poste et serveur produits par `studio-docker.yml`, installeur Windows par `studio-distribution.yml`),
+Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Fait le 07/12 : release `v2.3.0-preview.1`
+publiée, guide, vidéo et paquets (SwissTransfer, jusqu'au 22/12) envoyés au professeur. Reste :
 régénérer les PDF avec le numéro de projet (`construire_pdf.py --projet ... --date ...`), essayer les lanceurs Docker
 sur un vrai Windows (critère 4 par un tiers). Retours du tuteur (rapport d'usage, questionnaire) attendus avant le
 07/12. Soutenance : mettre en valeur ce que l'équipe a construit, sans répéter les chiffres (jury du 04/11).

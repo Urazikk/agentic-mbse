@@ -31,10 +31,10 @@ capellambse ; Capella la valide en ligne de commande ; l'agent documentaire réd
 | Qualification S1, S2, S3 ; documents PDF, Word, projet Capella | SF1 | implémenté et intégré |
 | Agents SA et Exigences | SF2 | implémenté et intégré |
 | Réparation de forme, contrôles niveaux 1 et 2 | SF3 | implémenté et intégré |
-| Validation humaine, refus commenté, reprise | SF4 | implémenté et intégré |
+| Validation humaine, refus commenté, reprise, génération pas à pas | SF4 | implémenté et intégré |
 | Export capellambse sur copie, vérification sans Capella | SF5 | implémenté et intégré |
 | Validation `capellac` (Windows ; Mac ARM dans la V2) | SF5 | implémenté et intégré |
-| Diagrammes natifs [SAB] et [SDFB] | SF5 | implémenté, non intégré (désactivé : point D5) |
+| Diagrammes natifs [SAB] et [SDFB] | SF5 | intégré dans la V2 (V1 : désactivé ; réserve D5 en thème sombre) |
 | Agent documentaire, spécification Word | SF5 | implémenté et intégré |
 | Graphe LangGraph, journal | SF6 | implémenté et intégré |
 | Choix du LLM, consommation, quota | SF7 | implémenté et intégré |
@@ -55,7 +55,8 @@ capellambse ; Capella la valide en ligne de commande ; l'agent documentaire réd
 | **Application de bureau V2** : serveur HTTP local + interface web sans dépendance, moteur figé par PyInstaller | Installation sans Python ni terminal ; même moteur, aucune règle métier dupliquée |
 | **Docker** : une image (Hugo), sur le poste ou en web app serveur (LLM interne imposé, réglages verrouillés) | Demande du professeur pour Thales : rien à installer sur les postes, aucun texte vers un LLM public |
 | Démo sans clé étendue aux 3 scénarios | Évaluation sans clé API par le professeur |
-| Diagrammes natifs laissés désactivés | 21/11 : 6 points sur 8 OK ; 30/11 : D5 encore KO (vert foncé illisible en thème sombre) |
+| Diagrammes natifs activés dans la V2, désactivés dans la V1 | 21/11 : 6 points sur 8 OK ; 30/11 : D5 encore KO en thème sombre ; 04/12 : décision de l'équipe, réserve connue |
+| Génération pas à pas (option) | 05/12 : valider l'analyse système avant que l'agent Exigences s'y appuie |
 
 Inchangé et confirmé : le LLM ne touche jamais au XML, écriture sur une copie, graphe déterministe (aucun agent
 ne peut contourner la validation humaine), un seul flux sortant.

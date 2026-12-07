@@ -28,7 +28,7 @@ Mathis Leitao · Hugo Bassaget · Simon Gallais · Gautier Deplanque · Oscar Sc
 | 3. Aucune écriture sans accord humain | tenu (par construction, testé) |
 | 4. Installation reproduite par un tiers | **non prouvé** |
 
-Services : SF1 à SF4, SF6, SF7 **livrés** ; SF5 et SF8 **partiellement** (diagrammes natifs désactivés ; essai par un tiers à faire).
+Services : SF1 à SF4, SF6, SF7 **livrés** ; SF5 et SF8 **partiellement** (diagrammes natifs illisibles en thème sombre ; essai par un tiers à faire).
 
 ---slide---
 
@@ -47,6 +47,7 @@ Services : SF1 à SF4, SF6, SF7 **livrés** ; SF5 et SF8 **partiellement** (diag
 | Export capellambse sur copie, 4 contournements, règles Capella | capellambse 0.8 écrivait du LA dans la SA | 0 erreur `capellac` |
 | Validation par le vrai Capella en ligne de commande | nos contrôles ignoraient 4 règles | DCOM_20 : 0/3 puis 5/5 |
 | Benchmark et comparateur F1 (5 runs + témoin) | conclusions fausses sur du bruit | méthode depuis le 06/10 |
+| Génération pas à pas (option) | l'ingénieur corrige la SA avant que les exigences s'y appuient | tests, démo |
 | Interface, application de bureau, web app Docker | utilisable sans terminal, ni Python, ni LLM public | installeurs, conteneur |
 
 **Tiers, utilisés tels quels** : LLM (Gemini, Mistral), Capella 7.0.1 + Requirements, capellambse, LangGraph. Code écrit avec un assistant de programmation, relu par PR.
@@ -89,7 +90,7 @@ Méthode : 5 runs par mesure et un témoin, depuis qu'une série de 3 nous a tro
 - **88 %** des exigences indispensables satisfaites (15 sur 17) ; **83 %** du périmètre initial (20 sur 24).
 - **EF-09, partielle** : avec le nouveau LLM, 2 échanges en boucle non corrigés, refusés par Capella. Cause : message SF3 trop vague. Corrigé le 29/11 ; un seul run depuis.
 - **ENF-08, non testée** : aucun tiers n'a encore installé seul. Recette de l'équipe sous Windows : 6 défauts bloquants trouvés et corrigés.
-- **EF-14, partielle** : diagrammes natifs à 7 points sur 8 ; illisibles en thème sombre : désactivés.
+- **EF-14, partielle** : diagrammes natifs à 7 points sur 8 ; illisibles en thème sombre : activés dans la V2 seulement.
 - **Périmètre ajouté** : application clé en main (partielle : non signée) ; web app Docker (satisfaite hors Thales).
 
 Matrice complète, preuve par exigence : document 310.

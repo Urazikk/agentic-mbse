@@ -55,5 +55,5 @@ l'offre gratuite Mistral. Preuves dans le dépôt, chemins relatifs.
 
 **Écarts.** EF-09 : cause avérée, échanges en boucle non corrigés par le LLM en 4 tours (message SF3 trop vague) ;
 message corrigé le 29/11, un seul run depuis : à remesurer sur 5 runs. EF-14 : couleur des libellés choisie pour le
-thème clair ; conséquence : diagrammes désactivés, schémas livrés en images. ENF-10 : Gemini ne publie pas ses
+thème clair ; conséquence : diagrammes activés dans la V2 seulement, avec cette réserve ; schémas aussi livrés en images. ENF-10 : Gemini ne publie pas ses
 quotas dans les réponses. ENF-08 : faute de temps d'un testeur extérieur ; c'est le premier essai à faire.
