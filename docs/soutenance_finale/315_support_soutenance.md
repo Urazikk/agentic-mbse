@@ -1,7 +1,7 @@
 ---
 titre: Support de soutenance finale
 numero: 315
-date: 04/12/2026
+date: 08/12/2026
 ---
 
 ## Agentic MBSE

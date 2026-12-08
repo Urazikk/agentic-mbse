@@ -1,7 +1,7 @@
 ---
 titre: Cahier de recette et matrice de conformité
 numero: 310
-date: 04/12/2026
+date: 08/12/2026
 ---
 
 Exigences du document 204 (phase 2), **toutes reprises**, plus deux exigences ajoutées depuis (périmètre modifié).

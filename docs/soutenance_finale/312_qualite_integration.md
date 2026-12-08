@@ -1,7 +1,7 @@
 ---
 titre: Dossier de qualité technique et d'intégration
 numero: 312
-date: 04/12/2026
+date: 08/12/2026
 ---
 
 ## Structuration et gestion de configuration

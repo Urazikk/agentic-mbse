@@ -1,7 +1,7 @@
 ---
 titre: Kit de transmission finalisé
 numero: 313
-date: 04/12/2026
+date: 08/12/2026
 ---
 
 Dépôt `github.com/Urazikk/agentic-mbse`. README technique : `README.md` à la racine (installation, configuration,
