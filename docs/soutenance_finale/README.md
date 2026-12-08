@@ -24,7 +24,7 @@ Les 15 documents des trois séquences sont à déposer (1xx séquence 1, 2xx sé
 Régénérer les PDF avec le vrai numéro de projet et la date de rédaction (pandoc, pypdf et Chrome requis) :
 
 ```bash
-python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-P-3499" --date 20261208
+python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-T-3499" --date 20261208
 ```
 
 ```bash
@@ -35,5 +35,5 @@ python docs/soutenance_finale/schema_architecture_finale.py docs/soutenance_fina
 python docs/soutenance_finale/schema_architecture_initiale.py docs/soutenance_finale/architecture_initiale.png
 ```
 
-Le script vérifie la limite de pages de chaque document. Numéro de projet : `#PFE27-P-3499`. Dépôt sur la plateforme au plus tard le vendredi 11/12/2026 ; un document
+Le script vérifie la limite de pages de chaque document. Numéro de projet : `#PFE27-T-3499`. Dépôt sur la plateforme au plus tard le vendredi 11/12/2026 ; un document
 modifié se régénère à la date du jour (la date la plus récente fait foi).
