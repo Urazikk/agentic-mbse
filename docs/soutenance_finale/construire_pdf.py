@@ -5,7 +5,8 @@ CHROME pour en donner le chemin).
     python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-T-XXXX" [--date 20261203]
 
 Écrit docs/soutenance_finale/pdf/AAAAMMJJ-<projet>-#<numéro>.pdf (convention de la plateforme) et vérifie que chaque
-PDF respecte sa limite de pages. Les documents sont les fichiers NNN_*.md de ce dossier ; 315 est le support.
+PDF respecte sa limite de pages. Les documents sont les fichiers NNN_*.md de ce dossier ; 315 est le support. Les
+supports déjà présentés (103, 209) sont des PDF existants, recopiés sous le nom réglementaire (PDF_EXISTANTS).
 """
 import argparse
 import datetime
@@ -17,7 +18,11 @@ import subprocess
 import sys
 
 ICI = pathlib.Path(__file__).resolve().parent
-LIMITES = {"101": 2, "207": 2, "208": 2, "310": 3, "311": 1, "312": 2, "313": 4, "314": 2, "315": 10}
+LIMITES = {"101": 2, "102": 2, "103": 10, "204": 2, "205": 2, "206": 3, "207": 2, "208": 2, "209": 10, "310": 3,
+           "311": 1, "312": 2, "313": 4, "314": 2, "315": 10}
+# Supports réellement présentés aux soutenances 1 et 2 : déposés tels quels
+PDF_EXISTANTS = {"103": ICI / "103_support_soutenance1.pdf",
+                 "209": ICI.parent / "soutenance2" / "pdf" / "support_soutenance2.pdf"}
 EQUIPE = "Mathis Leitao, Hugo Bassaget, Simon Gallais, Gautier Deplanque, Oscar Schwartz, Nicolas Cottez"
 
 CSS = """
@@ -110,6 +115,17 @@ def main():
         subprocess.run([chrome, "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
                         f"--print-to-pdf={pdf}", temporaire.as_uri()], check=True, capture_output=True)
         temporaire.unlink()
+        n = len(PdfReader(pdf).pages)
+        if n > LIMITES[numero]:
+            erreurs.append(pdf.name)
+        print(f"{pdf.name} : {n} page(s) {'OK' if n <= LIMITES[numero] else f'TROP LONG (max {LIMITES[numero]})'}")
+    for numero, source in sorted(PDF_EXISTANTS.items()):
+        pdf = sortie / f"{args.date}-{args.projet}-#{numero}.pdf"
+        if not source.exists():
+            erreurs.append(pdf.name)
+            print(f"{pdf.name} : MANQUANT (déposer le support d'origine en {source.relative_to(ICI.parent)})")
+            continue
+        shutil.copyfile(source, pdf)
         n = len(PdfReader(pdf).pages)
         if n > LIMITES[numero]:
             erreurs.append(pdf.name)
