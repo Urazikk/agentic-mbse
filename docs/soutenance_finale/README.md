@@ -17,12 +17,12 @@ Sources Markdown, schéma et PDF des documents à déposer (convention `AAAAMMJJ
 Régénérer les PDF avec le vrai numéro de projet et la date de rédaction (pandoc, pypdf et Chrome requis) :
 
 ```bash
-python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-T-XXXX" --date 20261203
+python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-P-3499" --date 20261208
 ```
 
 ```bash
 python docs/soutenance_finale/schema_architecture_finale.py docs/soutenance_finale/architecture_finale.png
 ```
 
-Le script vérifie la limite de pages de chaque document. Les PDF de `pdf/` portent un numéro de projet provisoire
-(`#PFE27-T-XXXX`) : les régénérer, ou les renommer, avant le dépôt.
+Le script vérifie la limite de pages de chaque document. Numéro de projet : `#PFE27-P-3499`. Dépôt sur la plateforme au plus tard le vendredi 11/12/2026 ; un document
+modifié se régénère à la date du jour (la date la plus récente fait foi).
