@@ -466,8 +466,9 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 ## Prochaine étape (chemin critique)
 Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Fait le 07/12 : release `v2.3.0-preview.1`
 publiée, guide, vidéo et paquets (SwissTransfer, jusqu'au 22/12) envoyés au professeur. Reste :
-déposer les 9 PDF de `docs/soutenance_finale/pdf/` (projet `#PFE27-P-3499`) sur la plateforme avant le
-vendredi 11/12, essayer les lanceurs Docker
+déposer les 15 PDF des trois séquences (1xx, 2xx, 3xx) de `docs/soutenance_finale/pdf/` (projet `#PFE27-P-3499`,
+lettre à confirmer : l'exemple de l'école écrit `#PFE27-T-3499`) sur la plateforme avant le vendredi 11/12 ; le 103
+(support de la soutenance 1, absent du dépôt) est à fournir en `docs/soutenance_finale/103_support_soutenance1.pdf`, essayer les lanceurs Docker
 sur un vrai Windows (critère 4 par un tiers). Retours du tuteur (rapport d'usage, questionnaire) attendus avant le
 07/12. Soutenance : mettre en valeur ce que l'équipe a construit, sans répéter les chiffres (jury du 04/11).
 
