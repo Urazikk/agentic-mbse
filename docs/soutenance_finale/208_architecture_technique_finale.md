@@ -1,7 +1,7 @@
 ---
 titre: Architecture technique finale
 numero: 208
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 ![Architecture technique effectivement construite, statut réel au 03/12/2026](architecture_finale.png)

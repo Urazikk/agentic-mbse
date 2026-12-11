@@ -1,7 +1,7 @@
 ---
 titre: Tableau des indicateurs de performance et des objectifs
 numero: 311
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Sept indicateurs : quatre de **qualité** (ce que vaut la proposition), trois de **performance** (ce qu'elle coûte).

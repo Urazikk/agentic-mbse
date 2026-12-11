@@ -1,7 +1,7 @@
 ---
 titre: Fiche des scénarios de démonstration
 numero: 314
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Soutenance du 16/12, démonstration au cœur des 45 minutes. Statut : **réel** (exécuté en direct), **préenregistré**

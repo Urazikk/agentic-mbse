@@ -1,7 +1,7 @@
 ---
 titre: Cahier de recette et matrice de conformité
 numero: 310
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Exigences du document 204 (phase 2), **toutes reprises**, plus deux exigences ajoutées depuis (périmètre modifié).
@@ -40,7 +40,7 @@ l'offre gratuite Mistral. Preuves dans le dépôt, chemins relatifs.
 | ENF-06 | Démontrable sans réseau | D | démo complète sans clé, 0 erreur Capella | faux LLM jusqu'à `capellac` | 0 erreur (15/10) ; 3 scénarios dans la V2 et Docker (03/12) | Satisfaite | `tests/test_studio_serveur.py` |
 | ENF-07 | Reprise sans perte | S | reprise sans nouvel appel au LLM | tests | tests verts | Satisfaite | `tests/test_orchestration.py` |
 | ENF-08 | Installation par un tiers hors ECE | D | une commande, < 30 min, sans aide | tiers chronométré, fiche `docs/installation_tiers.md` | pas encore fait ; CI sur machines vierges et recette Windows de l'équipe | Non testée | `.github/workflows/installation.yml` |
-| ENF-09 | Poste standard | D | Python 3.11 à 3.13, sans GPU | CI (Ubuntu 3.11 à 3.13, Windows 3.12) | 619 tests verts et 1 ignoré hors Windows (Linux, 05/12) ; aucun GPU | Satisfaite | `.github/workflows/tests.yml` |
+| ENF-09 | Poste standard | D | Python 3.11 à 3.13, sans GPU | CI (Ubuntu 3.11 à 3.13, Windows 3.12) | 634 tests verts et 1 ignoré hors Windows (Linux, 11/12) ; aucun GPU | Satisfaite | `.github/workflows/tests.yml` |
 | ENF-10 | Alerte avant blocage du quota | S | limite affichée, alertes 80 % et 95 % | tests (en-têtes simulés) | tests verts ; Gemini n'envoie aucun en-tête : alerte sur limite saisie seulement | Partielle | `tests/test_quota.py` |
 | ENF-11 *(ajoutée)* | Application clé en main, sans Python ni clé pour la démo | S | installation en 3 actions ; démo sans clé jusqu'aux livrables | workflow Windows (installe et rejoue la démo), essai Mac ARM | Windows : vérifié en CI ; Mac ARM : poste de Hugo ; paquets non signés | Partielle | `V2/README.md`, `studio/README.md` |
 | ENF-12 *(ajoutée)* | Web app sans installation poste, LLM interne imposé | S | conteneur sain ; 401 sans identifiants ; analyse réelle exportée | essai Docker du 03/12 | `healthy`, 401, S2 réel exporté en 52 s ; non essayé chez Thales | Satisfaite | `docker/README.md` |

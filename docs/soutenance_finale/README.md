@@ -24,7 +24,7 @@ Les 15 documents des trois séquences sont à déposer (1xx séquence 1, 2xx sé
 Régénérer les PDF avec le vrai numéro de projet et la date de rédaction (pandoc, pypdf et Chrome requis) :
 
 ```bash
-python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-T-3499" --date 20261208
+python docs/soutenance_finale/construire_pdf.py --projet "#PFE27-T-3499" --date 20261211
 ```
 
 ```bash

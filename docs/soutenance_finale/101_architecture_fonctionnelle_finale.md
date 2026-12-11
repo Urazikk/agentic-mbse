@@ -1,7 +1,7 @@
 ---
 titre: Architecture fonctionnelle finale
 numero: 101
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 **Problème (Thales).** Produire à la main l'analyse système ARCADIA d'un sujet (couche SA : capacités, fonctions,
@@ -42,7 +42,7 @@ OpenAI), Capella 7.0.1 et son add-on Requirements, la bibliothèque `capellambse
 | Mode démo sans clé sur les 3 scénarios | SF8 | Le professeur doit pouvoir essayer sans clé API | Livré (03/12) |
 | Web app Docker, LLM interne imposé | SF8 | Déploiement Thales : rien à installer sur les postes, aucun texte vers un LLM public | Livré, testé hors Thales (03/12) |
 | Génération pas à pas : analyse système validée avant les exigences (Oscar) | SF4 | L'ingénieur corrige la SA avant que les exigences s'y appuient | Livré (05/12, pas dans la release du 05/12) |
-| Rapport d'usage anonyme et questionnaire | SF7 | Recueillir des données d'usage réelles du tuteur | Livré ; retours du tuteur attendus avant le 07/12 |
+| Rapport d'usage anonyme et questionnaire | SF7 | Recueillir des données d'usage réelles du tuteur | Livré (remis au tuteur le 07/11) |
 
 ## Critères de réussite de la soutenance 1
 
