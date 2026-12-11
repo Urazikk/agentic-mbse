@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
 # Statuts imposés par le guide de la soutenance finale
-STATUT = {"integre": ("#2e7d32", "implémenté et intégré"), "non_integre": ("#1565c0", "implémenté, non intégré (désactivé)"),
+STATUT = {"integre": ("#2e7d32", "implémenté et intégré"), "reserve": ("#1565c0", "intégré avec réserve"),
           "preenregistre": ("#6a1b9a", "préenregistré (démo sans clé)"), "tiers": ("#757575", "fourni par un tiers")}
 ROUGE = "#c62828"
 fig, ax = plt.subplots(figsize=(16, 10))
@@ -34,7 +34,7 @@ def fleche(a, b, txt="", col="#333", ls="-", tx=None, ty=None, conn="arc3,rad=0"
 zone(1, 80, 118, 19, "Accès de l'ingénieur (même moteur derrière les trois)", "#f7f7f7")
 boite(3, 82, 36, 13, "Interface Streamlit (V1)", "poste avec Python, lanceur double-clic ;\nchat, dictée, dépôt PDF/Word/projet,\nhistorique, commandes /", "integre")
 boite(42, 82, 36, 13, "Application de bureau (V2)", "Mac ARM (Swift) et Windows (pywebview),\nmoteur PyInstaller, Capella inclus ;\nserveur HTTP 127.0.0.1:18741", "integre")
-boite(81, 82, 36, 13, "Web app Docker (V2, serveur)", "navigateur seul ; MBSE_MODE_SERVEUR,\nhôtes autorisés, HTTP Basic ;\nLLM interne imposé, réglages verrouillés", "integre")
+boite(81, 82, 36, 13, "Web app Docker (V2, serveur)", "navigateur seul ; hôtes autorisés,\nHTTP Basic derrière proxy HTTPS ;\nLLM interne imposé, réglages verrouillés", "integre")
 ax.text(60, 78.2, "interface/session.py (lancer, décider, lire, reprendre)  +  studio/service.py (API REST JSON, jeton CSRF, une file de travail)",
         ha="center", fontsize=7.8, style="italic", zorder=5, bbox=dict(fc="white", ec="none", pad=0.6))
 for x in (21, 60, 99):
@@ -64,10 +64,10 @@ fleche((89.6, 35), (87.4, 35)); fleche((60.6, 35), (58.4, 35))
 ax.text(45, 47.5, "SF7 : appels, tokens, quota suivis à chaque appel  ·  rapport d'usage anonyme (mesures seulement)", ha="center", fontsize=7.6, style="italic")
 
 # --- LLM (tiers)
-zone(122, 52, 37, 47, "LLM : seul flux sortant", "#fdecea", ls="--")
+zone(122, 52, 37, 47, "LLM (dictée V1 : Mistral, à part)", "#fdecea", ls="--")
 boite(124, 84, 33, 10.5, "Gemini 3.5 Flash-Lite", "par défaut depuis le 29/11 (gratuit)", "tiers")
-boite(124, 72, 33, 10, "Mistral codestral", "clé facturée (gratuit fermé le 29/11)", "tiers")
-boite(124, 60, 33, 10, "LLM interne / Ollama", "API compatible OpenAI (Docker),\nou local sur le poste", "tiers")
+boite(124, 72, 33, 10, "Mistral codestral", "clé facturée (402 sans, le 29/11)", "tiers")
+boite(124, 60, 33, 10, "LLM interne / Ollama", "interne : Docker serveur ;\nOllama : local sur le poste", "tiers")
 boite(124, 53.5, 33, 5.2, "Faux LLM : réponses enregistrées", "", "preenregistre")
 fleche((116.5, 62), (121.6, 76), "prompts\n-> JSON", col=ROUGE, tx=119.8, ty=58.5)
 
@@ -75,8 +75,8 @@ fleche((116.5, 62), (121.6, 76), "prompts\n-> JSON", col=ROUGE, tx=119.8, ty=58.
 zone(122, 2, 37, 47, "Livrables et Capella", "#f1f8e9")
 boite(124, 33, 33, 10, "Spécification système", ".md et .docx, schémas SVG/PNG,\nmatrice de traçabilité", "integre")
 boite(124, 21.5, 33, 9.5, "Copie du modèle Capella", ".capella/.aird/.afm + exigences ;\nzip téléchargeable", "integre")
-boite(130, 15.5, 27, 4.2, "Diagrammes natifs [SAB] [SDFB]", "", "non_integre", ls="--")
-boite(124, 3, 33, 10.5, "Capella 7.0.1 + Requirements", "capellac : import, validation des\nrègles (Windows, Mac ARM V2) ;\nl'ingénieur rouvre et adapte", "tiers")
+boite(130, 15.5, 27, 4.2, "Diagrammes [SAB] [SDFB] (V2)", "", "reserve", ls="--")
+boite(124, 3, 33, 10.5, "Capella 7.0.1 + Requirements", "capellac optionnel, hors Docker\n(Windows, Mac ARM V2) ;\nl'ingénieur rouvre et adapte", "tiers")
 ax.plot([86, 86, 120.5, 120.5], [26.7, 15, 15, 26], color="#333", lw=1.4)
 fleche((120.5, 26), (123.6, 26))
 ax.text(103, 13.9, "JSON approuvé -> capellambse", ha="center", fontsize=7.2, bbox=dict(fc="white", ec="none", pad=0.4))
@@ -86,9 +86,9 @@ ax.text(70, 9.9, "état approuvé", ha="center", fontsize=7.2, bbox=dict(fc="whi
 fleche((127, 21.1), (127, 13.9))
 
 # --- Légende
-ax.text(3, 18.5, "Statut réel au 03/12/2026", fontsize=9, weight="bold")
+ax.text(3, 18.5, "Statut au 11/12/2026", fontsize=9, weight="bold")
 for i, k in enumerate(STATUT):
     ax.add_patch(FancyBboxPatch((3, 14 - i * 3.6), 3, 2, boxstyle="round,pad=0.1", fc="white", ec=STATUT[k][0], lw=2.3))
     ax.text(7, 15 - i * 3.6, STATUT[k][1], fontsize=7.6, va="center")
-ax.text(52, 6.5, "Le LLM ne touche jamais au XML Capella.\nAucune écriture sans accord humain.", fontsize=8.4, color=ROUGE, weight="bold", va="top", ha="center")
+ax.text(52, 6.5, "Le LLM ne touche jamais au XML Capella.\nAucun export sans accord.", fontsize=8.4, color=ROUGE, weight="bold", va="top", ha="center")
 plt.savefig(sys.argv[1], dpi=150, bbox_inches="tight")

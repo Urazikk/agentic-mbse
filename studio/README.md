@@ -136,6 +136,10 @@ de son serveur ; les fichiers sont publiés sans écraser un export existant.
 
 ## Recette du 30 novembre 2026
 
+État historique de la 2.1. Depuis le 04/12, les diagrammes natifs sont activés dans la V2 avec réserve D5
+(thème sombre), sans revendiquer une recette complète 8/8. Voir le
+[kit de transmission du 11/12](../docs/soutenance_finale/313_kit_de_transmission.md).
+
 - Après intégration de l’équipe : 556 tests Python passent sur Mac, un test propre
   à Windows est ignoré sur Mac ; Ruff passe. La fabrication et l’installation
   sont aussi vérifiées dans le workflow de distribution Windows.
