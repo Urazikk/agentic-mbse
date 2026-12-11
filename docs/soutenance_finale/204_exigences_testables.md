@@ -1,7 +1,7 @@
 ---
 titre: Spécifications techniques et exigences testables
 numero: 204
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Séquence 2 (prototypage), état au 04/11/2026 ; ces 24 exigences sont reprises une à une, avec leur statut final, dans le cahier de recette (310). Sujet Thales : une chaîne d'agents LLM qui produit l'analyse

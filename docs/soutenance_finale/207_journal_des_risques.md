@@ -1,7 +1,7 @@
 ---
 titre: Journal des risques techniques actualisé
 numero: 207
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Bilan à la livraison. Risques R1, R3, R4 et R7 identifiés en phase 1 ; les autres sont apparus en construisant.

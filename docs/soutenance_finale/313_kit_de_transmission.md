@@ -1,7 +1,7 @@
 ---
 titre: Kit de transmission finalisé
 numero: 313
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Dépôt `github.com/Urazikk/agentic-mbse`. README technique : `README.md` à la racine (installation, configuration,
@@ -28,7 +28,7 @@ Docker sur le poste, web app Docker sur un serveur).
 | Lancer l'interface | `python -m streamlit run interface/app.py` ; V2 : `python -m studio.server` puis `http://127.0.0.1:18741` | |
 | Une analyse en ligne de commande | `python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --auto accord` | 10 s |
 | Vérifier l'installation | `python -m sf8.diagnostic` ; avec une clé : `--appel gemini-lite` | 1 min |
-| Tester | `python -m pytest tests -q` (620 tests, sans réseau) ; `ruff check .` | 2 min |
+| Tester | `python -m pytest tests -q` (635 tests, sans réseau) ; `ruff check .` | 2 min |
 
 Configuration : clé du LLM dans l'interface (testée puis enregistrée) ou dans `.env` (modèle : `.env.exemple`) ;
 import automatique dans Capella : `CAPELLA_HOME` et `CAPELLA_WORKSPACE` dans `.env` (Windows) ; web app serveur :

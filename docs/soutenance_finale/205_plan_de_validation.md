@@ -1,7 +1,7 @@
 ---
 titre: Plan de validation et protocole de test
 numero: 205
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Séquence 2, état au 04/11/2026 : une ligne par exigence du document 204 ; statut final de chacune dans le 310. LLM mesuré : `codestral-latest` (offre gratuite Mistral). Un run = chaîne complète jusqu'à la

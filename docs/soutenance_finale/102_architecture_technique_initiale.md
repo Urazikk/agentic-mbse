@@ -1,7 +1,7 @@
 ---
 titre: Architecture technique et état de l'art composant
 numero: 102
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 Architecture de départ, décidée en séquence 1 (septembre 2026) pour répondre au cahier des charges Thales. Ce qui a
