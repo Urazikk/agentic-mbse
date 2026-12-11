@@ -1,125 +1,138 @@
 ---
 titre: Support de soutenance finale
 numero: 315
-date: 08/12/2026
+date: 11/12/2026
 ---
 
 ## Agentic MBSE
 
-L'analyse système ARCADIA proposée par des agents LLM, décidée par l'ingénieur
+Une proposition d'analyse système, une décision d'ingénieur.
 
-**L'IA propose, le code vérifie, l'ingénieur décide, Capella juge.**
+**L'IA propose · le code contrôle · l'ingénieur décide**
 
-PFE ECE Paris 2026 · sujet Thales · soutenance finale du 16/12/2026
+PFE ECE Paris · sujet Thales · 16 décembre 2026
 
-Mathis Leitao · Hugo Bassaget · Simon Gallais · Gautier Deplanque · Oscar Schwartz · Nicolas Cottez
+Mathis Leitao · Hugo Bassaget · Simon Gallais
+
+Gautier Deplanque · Oscar Schwartz · Nicolas Cottez
 
 ---slide---
 
-## Problème, engagements, périmètre livré
+## Ce que nous livrons, ce qui reste à prouver
 
-- **Besoin** : l'analyse système (couche SA d'ARCADIA), ses exigences et sa spécification prennent des heures d'expert.
-- **Périmètre** : couche SA seule ; entrées S1 consigne, S2 exigences, S3 modèle SA ; Capella 7.0 ; cas publics.
+Couche **SA d'ARCADIA** : capacités, fonctions, échanges, chaînes, exigences et spécification. Entrées S1 consigne, S2 exigences, S3 modèle SA.
 
-| Critère de réussite (soutenance 1) | État au 03/12 |
+| Engagement initial | Preuve disponible |
 |---|---|
-| 1. Modèle rouvert sans erreur dans Capella | tenu (0 erreur nouvelle `capellac`) |
-| 2. Chaque exigence reliée à sa fonction source | tenu (100 %, contrôle bloquant) |
-| 3. Aucune écriture sans accord humain | tenu (par construction, testé) |
-| 4. Installation reproduite par un tiers | **non prouvé** |
+| Modèle accepté par Capella | Historique 5/5 ; qualification du LLM actuel **partielle** |
+| Chaque exigence reliée | Historique 100 % ; couverture Gemini à archiver, contrôle non bloquant |
+| Accord avant écriture | Explicite dans l'interface ; accords scriptés de test sur copies |
+| Installation autonome par un tiers | **Non mesurée** |
 
-Services : SF1 à SF4, SF6, SF7 **livrés** ; SF5 et SF8 **partiellement** (diagrammes natifs illisibles en thème sombre ; essai par un tiers à faire).
-
----slide---
-
-## Architecture effectivement construite
-
-![Architecture finale](architecture_finale.png)
+SF1–4 et SF6 intégrés ; SF5, SF7 et SF8 avec réserves. Les résultats décrivent les cas testés, pas une garantie sur toute entrée.
 
 ---slide---
 
-## Ce que l'équipe a construit, et ce qui vient de tiers
+## Un flux explicite, une décision humaine
 
-| Construit par l'équipe | Problème résolu | Preuve |
-|---|---|---|
-| Graphe LangGraph avec pause humaine et correction bornée | aucun agent ne peut exporter sans accord | tests, démo |
-| Réparation de forme et contrôles SF3 (niveaux 1 et 2) | sorties de LLM inutilisables telles quelles | 17/17 runs validés |
-| Export capellambse sur copie, 4 contournements, règles Capella | capellambse 0.8 écrivait du LA dans la SA | 0 erreur `capellac` |
-| Validation par le vrai Capella en ligne de commande | nos contrôles ignoraient 4 règles | DCOM_20 : 0/3 puis 5/5 |
-| Benchmark et comparateur F1 (5 runs + témoin) | conclusions fausses sur du bruit | méthode depuis le 06/10 |
-| Génération pas à pas (option) | l'ingénieur corrige la SA avant que les exigences s'y appuient | tests, démo |
-| Interface, application de bureau, web app Docker | utilisable sans terminal, ni Python, ni LLM public | installeurs, conteneur |
+![Architecture fonctionnelle](architecture_fonctionnelle.svg)
 
-**Tiers, utilisés tels quels** : LLM (Gemini, Mistral), Capella 7.0.1 + Requirements, capellambse, LangGraph. Code écrit avec un assistant de programmation, relu par PR.
+**Un même moteur** : interface Python, application V2, Docker poste ou serveur.
+
+Le LLM produit du JSON. Le code écrit une **copie** Capella après accord. Docker exporte un ZIP ; Capella s'exécute sur le poste.
+
+Architecture technique détaillée et frontières : document 208.
 
 ---slide---
 
-## Démonstration
+## Notre contribution autour des composants tiers
 
-| # | Scénario | Statut |
-|---|---|---|
-| D1 | 5 exigences de drone : proposition, accord, export, validation et ouverture dans Capella | réel |
-| D2 | Refus commenté, nouvelle proposition ; rien d'écrit avant l'accord | réel |
-| D3 | Anomalies SF3, réparation, correction ciblée ; règle Capella révélée | réel + extrait |
-| D4 | Projet Capella déposé (S3) : éléments importés conservés | réel |
-| D5 | Sans clé ni réseau : S1, S2, S3 jusqu'aux livrables | préenregistré |
-| D6 | Web app Docker : identifiants, LLM interne imposé | réel |
-| D7 | Mesure en direct : durée et tokens de D1 | réel |
-| D8 | Vos exigences, votre document | réel |
+| Travail de l'équipe | Pourquoi il est nécessaire |
+|---|---|
+| Graphe, pause et reprise (SF6 Nicolas, SF4 Gautier) | Garder le contrôle de l'ordre des étapes et de la décision |
+| Agents et contrôles (SF2 Hugo, SF3 Simon) | Traiter les erreurs de forme et de traçabilité, avec un journal |
+| Export et vérification Capella (SF5 Oscar) | Transformer un état approuvé en modèle et spécification |
+| Banc d'essai et comparateur | Mesurer validité, liens, variabilité et consommation |
+| V2, installation et fournisseurs (Hugo, SF8 Simon, SF7 Mathis) | Donner accès au moteur sans terminal pour l'utilisateur |
 
----slide---
-
-## Résultats mesurés face aux objectifs
-
-| Indicateur | Objectif (fixé le 04/11) | Mesuré (gemini-lite, 29/11) |
-|---|---|---|
-| I1 Runs menés jusqu'à la validation | 100 % | 17/17 |
-| I2 Analyses acceptées par Capella | 100 % sur 5 runs | codestral 5/5 ; gemini-lite 1/2 (corrigé, à remesurer) |
-| I3 F1 des liens exigence-fonction | ≥ 0,90 | 0,92 |
-| I4 F1 des fonctions de la SA générée | aucun seuil fixé | 0,58 |
-| I5 Durée d'une analyse S2 | < 180 s | 52 à 122 s |
-| I6 Coût LLM | 0 € | 0 € ; 13 000 à 68 000 tokens |
-| I7 Installation par un tiers | < 30 min | non mesuré |
-
-Méthode : 5 runs par mesure et un témoin, depuis qu'une série de 3 nous a trompés (06/10).
+Responsabilités de SF ; elles ne mesurent pas la part de code écrite par chacun. Tiers : LLM, Capella, LangGraph, capellambse. Développement assisté par IA ; choix et validation à défendre par l'équipe. Pas à pas : présent dans les sources, absent du paquet publié le 05/12.
 
 ---slide---
 
-## Conformité et écarts
+## Démonstration : du besoin à la copie exportée
 
-- **88 %** des exigences indispensables satisfaites (15 sur 17) ; **83 %** du périmètre initial (20 sur 24).
-- **EF-09, partielle** : avec le nouveau LLM, 2 échanges en boucle non corrigés, refusés par Capella. Cause : message SF3 trop vague. Corrigé le 29/11 ; un seul run depuis.
-- **ENF-08, non testée** : aucun tiers n'a encore installé seul. Recette de l'équipe sous Windows : 6 défauts bloquants trouvés et corrigés.
-- **EF-14, partielle** : diagrammes natifs à 7 points sur 8 ; illisibles en thème sombre : activés dans la V2 seulement.
-- **Périmètre ajouté** : application clé en main (partielle : non signée) ; web app Docker (satisfaite hors Thales).
+| Parcours | Ce que le jury observe |
+|---|---|
+| S2 réel + refus commenté | Proposition, relecture, correction, accord et export |
+| Journal et règle Capella | Contrôles en direct ; refus historique clairement identifié |
+| S3 sur copie publique | Conservation des éléments importés, limites affichées |
+| Démo hors réseau | Moteur réel, **réponses LLM enregistrées** |
+| Docker serveur local | Authentification et fournisseur imposé, sans prétendre un essai Thales |
 
-Matrice complète, preuve par exigence : document 310.
-
----slide---
-
-## Remplacer un composant : le LLM, le 29/11
-
-- **Événement** : l'offre gratuite Mistral ferme ; codestral répond 402.
-- **Touché** : une ligne de configuration. Graphe, prompts, contrôles, export inchangés : tous les LLM passent par la même interface (API compatible OpenAI, JSON validé par `EtatSRD`).
-- **Vérifié** : 17 runs sur 6 cas (au moins équivalent à codestral, 2 à 6 fois moins de tokens), puis une analyse jusqu'à Capella, qui a révélé un défaut corrigé dans SF3.
-- **Réutilisé** pour Thales : le LLM interne se branche par 3 variables d'environnement du conteneur.
+Mesure pendant S2 : génération, décision humaine, export et Capella séparés ; tokens et rapport d'usage conservés. Une entrée du jury est possible selon le temps et le quota. Plans B : document 314.
 
 ---slide---
 
-## Limites assumées et risques ouverts
+## Résultats : toujours préciser le périmètre
 
-- La SA générée seule reste une **proposition à relire** (F1 fonctions 0,58) : d'où la validation humaine obligatoire.
-- Modèle gratuit retirable sans préavis ; aucun quota publié par Gemini.
-- En S3, les modifications d'éléments importés sont refusées, même voulues.
-- Import automatique dans Capella : Windows et Mac ARM seulement ; pas dans Docker.
-- Web app : historique commun à tous les utilisateurs (pilote d'équipe).
-- Données Thales : seulement avec le LLM interne (Docker) ou local.
+| Indicateur | Résultat et limite |
+|---|---|
+| Pause humaine atteinte | Gemini **17/17**, avec 1, 2 ou 5 essais selon le cas |
+| Capella | Codestral **5/5** ; Gemini : échec avant correctif, une réussite après |
+| F1 liens, SA fournie | **0,92**, cinq essais, 17 exigences notées |
+| F1 fonctions, SA générée | **0,58**, cinq essais AIDA S2 ; aucun seuil métier fixé |
+| Durée S2 | **79–122 s jusqu'à Capella** (historique) ; **52 s jusqu'à l'export** (Docker) |
+| Tokens / coût LLM | **6 600–68 300** moyens selon le cas ; 0 € déclaré lors des essais |
+| Installation par un tiers | **Non mesurée** |
+
+Codes et effectifs différents : comparaison exploratoire. CSV Gemini à récupérer auprès d'Oscar. Définitions, objectifs et sources : document 311.
 
 ---slide---
 
-## Transmission et retour d'expérience
+## La couverture des preuves, sans masquer les écarts
 
-- **Un moteur, plusieurs accès** : application clé en main (démo sans clé), Docker sur le poste ou en web app serveur, sources (620 tests).
-- **Kit** : README, document 313, `CLAUDE.md` (état et preuve de chaque décision), procédures de recette.
-- **Priorités pour un repreneur** : essai par un tiers ; remesurer Capella sur 5 runs ; seuil de qualité avec Thales.
-- **RETEX** : mesurer avant de conclure (le bruit nous a trompés) ; Capella est le seul juge fiable de ses règles ; le LLM se remplace, les contrôles restent ; un tiers trouve des défauts que l'équipe ne voit pas (6 bloquants en recette Windows).
+**14/24 critères initiaux couverts (58,3 %)** ; 9 partiels ; 1 non testé.
+
+**11/17 indispensables couverts (64,7 %).**
+
+- Requalification documentaire de la V2/Gemini : les preuves d'octobre ne suffisent pas pour tous les comportements actuels.
+- Compléter les séries S1/S2, la couverture des liens, la validation Capella S3, la durée de bout en bout et l'audit réseau de la V2.
+- Diagrammes en thème sombre et alertes de quota : limites encore présentes.
+- Installation par un tiers : preuve toujours manquante.
+
+Ces chiffres ne mesurent pas la proportion de fonctionnalités qui marchent. Matrice, critères inchangés et justification des statuts : document 310.
+
+---slide---
+
+## Changer de LLM : une interface stable, une recette à refaire
+
+- **Déclencheur constaté le 29/11** : codestral renvoie 402 sur le compte de l'équipe, sans budget de facturation disponible.
+- **Réponse** : fournisseur sélectionnable ; Gemini retenu après les essais documentés.
+- **Découverte en bout de chaîne** : boucle DCOM_23 refusée par Capella ; message SF3 corrigé.
+- **Limite de la preuve** : une relance réussie sans boucle ; efficacité du correctif encore à confirmer sur ce défaut.
+
+Même interface ne signifie pas même qualité. Comparer à configuration égale, archiver les essais et requalifier le modèle exporté.
+
+---slide---
+
+## Limites d'usage et frontières de confiance
+
+- Une SA générée reste une **proposition à relire**, même lorsque les contrôles passent.
+- Cas publics avec une API distante ; données Thales seulement via l'infrastructure autorisée. La dictée Mistral est un flux séparé.
+- Docker ne contient pas Capella : ouverture et validation natives sur le poste.
+- Serveur partagé : historique commun ; HTTPS et authentification à déployer, pilote d'équipe.
+- Paquets non signés, release encore « preview » ; validation sur le poste du destinataire à obtenir.
+
+Un écart observé est montré et consigné. Une démonstration enregistrée est annoncée comme telle.
+
+---slide---
+
+## Transmettre un projet que l'on peut reprendre
+
+**Kit :** installation, configuration, points d'entrée, limites et maintenance (313), sources, tests, guide et vidéo.
+
+**Avant la livraison finale :** compléter les preuves et le rendu 103, tester l'installation autonome, obtenir les retours du tuteur, vérifier le dépôt des 15 PDF.
+
+**Priorités techniques :** campagne Capella homogène ; seuil de qualité avec Thales ; version publiée correspondant aux sources présentées.
+
+**Retour d'expérience :** séparer une fonction implémentée d'un critère prouvé ; mesurer avec le même protocole ; garder la décision et la compréhension du système dans l'équipe.

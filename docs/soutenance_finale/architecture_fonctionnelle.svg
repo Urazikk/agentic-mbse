@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="300" viewBox="0 0 1400 300">
+ <defs><marker id="a" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#25595b" stroke-width="1.5"/></marker></defs>
+ <rect width="1400" height="300" rx="12" fill="#f5f8fa"/>
+ <g font-family="Arial,sans-serif" text-anchor="middle" fill="#183e42">
+ <text x="700" y="32" font-size="23" font-weight="bold">Chaîne fonctionnelle : proposer, contrôler, faire décider, puis écrire</text>
+ <g fill="white" stroke="#25595b" stroke-width="2">
+ <rect x="20" y="64" width="205" height="107" rx="8"/><rect x="250" y="64" width="205" height="107" rx="8"/>
+ <rect x="480" y="64" width="205" height="107" rx="8"/><rect x="710" y="64" width="205" height="107" rx="8"/>
+ <rect x="940" y="64" width="205" height="107" rx="8"/><rect x="1170" y="64" width="210" height="107" rx="8"/>
+ </g>
+ <g font-size="23" font-weight="bold"><text x="122" y="94">Entrées S1 / S2 / S3</text><text x="352" y="94">SF1 · Qualifier</text><text x="582" y="94">SF2 · Proposer</text><text x="812" y="94">SF3 · Contrôler</text><text x="1042" y="94">SF4 · Décider</text><text x="1275" y="94">SF5 · Exporter</text></g>
+ <g font-size="20"><text x="122" y="128">Consigne, exigences</text><text x="122" y="153">ou modèle SA public</text><text x="352" y="128">Importer et vérifier</text><text x="352" y="153">le scénario d'entrée</text><text x="582" y="128">SA, exigences, liens</text><text x="582" y="153">JSON validé</text><text x="812" y="128">Structure, traçabilité</text><text x="812" y="153">Réparer / signaler</text><text x="1042" y="128">Relecture humaine</text><text x="1042" y="153">Accord ou refus</text><text x="1275" y="128">Copie Capella</text><text x="1275" y="153">et spécification</text></g>
+ <g stroke="#25595b" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M225 117 H248"/><path d="M455 117 H478"/><path d="M685 117 H708"/><path d="M915 117 H938"/><path d="M1145 117 H1168"/><path d="M1040 172 V205 H582 V174"/><path d="M812 172 V205"/></g>
+ <text x="812" y="198" font-size="18" fill="#a24822">Anomalie à corriger ou refus commenté → nouvelle proposition</text>
+ <text x="700" y="244" font-size="21" font-weight="bold">Transverses : SF6 orchestrer et journaliser · SF7 configurer et mesurer · SF8 installer</text>
+ <text x="700" y="277" font-size="20">Tiers : LLM pour les propositions ; Capella pour la relecture. Le LLM ne modifie jamais le XML.</text>
+ </g>
+</svg>

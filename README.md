@@ -3,7 +3,8 @@
 > **Quatre façons de l'utiliser, même moteur :**
 > - **Application clé en main** (Windows, Mac Apple Silicon ; Python, Capella et Requirements inclus) :
 >   [téléchargements et installation](V2/README.md). « Explorer l'exemple » fonctionne **sans clé API**
->   (analyses enregistrées : drone S2 dans les paquets 2.1 ; S1, S2 et S3 depuis le 03/12, paquets à reconstruire).
+>   (drone S2 dans les paquets 2.1 ; S1, S2 et S3 dans les paquets Windows/Docker de la
+>   [release 2.3](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.3.0-preview.1)).
 > - **Docker sur le poste** (Docker Desktop, interface épurée, sans Python) : paquet [`V2/docker/`](V2/docker/LISEZMOI.md)
 >   ou `docker compose up --build -d`, puis `http://127.0.0.1:18742`.
 > - **Web app sur un serveur** (même image, navigateur seul, identifiants, LLM interne de l'entreprise) :
@@ -39,6 +40,9 @@ Guide pas à pas : [`docs/guide_demarrage.md`](docs/guide_demarrage.md). Install
 ci-dessous.
 
 ## Limites connues (version 1.0.0)
+
+Cet état historique concerne la V1. Pour la V2 (Mac ARM, Windows, Docker, diagrammes natifs avec réserve),
+voir [le kit de transmission actualisé](docs/soutenance_finale/313_kit_de_transmission.md).
 
 - Couche SA seulement ; la SA générée seule reste éloignée d'une SA d'expert (F1 des fonctions 0,58 depuis les
   exigences, 0,53 depuis le besoin seul avec `gemini-lite` le 29/11 ; 0,50 et 0,32 avec `codestral` le 06/10) : la

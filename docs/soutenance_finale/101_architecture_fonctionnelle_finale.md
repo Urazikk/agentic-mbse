@@ -1,54 +1,47 @@
 ---
-titre: Architecture fonctionnelle finale
+titre: Architecture fonctionnelle finale et état de l’art global
 numero: 101
-date: 08/12/2026
+date: 11/12/2026
 ---
 
-**Problème (Thales).** Produire à la main l'analyse système ARCADIA d'un sujet (couche SA : capacités, fonctions,
-échanges, chaînes, allocation), ses exigences et sa spécification prend plusieurs heures d'expert. **Solution livrée :**
-une chaîne d'agents LLM propose la SA, les exigences reliées à leur fonction source et la spécification ; le code
-contrôle et répare ; l'ingénieur relit et décide ; seul un accord écrit le modèle, dans une copie qu'il rouvre dans
-Capella. Fil conducteur : *l'IA propose, le code vérifie, l'ingénieur décide, Capella juge.*
+**Besoin Thales.** Assister l'ingénieur dans la production d'une analyse système ARCADIA (SA), de ses exigences et de sa spécification. La solution propose ; l'ingénieur reste responsable de la justesse métier. Aucun gain de temps face à un expert n'a encore été mesuré en situation comparable.
 
-**Périmètre** (cadrage du tuteur du 28/09) : couche SA uniquement (jamais LA ni PA) ; trois scénarios d'entrée,
-S1 consigne seule, S2 exigences seules (priorité), S3 modèle SA seul ; Capella 7.0 ; données publiques seulement
-(IFE, AIDA, drone de l'équipe).
+**Périmètre.** S1 : consigne seule ; S2 : exigences seules, tranche prioritaire ; S3 : modèle SA à compléter. Capacités, fonctions décomposées, échanges, chaînes, allocation au système ou aux acteurs ; contraintes non fonctionnelles. Capella 7.0 ; ni LA ni PA. Essais sur des cas publics : IFE, AIDA et drone de l'équipe.
 
-## Services fonctionnels : engagement initial et état réel au 03/12
+![Architecture fonctionnelle finale](architecture_fonctionnelle.svg)
 
-| SF | Service (engagement de la phase 1) | Resp. / testeur | État réel | Preuve, et ce qui manque |
-|---|---|---|---|---|
-| SF1 | Importer et qualifier les entrées (S1, S2, S3) | Mathis / Hugo | **Livré** | Consigne, exigences tapées ou dictées, PDF, Word, projet Capella déposé (zip ou `.aird`) ; démo des 3 scénarios |
-| SF2 | Proposer fonctions et exigences (agents SA et Exigences) | Hugo / Simon | **Livré** | 17 runs sur 17 jusqu'à la validation (gemini-lite, 29/11) ; liens justes (F1 0,92) ; qualité de la SA seule moyenne (F1 fonctions 0,58 sur AIDA S2) |
-| SF3 | Contrôler liens et incohérences | Simon / Gautier | **Livré** | Niveaux 1 (structure, bloquant) et 2 (traçabilité) automatiques, réparation de forme ; le niveau 3 (sens métier) reste une revue humaine, par choix |
-| SF4 | Faire valider les changements (pause humaine) | Gautier / Oscar | **Livré** | Aucun export sans accord ; refus commenté renvoyé aux agents ; reprise d'une analyse sans rappeler le LLM |
-| SF5 | Exporter modèle et spécification | Oscar / Nicolas | **Partiellement livré** | Copie Capella, spécification `.md` et `.docx`, schémas, validation par `capellac`. Réserve : diagrammes Capella natifs activés dans la V2 seulement (04/12), libellés peu lisibles en thème sombre (point D5) ; import automatique testé sous Windows et Mac ARM seulement |
-| SF6 | Orchestrer et journaliser (LangGraph) | Nicolas / Mathis | **Livré** | Graphe déterministe, correction bornée (3 tours), journal de chaque étape |
-| SF7 | Configurer le LLM et suivre le budget | Mathis / Oscar | **Livré** | 7 plateformes au choix, consommation par appel, alerte de quota ; LLM par défaut gemini-lite depuis le 29/11 (fin de l'offre gratuite Mistral) |
-| SF8 | Installer et exécuter hors ECE | Simon / Nicolas | **Partiellement livré** | Installation en une commande, lanceurs double-clic, application de bureau avec Capella inclus, web app Docker. Manque : installation chronométrée par une personne hors équipe (critère 4) |
+## Services engagés et état documenté au 11/12
 
-**Externes (fournis par un tiers, utilisés tels quels) :** le LLM (Gemini, Mistral, ou LLM interne compatible
-OpenAI), Capella 7.0.1 et son add-on Requirements, la bibliothèque `capellambse` 0.8 (écriture du modèle), LangGraph.
+*Livré* signifie implémenté et intégré ; cela ne signifie pas que tous les critères de recette sont satisfaits. Les preuves et réserves sont détaillées dans les documents 310 et 311.
 
-## Services ajoutés en cours de projet
-
-| Ajout | Rattaché à | Pourquoi | État |
+| SF | Service et responsable / testeur | État | Preuve et réserve principale |
 |---|---|---|---|
-| Validation par le vrai Capella (`capellac`) après l'export | SF5 | Nos contrôles ne connaissent pas toutes les règles de Capella (4 règles découvertes le 29/09) | Livré |
-| Agent documentaire (spécification rédigée) | SF5 | Livrable « spécification système » du sujet | Livré |
-| Réparation de forme sans LLM | SF3 | Tous les échecs du benchmark du 06/10 étaient des écarts de forme corrigeables | Livré |
-| Interface en conversation, historique, commandes `/sa` `/exigences` | SF4 | Retours du mentor (16/10) : utilisable sans terminal, agents paramétrables | Livré |
-| Application de bureau V2, sans Python à installer (Hugo) | SF8 | Demande d'une installation « clé en main » | Livré (paquets de test non signés) |
-| Mode démo sans clé sur les 3 scénarios | SF8 | Le professeur doit pouvoir essayer sans clé API | Livré (03/12) |
-| Web app Docker, LLM interne imposé | SF8 | Déploiement Thales : rien à installer sur les postes, aucun texte vers un LLM public | Livré, testé hors Thales (03/12) |
-| Génération pas à pas : analyse système validée avant les exigences (Oscar) | SF4 | L'ingénieur corrige la SA avant que les exigences s'y appuient | Livré (05/12, pas dans la release du 05/12) |
-| Rapport d'usage anonyme et questionnaire | SF7 | Recueillir des données d'usage réelles du tuteur | Livré ; retours du tuteur attendus avant le 07/12 |
+| SF1 | Importer et qualifier — Mathis / Hugo | Livré | S1/S2/S3 ; textes, PDF, Word et copie de projet Capella ; qualification du scénario. |
+| SF2 | Proposer SA et exigences — Hugo / Simon | Livré | 17/17 essais Gemini atteignent la pause humaine ; effectifs inégaux selon les cas. F1 liens 0,92 avec SA donnée, F1 fonctions 0,58 sur AIDA S2 : relecture métier nécessaire. |
+| SF3 | Contrôler liens et incohérences — Simon / Gautier | Livré | Structure et traçabilité contrôlées par le code ; réparations journalisées. Le sens métier reste humain. |
+| SF4 | Faire valider — Gautier / Oscar | Livré | Accord explicite dans l'interface, refus commenté, reprise ; génération pas à pas dans les sources, absente de la release du 05/12. |
+| SF5 | Exporter modèle et spécification — Oscar / Nicolas | Partiel | Copie Capella, Word, Markdown et schémas. Acceptation Capella à requalifier avec le LLM actuel ; diagrammes natifs peu lisibles en thème sombre. |
+| SF6 | Orchestrer et journaliser — Nicolas / Mathis | Livré | Graphe explicite, état partagé, correction bornée et journal ; aucun agent ne choisit seul d'exporter. |
+| SF7 | Configurer et suivre le budget — Mathis / Oscar | Partiel | Fournisseur sélectionnable, consommation enregistrée, rapport d'usage. Avec Gemini, alertes seulement sur une limite saisie (ENF-10). |
+| SF8 | Installer hors ECE — Simon / Nicolas | Partiel | Sources, application V2 et Docker disponibles ; installation autonome par un tiers non mesurée (ENF-08). |
 
-## Critères de réussite de la soutenance 1
+**Ajouts au périmètre initial.** Réparation sans LLM (SF3), validation par `capellac` et agent documentaire (SF5), interface et génération pas à pas (SF4), V2 native et Docker (SF8), rapport d'usage et questionnaire (SF7). Les exigences initiales restent visibles ; les ajouts ENF-11/12 sont comptés séparément dans le 310.
 
-| Critère | État au 03/12 |
-|---|---|
-| 1. Modèle SA rouvert sans erreur dans Capella | Tenu : 0 erreur nouvelle à la validation `capellac` (drone S2, 5 runs sur 5 ; AIDA S2, run du 29/11) |
-| 2. Chaque exigence reliée à sa fonction source | Tenu : 100 % des exigences exportées liées (contrôle bloquant) |
-| 3. Aucune écriture dans le modèle sans accord humain | Tenu : par construction (graphe), et testé |
-| 4. Installation reproduite hors ECE par un tiers | **Non prouvé** : installeurs testés en CI et par l'équipe, pas encore par une personne extérieure |
+## État de l'art global et positionnement
+
+| Approche | Apport établi par la source | Positionnement du PFE et limite de comparaison |
+|---|---|---|
+| Capella / ARCADIA [1] | Modélisation des capacités, fonctions, échanges et allocations, avec vues dédiées. | Outil cible et référentiel de travail ; le projet automatise une proposition de SA, sans remplacer la méthode ni l'expert. |
+| Obeo AI for Capella [2] | Connexion des agents à Capella par MCP ; interactions contrôlées et traçables. | Notre PoC assemble un graphe SA/exigences, des contrôles et un export sur copie. Pas de benchmark direct : aucune supériorité revendiquée. |
+| MARE [3] | Collaboration de cinq agents pour l'ingénierie des exigences, évaluée sur ses propres cas. | Intérêt du découpage des rôles ; ses résultats ne prouvent pas la qualité de notre SA ni la validité d'un modèle Capella. |
+
+**Apport de l'équipe.** Une chaîne explicite reliant proposition SA, exigences traçables, contrôles, décision et export ; un banc d'essai et des livrables reproductibles. LLM, Capella, LangGraph et capellambse restent des composants tiers. Le multi-agents n'a pas été comparé à un agent unique sur les mêmes cas.
+
+## Quatre critères de réussite initiaux
+
+1. **Réouverture Capella : partiellement prouvée.** Drone codestral : 5/5 le 15/10. Gemini AIDA S2 : un échec avant correction puis une réussite après ; campagne homogène de cinq essais encore requise.
+2. **Chaque exigence liée : partiellement prouvée.** Historique Codestral : 100 % ; couverture Gemini à archiver, contrôle non bloquant. Distinguer couverture et F1 (311).
+3. **Accord avant écriture : contrôlé dans l'usage interactif.** Les scripts de test peuvent fournir un accord automatique sur une copie ; l'import direct l'interdit.
+4. **Installation par un tiers : non prouvée.** Les essais de l'équipe et la CI ne remplacent pas ce test.
+
+**Sources consultées le 11/12/2026 :** [1] [Capella, Features](https://mbse-capella.org/features.html) ; [2] [Obeo, AI for Capella](https://www.obeosoft.com/fr/produits/ai-for-capella/) ; [3] [Jin et al., MARE, 2024](https://arxiv.org/abs/2405.03256). État de l'art détaillé historique : `docs/soutenance2/0b_etat_de_l_art.md` ; ses références marquées « à vérifier » ne sont pas reprises comme preuves ici.
