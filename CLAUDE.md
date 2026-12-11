@@ -36,14 +36,17 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - **Le LLM ne touche jamais au XML Capella** : il produit un JSON validé, le code écrit le modèle via
   `capellambse`, sur une **copie** du modèle par défaut ; import direct dans le projet de l'ingénieur
   seulement après son accord et une sauvegarde complète du projet (`--en-place`).
-- Exécution locale ; seul appel sortant : le LLM. Mistral en priorité (consigne du tuteur) jusqu'au 29/11 : son offre
-  gratuite « Experiment » n'existe plus (402 `billing_no_api_budget_configured` sans facturation à l'usage) et le
-  budget école est nul. **LLM par défaut depuis le 29/11 : `gemini-lite`** (gemini-3.5-flash-lite, gratuit), décision
-  de l'équipe après mesure (`docs/benchmark_sans_mistral.md` : quotas, coût, protocole, résultats) ; tuteur prévenu
-  dans la note de livraison ; `codestral` reste disponible avec une clé Mistral facturée.
-  29/11 : `gemini-lite` (gemini-3.5-flash-lite, gratuit) au moins équivalent à codestral sur 17 runs (aida_liens F1
-  liens 0,92, aida_s2 0,58 / 0,47, ife_s3, aida_s1, ife_s1), 2 à 6 fois moins de tokens ; analyse complète AIDA S2
-  refusée par Capella (2 échanges en boucle, message `BOUCLE` corrigé), relancée : exportée, 0 erreur Capella.
+- Analyse locale avec appel au fournisseur LLM configuré ; la dictée Mistral facultative est un flux séparé.
+  Mistral était prioritaire (consigne du tuteur) jusqu'au 29/11 : le compte de l'équipe sans facturation
+  renvoyait 402 `billing_no_api_budget_configured`. Ce constat ne démontre pas la suppression générale
+  de toute offre gratuite. **LLM par défaut depuis le 29/11 : `gemini-lite`** (gemini-3.5-flash-lite),
+  décision après les essais documentés ; `codestral` reste disponible avec une clé Mistral facturée.
+  Comparaison historique exploratoire : 17 runs Gemini (1, 2 ou 5 par cas), F1 liens 0,92 sur `aida_liens`,
+  F1 fonctions 0,58 et liens 0,47 sur AIDA S2. Codestral a été mesuré sur un autre code, sans témoin
+  contemporain : aucune équivalence démontrée. Moins de tokens sur certains cas, davantage sur le drone
+  (moyennes 12 900 contre 10 892). Les CSV Gemini sont à récupérer ; détails dans les documents 310/311.
+  AIDA S2 : une analyse refusée par Capella (`DCOM_23`), puis une réussite après correction du message
+  `BOUCLE`. Ce second run sans boucle ne prouve pas à lui seul l'efficacité du correctif sur ce défaut.
 - Budget total 200 € TTC.
 
 ## Services fonctionnels et responsables
@@ -465,12 +468,16 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 
 ## Prochaine étape (chemin critique)
 Soutenance finale le **16/12** (documents `docs/soutenance_finale/`). Fait le 07/12 : release `v2.3.0-preview.1`
-publiée, guide, vidéo et paquets (SwissTransfer, jusqu'au 22/12) envoyés au professeur. Reste :
-déposer les 15 PDF des trois séquences (1xx, 2xx, 3xx) de `docs/soutenance_finale/pdf/` (projet `#PFE27-T-3499`,
-confirmé sur la plateforme le 08/12) sur la plateforme avant le vendredi 11/12 ; le 103
-(support de la soutenance 1, absent du dépôt) est à fournir en `docs/soutenance_finale/103_support_soutenance1.pdf`, essayer les lanceurs Docker
-sur un vrai Windows (critère 4 par un tiers). Retours du tuteur (rapport d'usage, questionnaire) attendus avant le
-07/12. Soutenance : mettre en valeur ce que l'équipe a construit, sans répéter les chiffres (jury du 04/11).
+publiée, guide, vidéo et paquets (SwissTransfer, jusqu'au 22/12) envoyés au professeur. 11/12 : relecture de Hugo
+(PR #69, `docs/soutenance_finale/REVUE_20261211.md`) fusionnée avec ajustements : 310/311 distinguent preuves V2
+(gemini-lite) et historiques (codestral) : 14/24 critères initiaux satisfaits sur preuves V2, 5 autres satisfaits
+avec codestral à remesurer (EF-01/02/03/04, ENF-01), soit 19/24 ; EF-04 corrigé (contrôle de traçabilité, non
+bloquant), ENF-03 sans mesure réseau archivée. 103 = `Agentic_MBSE_Soutenance1_V2.pdf` du Drive (23/09, présenté le
+24/09, empreinte identique au candidat de Hugo). Lot unique de 15 PDF dans `docs/soutenance_finale/pdf/` (projet
+`#PFE27-T-3499`, `verifier_lot.py` OK) à déposer sur la plateforme le vendredi 11/12. Reste : récupérer les CSV
+Gemini du 29/11 (Oscar), remesurer sur 5 runs (S1/S2, Capella), installation par un tiers sur un vrai Windows
+(critère 4), retours du tuteur (rapport d'usage, questionnaire). Soutenance : mettre en valeur ce que l'équipe a
+construit, sans répéter les chiffres (jury du 04/11).
 
 ## Conventions
 - Python 3.12, pydantic v2, pytest. Code, commentaires et messages en français.

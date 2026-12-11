@@ -4,34 +4,37 @@ numero: 314
 date: 11/12/2026
 ---
 
-Soutenance du 16/12, démonstration au cœur des 45 minutes. Statut : **réel** (exécuté en direct), **préenregistré**
-(rejoué à partir de réponses enregistrées), **tiers** (utilisé tel quel). Poste de démo : Windows avec Capella 7.0.1,
-Requirements 0.14 et une clé gemini-lite ; poste de secours : Mac ARM avec l'application V2.
+Soutenance du **16/12/2026 à 17 h 30**, EM126 Eiffel 1 : 45 minutes de présentation et démonstration, puis 15 minutes de questions. Les parcours ci-dessous sont **prévus** ; leur réussite en direct reste à constater.
 
-| # | Scénario | Objectif | SF et exigences couverts | Statut des éléments | Résultat attendu | Plan B |
-|---|---|---|---|---|---|---|
-| D1 | **Nominal de bout en bout** : 5 exigences de drone tapées dans le chat (S2), relecture, accord, export, validation Capella, ouverture de la copie dans Capella | Montrer la chaîne complète sur une entrée réelle | SF1 à SF7 ; EF-01, 04, 07, 08, 09, 11 ; ENF-01 | réel (LLM gemini-lite : tiers ; Capella : tiers) | proposition en moins de 1 min, export et 0 erreur Capella en moins de 3 min ; copie ouverte sans erreur | Même analyse avec le faux LLM (préenregistré, annoncé comme tel) ; captures Capella `docs/captures/` |
-| D2 | **Refus commenté** : sur D1, « Demander une correction » avec un commentaire (ajouter une fonction), nouvelle proposition | Montrer que l'ingénieur décide et que rien n'est écrit avant son accord | SF4, SF2 ; EF-07 | réel | nouvelle proposition qui tient compte du commentaire ; aucun fichier de modèle avant l'accord | Scénario enregistré `s2_refus_puis_correction` (préenregistré) |
-| D3 | **Valeur ajoutée : contrôles et correction** : anomalies SF3 affichées, réparation de forme, correction ciblée ; puis ce que Capella refuserait (règle DCOM_20, échange sur une fonction mère) | Montrer ce que l'équipe a construit autour du LLM | SF3, SF6 ; EF-04, 09, 12 | réel (journal du run) ; extrait du benchmark | le journal liste anomalies et réparations ; une copie avec boucle refusée par `capellac`, puis corrigée | Scénario enregistré `s2_forme` ; rapport `capellac` du 29/11 |
-| D4 | **Cas limite S3** : dépôt d'un projet Capella (zip) à compléter | Montrer la conservation des éléments importés | SF1, SF3, SF5 ; EF-03 | réel | éléments importés conservés ; modifications signalées, non appliquées | Démo IFE S3 enregistrée (« Explorer », préenregistré) |
-| D5 | **Situation dégradée : sans clé ni réseau** : Wi-Fi coupé, « Explorer l'exemple » sur S1, S2 et S3 | Montrer la disponibilité hors ligne et la démo du professeur | SF8 ; ENF-06, ENF-11 | préenregistré (annoncé) | trois analyses jusqu'aux livrables, sans appel réseau | Aucun : ne dépend que du poste |
-| D6 | **Web app Docker** : navigateur vers le conteneur, identifiants demandés, réglages verrouillés sur le LLM interne, une analyse | Montrer le déploiement prévu chez Thales | SF8 ; ENF-12, ENF-03 | réel (conteneur sur le poste de démo) | 401 sans identifiants ; seuls démo et LLM interne proposés ; analyse exportée | Capture du 03/12 et `docker/README.md` |
-| D7 | **Mesure devant le jury** : chronomètre de D1 et compteur de tokens affiché sous la réponse ; si le temps le permet, `python -m benchmark.graphe --cas cas/definitions/drone_s2_provisoire.json --fournisseurs gemini-lite --runs 1` | Mesure réelle comparée à l'objectif | indicateurs I1, I5, I6 | réel | durée < 180 s, tokens du même ordre que le benchmark (13 000) | Données brutes du 29/11 (`docs/benchmark_sans_mistral.md`) |
-| D8 | **Manipulation demandée par le jury** : le jury dicte ou tape ses propres exigences, ou dépose un PDF | Montrer que rien n'est préparé | SF1 à SF5 | réel | proposition relisible ; anomalies éventuelles affichées, pas cachées | Si quota : même entrée avec un LLM de secours (Groq ou Mistral facturé), annoncé |
+**Configuration à figer avant la répétition.** Windows avec Capella 7.0.1 et Requirements ; application V2 et clé personnelle du fournisseur choisi. Noter le tag ou commit, le modèle exact et le poste. La release `v2.3.0-preview.1` ne comprend pas la génération pas à pas : ne pas la promettre avec ce paquet. Docker produit un ZIP à ouvrir dans Capella sur le poste, sans validation `capellac` dans le conteneur. Secours : Mac ARM avec version vérifiée la veille (le DMG 2.1 publié ne propose que le drone).
 
-## Répartition proposée (environ 20 min)
+**Statuts annoncés au jury.** *Direct* : manipulation exécutée sur place ; *réponses enregistrées* : moteur exécuté en direct avec un faux LLM ; *archive* : capture ou rapport d'un essai passé ; *tiers* : LLM et Capella. Une archive ou une démo hors ligne ne démontre pas la qualité du LLM actuel.
 
-D1 et D2 (8 min, Simon aux commandes, Gautier sur la validation) ; D3 (4 min, Simon et Hugo) ; D4 (3 min, Oscar sur
-Capella) ; D5 et D6 (3 min, Hugo et Mathis) ; D7 (2 min, Nicolas) ; D8 selon les demandes du jury.
+| # | Manipulation et objectif | Couverture | Résultat à observer et preuve à garder | Secours annoncé |
+|---|---|---|---|---|
+| D1 | **S2 nominal, en direct.** Saisir les 5 exigences publiques du drone ; lancer, relire, approuver, exporter et ouvrir la copie Capella. | SF1–7 ; EF-01/04/07/08/09/11 ; ENF-01 | État approuvé exporté, spécification et liens présents ; relever le rapport Capella, ses erreurs **et avertissements**. Objectif : moins de 180 s hors relecture, jusqu'à la validation Capella. | Démo drone à réponses enregistrées, puis ouverture de sa copie. Conserver les captures avant séance. |
+| D2 | **Refus commenté, en direct avant l'accord de D1.** Demander une correction de la proposition, puis la relire. | SF2/4 ; EF-07 | Le commentaire et la nouvelle proposition sont visibles ; aucun export du modèle avant accord. | Rejeu CLI `s2_refus_puis_correction.json` ; accord donné manuellement. |
+| D3 | **Contrôles SF3.** Lire le journal réel de D1 ; montrer une réparation de forme dans un rejeu préparé. Expliquer un refus Capella archivé. | SF3/6 ; EF-04/09/12 | Distinguer **DCOM_20** (échange sur fonction décomposée, essai du 15/10) et **DCOM_23** (boucle sur une fonction, 29/11). Afficher la provenance de chaque archive. | `s2_forme.json` pour la réparation. Rapport Capella à récupérer avant séance ; sinon expliquer la réserve sans prétendre le montrer. |
+| D4 | **S3, en direct si le temps le permet.** Déposer une copie publique préparée ; lancer le calcul avant la séance si nécessaire (S3 peut dépasser 3 min). | SF1/3/5 ; EF-03 | Comparer éléments importés avant/après ; montrer les modifications signalées et non appliquées. | Démo IFE S3 à réponses enregistrées : elle ne comporte pas le modèle Capella source complet, donc ne prouve pas sa réouverture. |
+| D5 | **Sans réseau.** Dans « Nouvelle analyse », rejouer S1, S2 et S3 avec les réponses enregistrées. | SF8 ; ENF-06/11 | Trois parcours jusqu'aux livrables disponibles, aucun appel au fournisseur ; expliquer la limite Capella de la démo S3. | Démo préparée sur le second poste ; archive vidéo si les deux postes échouent. |
+| D6 | **Docker serveur local, en direct.** Montrer l'authentification, les réglages verrouillés et une analyse. | SF8 ; ENF-12 | Refus sans identifiants ; seuls démo et fournisseur imposé sont proposés ; ZIP exporté. Annoncer le fournisseur réellement configuré (Gemini/Ollama, par exemple), **pas un LLM Thales**. | Réponses enregistrées dans le conteneur ; archive si Docker indisponible. Ne pas afficher les clés. |
+| D7 | **Mesure en direct pendant D1.** Chronométrer génération, relecture et export séparément ; lire le compteur de tokens. | I1/5/6 | Sauver le rapport d'usage et les logs ; comparer uniquement des durées avec le même point d'arrêt. Un essai ne valide pas une campagne de cinq. | Tableau historique daté ; annoncer qu'aucune nouvelle mesure n'a été obtenue. |
+| D8 | **Entrée du jury**, selon le temps et le quota. Exigences publiques tapées ou PDF déposé. | SF1–5 | Montrer proposition et anomalies sans garantir la réussite ni masquer les écarts ; refus possible par l'ingénieur. | Fournisseur de secours seulement si déjà configuré et testé. Sans quota : expliquer l'arrêt, ne pas présenter une réponse enregistrée comme une réponse à cette entrée. |
 
-## Risques de la démonstration et parades
+## Déroulé et parole de chacun
 
-| Risque | Parade préparée |
-|---|---|
-| Quota Gemini atteint, réseau de la salle indisponible | Faux LLM (D5), annoncé comme préenregistré ; partage de connexion d'un téléphone |
-| Capella lent à s'ouvrir sur le poste de démo | Ouvrir Capella avant la soutenance sur un workspace vide ; captures de secours |
-| Proposition avec anomalies restantes | La montrer telle quelle : c'est le rôle de la validation humaine (refus commenté) |
-| Docker indisponible sur le poste | Conteneur lancé et vérifié la veille ; à défaut, capture et chiffres du 03/12 |
+Cadrage et architecture : **10 min**. Démonstration : **20 min** (D1/D2 8 min : Simon et Gautier ; D3 4 min : Hugo et Simon ; D4 3 min : Oscar, résultat préparé si le calcul dépasse le créneau ; D5/D6 3 min : Mathis et Hugo ; D7 2 min : Nicolas, mesure commencée avec D1). Résultats, limites et transmission : **10 min**. Marge ou D8 : **5 min**. Questions : **15 min**. Répartition proposée, à confirmer en répétition ; chaque membre doit pouvoir expliquer son SF et le flux complet.
 
-Vérification de la veille : `python -m sf8.diagnostic --appel gemini-lite`, D1 complet une fois, `docker compose -f compose.serveur.yaml ps`
-(état `healthy`), démo sans réseau (D5), batterie et adaptateur vidéo.
+## Préparation et commandes de secours
+
+- La veille : lancer D1 entièrement, ouvrir Capella sur un workspace de démonstration, tester D5 hors réseau et vérifier le conteneur sain. Sous Windows, préparer le mode serveur avec `compose.serveur.yaml` ; le lanceur serveur `.sh` exige un shell compatible. Préparer batterie, adaptateur vidéo et deuxième poste.
+- Archiver hors secrets : version du code et du LLM, rapport d'usage, logs Capella, captures et copie exportée. Les rapports du 29/11 absents du dépôt doivent être récupérés avant de les annoncer comme preuves visibles.
+- Utiliser uniquement des cas publics. La dictée envoie l'audio chez Mistral ; elle ne convient pas à des données confidentielles, même si le LLM d'analyse est local.
+
+Depuis un environnement installé, pour le rejeu de réparation (sans accord automatique) :
+
+```sh
+python -m orchestration.run --cas cas/definitions/drone_s2_provisoire.json --llm faux --reponses orchestration/reponses_faux_llm/scenarios/s2_forme.json
+```
+
+Pour le refus commenté, remplacer le dernier chemin par `orchestration/reponses_faux_llm/scenarios/s2_refus_puis_correction.json` et suivre le scénario. Les jeux sont documentés dans `orchestration/reponses_faux_llm/scenarios/README.md` ; ils ne sont pas tous sélectionnables dans l'interface V2.

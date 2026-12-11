@@ -36,13 +36,13 @@ Le conteneur produit le ZIP Capella, Word et les autres livrables ; Capella rest
 
 Les paquets 2.1 ci-dessous restent disponibles comme version de secours. Ils
 précèdent la refonte du 4 décembre ; pour tester la nouvelle interface, utiliser
-le paquet Docker ci-dessus ou construire la branche V2 actuelle.
+les paquets Windows/Docker 2.3 ci-dessus ou construire les sources actuelles.
 
 **[Télécharger la version de test 2.1](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.1.0-preview.2)**
 
-Cette page est le point d'entrée de la nouvelle application. Le code V2 est sur
-`feat/studio-v2-plug-and-play`, avec l'interface dans [`studio`](../studio).
-La branche `main` et l'installation V1 de l'équipe restent indépendantes.
+Cette page est le point d'entrée de l'application V2. Le code de la branche
+`feat/studio-v2-plug-and-play` a été intégré par l'équipe à `main` ; l'interface est dans
+[`studio`](../studio). Les accès V1 et V2 restent distincts, sur le même moteur.
 Il n'est pas nécessaire de cloner le dépôt, de télécharger le code source ou
 d'installer Python pour essayer les paquets ci-dessous.
 
@@ -97,7 +97,11 @@ crédit ni clé API n'est partagé avec l'application. Ne pas envoyer les clés 
 une issue ou un compte rendu. Les consignes de l'écran **Agents** s'appliquent à
 toute cette V2 ; l'option limitée à une session n'est pas encore disponible.
 
-## Capella et limites de cette version
+## Capella et limites des paquets 2.1
+
+**Depuis la V2 2.3**, les diagrammes natifs sont activés avec une réserve de lisibilité en thème sombre ;
+la recette complète doit être renouvelée. L’état ci-dessous décrit les paquets 2.1 de secours.
+Le [kit du 11/12](../docs/soutenance_finale/313_kit_de_transmission.md) distingue les versions publiées.
 
 L'action **Vérifier et ouvrir dans Capella**, dans les livrables, travaille dans
 un espace V2 distinct. Fermer Capella avant de relancer une vérification.

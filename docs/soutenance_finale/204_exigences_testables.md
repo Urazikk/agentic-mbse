@@ -4,7 +4,7 @@ numero: 204
 date: 11/12/2026
 ---
 
-Séquence 2 (prototypage), état au 04/11/2026 ; ces 24 exigences sont reprises une à une, avec leur statut final, dans le cahier de recette (310). Sujet Thales : une chaîne d'agents LLM qui produit l'analyse
+Séquence 2 (prototypage), état historique au 04/11/2026 : les 24 exigences ci-dessous sont conservées telles quelles et reprises, avec leur statut final, dans le cahier de recette (310). Sujet Thales : une chaîne d'agents LLM qui produit l'analyse
 système ARCADIA (couche SA), les exigences système et la spécification système, sous le contrôle de l'ingénieur.
 
 Origine : **CdC** = cahier des charges Thales ou cadrage du tuteur (28/09) ; **Équipe** = déduite par notre analyse
@@ -49,3 +49,10 @@ Origine : **CdC** = cahier des charges Thales ou cadrage du tuteur (28/09) ; **�
 
 Couches LA et PA ; diagrammes Capella autres que [SAB] et [SDFB] (l'ingénieur crée ses vues) ; import
 automatique dans Capella sous Linux et macOS ; contrôle du sens métier (niveau 3), laissé à la relecture humaine.
+
+## Note de mise à jour (11/12/2026)
+
+Depuis cette version : deux exigences ajoutées, ENF-11 (application clé en main) et ENF-12 (web app Docker), suivies
+dans le 310 ; l'import dans Capella sur Mac ARM, hors périmètre au 04/11, existe dans la V2. Portée d'EF-07 :
+l'accord est donné par l'ingénieur en usage interactif ; la ligne de commande permet un accord scripté
+(`--auto accord`, démos et CI) qui écrit sur une copie, et le refuse en import direct (`--en-place`).
