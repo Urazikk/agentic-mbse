@@ -87,15 +87,24 @@ def revision_de_depart(revision: dict, importe: dict | None, journal: list[str])
     ne sont pas reprises : la révision n'est exportée qu'après un nouvel accord. Les uuid Capella posés par l'export
     d'origine sont retirés (la révision est écrite dans une nouvelle copie du modèle d'origine) ; ceux du modèle
     importé (S3) sont rendus par reinjecter_import."""
+    if not isinstance(revision, dict) or not isinstance(revision.get("etat"), dict):
+        return {"statut": "echec", "journal": ["SF1 : révision mal formée (version à réviser absente ou illisible)"]}
     demande = str(revision.get("demande") or "").strip()
     if not demande:
         return {"statut": "echec", "journal": ["SF1 : révision sans demande de l'ingénieur"]}
+    portee = revision.get("portee") or "modele"
+    if portee not in ("modele", "redaction"):
+        return {"statut": "echec", "journal": [f"SF1 : portée de révision inconnue {portee!r}"]}
     try:
-        srd = EtatSRD.model_validate(revision.get("etat") or {})
+        srd = EtatSRD.model_validate(revision["etat"])   # avant de lire srd.decisions : le modèle est validé d'abord
     except ValueError as e:
-        return {"statut": "echec", "journal": [f"SF1 : version à réviser illisible : {e}"]}
+        return {"statut": "echec", "journal": [f"SF1 : version à réviser illisible : {str(e).splitlines()[0]}"]}
     if not srd.fonctions:
         return {"statut": "echec", "journal": ["SF1 : version à réviser sans fonction"]}
+    if not srd.decisions or srd.decisions[-1].verdict != "accord":   # un état non approuvé ne contourne pas l'accord
+        return {"statut": "echec", "journal": ["SF1 : version à réviser non approuvée par l'ingénieur"]}
+    if portee == "redaction" and not revision.get("specification_precedente"):
+        return {"statut": "echec", "journal": ["SF1 : révision de la rédaction sans spécification précédente"]}
     srd.decisions, srd.iteration, srd.journal = [], 0, []
     base = srd.model_dump(mode="json")
     for champ in (*CHAMPS_SA, "exigences", "contraintes"):
@@ -104,10 +113,27 @@ def revision_de_depart(revision: dict, importe: dict | None, journal: list[str])
             e["source"] = "agent"
     if importe:
         reinjecter_import(base, importe)
+    notes = ([f"SF1 : spécification précédente non transmise à l'agent documentaire : {revision['specification_note']}"]
+             if revision.get("specification_note") else [])
+    if portee == "redaction":   # le modèle ne change pas : aucun agent SA ou Exigences, pas de pas à pas
+        notes.append("SF1 : révision de la rédaction seule : modèle, exigences, liens et contraintes inchangés, "
+                     "agents SA et Exigences non appelés")
     return {"etat": base, "version_precedente": base, "demande": demande, "demande_revision": demande,
             "retour": f"Demande de révision de l'ingénieur : {demande}",
+            **({"pas_a_pas": False} if portee == "redaction" else {}),
             "journal": [*journal, f"SF1 : révision de l'analyse {revision.get('depuis', '?')} "
-                                  f"({len(srd.fonctions)} fonctions, {len(srd.exigences)} exigences) : {demande}"]}
+                                  f"({len(srd.fonctions)} fonctions, {len(srd.exigences)} exigences) : {demande}",
+                        *notes]}
+
+
+def portee_revision(cas: dict) -> str | None:
+    """None hors révision, sinon "modele" (défaut) ou "redaction"."""
+    revision = cas.get("revision")
+    return (revision.get("portee") or "modele") if revision else None
+
+
+def redaction_seule(etat: EtatGraphe) -> bool:
+    return portee_revision(etat.get("cas") or {}) == "redaction"
 
 
 def motif_illisible(e: Exception) -> str:
@@ -186,6 +212,14 @@ def _consignes_appliquees(agent: str, consignes: dict[str, list[str]] | None) ->
     return [f"{sf} : {n} consigne(s) personnalisée(s) de l'ingénieur appliquée(s)"] if n else []
 
 
+def exigences_courantes(etat: EtatGraphe) -> list[dict] | None:
+    """Révision : exigences de la dernière proposition (l'état suit chaque proposition ; au départ, la version
+    approuvée), à montrer aux deux agents. None hors révision : prompts inchangés."""
+    if not etat["cas"].get("revision") or not etat.get("etat"):
+        return None
+    return etat["etat"].get("exigences") or []
+
+
 def agent_sa(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = None) -> dict:
     precedent = None
     if etat.get("retour") and etat.get("etat"):
@@ -197,7 +231,8 @@ def agent_sa(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = Non
                 ch.pop("echanges", None)
     existant = pour_llm(etat["importe"], CHAMPS_SA) if etat.get("importe") else None
     msg = [SystemMessage(prompts.systeme("sa", consignes)),
-           HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant))]
+           HumanMessage(prompts.utilisateur_sa(etat["cas"], etat.get("retour", ""), precedent, existant,
+                                               exigences_courantes(etat)))]
     texte, conso = appeler(llm, msg, "SA")
     apres_validation = (["SF2 : agent SA : correction automatique d'une analyse système déjà validée (pas à pas) : "
                          "la proposition finale montre la version corrigée"]
@@ -209,13 +244,13 @@ def agent_sa(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = Non
 
 def agent_exigences(etat: EtatGraphe, llm, consignes: dict[str, list[str]] | None = None) -> dict:
     precedent = None
-    if etat.get("retour") and etat.get("etat"):
+    if (etat.get("retour") or etat.get("version_precedente")) and etat.get("etat"):
         precedent = pour_llm(etat["etat"], CHAMPS_EXIGENCES)
     # S3 : exigences, liens et contraintes du modèle d'entrée, sans quoi l'agent les perd ou réutilise leurs IDs
     existant = pour_llm(etat["importe"], CHAMPS_EXIGENCES) if etat.get("importe") else None
     msg = [SystemMessage(prompts.systeme("exigences", consignes)),
            HumanMessage(prompts.utilisateur_exigences(etat["cas"], etat["sortie_sa"], etat.get("retour", ""),
-                                                      precedent, existant))]
+                                                      precedent, existant, exigences_courantes(etat)))]
     texte, conso = appeler(llm, msg, "EXIGENCES")
     return {"sortie_exigences": texte, "consommation": [conso],
             "journal": ["SF2 : agent Exigences"] + _consignes_appliquees("exigences", consignes)
@@ -298,6 +333,12 @@ CODES_APRES_EXIGENCES = {"FONCTION_ORPHELINE"}
 def exigences_de_depart(etat: EtatGraphe) -> str:
     """Pas à pas, contrôle de l'analyse système seule : exigences, liens et contraintes du modèle d'entrée (S3),
     sinon aucun ; jamais ceux d'une proposition précédente, que l'agent Exigences refera sur la nouvelle SA."""
+    if etat.get("version_precedente"):
+        # révision : exigences, liens et contraintes de la dernière proposition (au départ l'approuvée), pour que
+        # l'agent Exigences les retrouve après l'accord de la SA ; une exigence supprimée à la demande de l'ingénieur
+        # n'y revient pas, puisque l'état suit chaque proposition
+        courant = etat.get("etat") or {}
+        return json.dumps({k: courant.get(k, []) for k in CHAMPS_EXIGENCES}, ensure_ascii=False)
     importe = etat.get("importe") or {}
     return json.dumps({k: importe.get(k, []) for k in CHAMPS_EXIGENCES}, ensure_ascii=False)
 
@@ -305,39 +346,48 @@ def exigences_de_depart(etat: EtatGraphe) -> str:
 def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
     """SF3. sa_seule (génération pas à pas) : contrôle de l'analyse système avant l'agent Exigences, seules les
     anomalies que l'agent SA corrige sont gardées."""
+    if redaction_seule(etat):
+        return controle_redaction(etat)
     if sa_seule:
         etat = {**etat, "sortie_exigences": exigences_de_depart(etat)}
     srd, rapport, reparations = assembler(etat)
-    deja: set[tuple[str, str]] = set()
+    # hors révision : un défaut est « déjà connu » s'il a le même code sur le même élément (comportement S3 inchangé) ;
+    # en révision, la signature inclut le niveau et le message : une nouvelle boucle sur le même échange mais une autre
+    # fonction n'est pas masquée par un défaut déjà accepté
+    revision = bool(etat.get("version_precedente"))
+
+    def cle(a: Anomalie) -> tuple:
+        return (a.niveau, a.code, a.element, a.message) if revision else (a.code, a.element)
+    deja: set[tuple] = set()
     if srd is not None:
         importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
         rapport = controler(srd, importe=importe, fournies=fournies_controlees(etat))
         if importe is not None:   # S3 : défauts déjà présents dans le modèle d'entrée
-            deja = {(a.code, a.element) for a in controler(importe).anomalies}
-        if etat.get("version_precedente"):   # révision : défauts acceptés par l'ingénieur dans la version approuvée,
+            deja = {cle(a) for a in controler(importe).anomalies}
+        if revision:   # révision : défauts acceptés par l'ingénieur dans la version approuvée,
             # montrés sans relancer les agents (qui changeraient ce qu'il n'a pas demandé de changer)
             precedente = EtatSRD.model_validate(etat["version_precedente"])
-            deja |= {(a.code, a.element) for a in controler(precedente, importe=importe).anomalies}
+            deja |= {cle(a) for a in controler(precedente, importe=importe).anomalies}
     if sa_seule:
         rapport = Rapport([a for a in rapport.anomalies
                            if agent_responsable(asdict(a)) == "agent_sa" and a.code not in CODES_APRES_EXIGENCES])
     # un défaut préexistant de traçabilité est montré à l'ingénieur sans boucle ; un défaut de structure, lui, ne
     # peut pas être écrit dans Capella : il est à corriger même s'il vient du modèle d'entrée
-    nouvelles = Rapport([a for a in rapport.anomalies if (a.code, a.element) not in deja or a.niveau == "structure"])
+    nouvelles = Rapport([a for a in rapport.anomalies if cle(a) not in deja or a.niveau == "structure"])
     # pas à pas, analyse système validée : ses anomalies de traçabilité ont été vues par l'ingénieur à l'étape de la
     # SA ; elles lui sont remontrées à la validation finale, sans relancer l'agent SA (qui changerait la SA validée ;
     # relecture de Simon, PR #64). Un défaut de structure, lui, reste corrigé : il ne peut pas être écrit dans Capella.
-    acceptees: set[tuple[str, str]] = set()
+    acceptees: set[tuple] = set()
     if etat.get("pas_a_pas") and etat.get("sa_validee") and not sa_seule:
-        acceptees = {(a.code, a.element) for a in nouvelles.anomalies
+        acceptees = {cle(a) for a in nouvelles.anomalies
                      if a.niveau != "structure" and agent_responsable(asdict(a)) == "agent_sa"}
-        nouvelles = Rapport([a for a in nouvelles.anomalies if (a.code, a.element) not in acceptees])
+        nouvelles = Rapport([a for a in nouvelles.anomalies if cle(a) not in acceptees])
     retour = nouvelles.pour_agent()
     if retour and etat.get("demande"):   # sinon la correction automatique ferait oublier la demande de l'ingénieur
         retour += f"\n\nRappel de la demande de l'ingénieur, toujours à respecter : {etat['demande']}"
     maj: dict[str, Any] = {
-        "anomalies": [asdict(a) | {"preexistante": (a.code, a.element) in deja}
-                      | ({"sa_validee": True} if (a.code, a.element) in acceptees else {}) for a in rapport.anomalies],
+        "anomalies": [asdict(a) | {"preexistante": cle(a) in deja}
+                      | ({"sa_validee": True} if cle(a) in acceptees else {}) for a in rapport.anomalies],
         "retour": retour,
         "journal": [f"SF3{' (analyse système)' if sa_seule else ''} : {len(nouvelles.anomalies)} anomalie(s)"
                     + (" dont bloquantes" if nouvelles.bloquant else "")
@@ -357,6 +407,22 @@ def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
     return maj
 
 
+def controle_redaction(etat: EtatGraphe) -> dict:
+    """Révision de la rédaction seule : le modèle n'est ni régénéré ni réassemblé (la version approuvée reste telle
+    quelle, octet pour octet dans l'état). SF3 la contrôle quand même : un défaut de structure (non écrivable dans
+    Capella) arrête la révision, un défaut de traçabilité déjà accepté est seulement rappelé."""
+    srd = EtatSRD.model_validate(etat["etat"])
+    importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
+    rapport = controler(srd, importe=importe, fournies=[])
+    structure = [a for a in rapport.anomalies if a.niveau == "structure"]
+    return {"anomalies": [asdict(a) | {"preexistante": a.niveau != "structure"} for a in rapport.anomalies],
+            "retour": "",
+            "journal": [f"SF3 (rédaction seule) : {len(rapport.anomalies)} anomalie(s) de la version approuvée"
+                        + (", dont bloquantes : révision arrêtée" if structure else "")
+                        + ", modèle non modifié"],
+            "reparations": 0}
+
+
 # SF4 : faire valider les changements (pause humaine)
 def modifications(etat: EtatGraphe, sa_seule: bool = False) -> dict:
     """Révision : écarts avec la version approuvée, montrés à l'ingénieur avec la proposition ({} sinon). sa_seule
@@ -367,7 +433,8 @@ def modifications(etat: EtatGraphe, sa_seule: bool = False) -> dict:
     if sa_seule:
         e = {k: [x for x in v if x["type"] not in ("exigence", "contrainte")] if isinstance(v, list) else v
              for k, v in e.items()}
-    return {"modifications": e, "demande_revision": etat.get("demande_revision", "")}
+    return {"modifications": e, "demande_revision": etat.get("demande_revision", ""),
+            "portee": portee_revision(etat["cas"]) or "modele"}
 
 
 def validation_humaine(etat: EtatGraphe) -> dict:
@@ -462,6 +529,11 @@ def specification_markdown(srd: EtatSRD, anomalies: list[dict] | None = None) ->
 
 
 # SF5 : agent documentaire (Spécification Système rédigée)
+class RedactionIndisponible(RuntimeError):
+    """Révision de la rédaction seule : réponse du rédacteur absente, vide ou incomplète. Le nœud s'arrête avant
+    d'écrire quoi que ce soit : le run reste interrompu au checkpoint (reprise possible), aucun fichier n'est servi."""
+
+
 def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
                        consignes: dict[str, list[str]] | None = None) -> dict:
     """Après l'export : réécrit specification.md, et l'écrit aussi en Word (specification.docx), avec la prose de
@@ -478,12 +550,19 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
         noms = noms_elements(EtatSRD.model_validate_json(approuve.read_text(encoding="utf-8")))
         for el in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences, *srd.contraintes]:
             el.nom = noms.get(el.id, el.nom)
-    demandes = [d for d in dict.fromkeys((etat.get("demande_revision", ""), etat.get("demande", ""))) if d]
+    # En rédaction seule, aucun appel n'a encore appliqué les refus intermédiaires : tous doivent parvenir
+    # au rédacteur, pas seulement le dernier. Hors de cette portée, conserver le comportement historique.
+    refus_redaction = [d.commentaire for d in srd.decisions if d.verdict == "refus"] if redaction_seule(etat) else []
+    demandes = [d for d in dict.fromkeys((etat.get("demande_revision", ""), *refus_redaction,
+                                         etat.get("demande", ""))) if d]
     demande = " ; puis : ".join(demandes) if etat.get("version_precedente") else ""
+    precedente = (etat["cas"].get("revision") or {}).get("specification_precedente") if demande else None
     msg = [SystemMessage(prompts.systeme("documentaire", consignes)),
            HumanMessage(documentaire.message_utilisateur(srd)
                         + (f"\n\nDemande de révision de l'ingénieur, à appliquer à la rédaction si elle la concerne "
-                           f": {demande}" if demande else ""))]
+                           f": {demande}. En cas de contradiction entre ces demandes, la plus récente prime."
+                           if demande else "")
+                        + (prompts.bloc_specification_precedente(precedente) if precedente else ""))]
     redacteur = getattr(llm, "model_name", None) or getattr(llm, "model", None) or llm._llm_type
     maj: dict[str, Any] = {}
     try:
@@ -491,11 +570,21 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
         maj["consommation"] = [conso]
         d, _ = charger_json(texte)
     except Exception as e:   # étape de mise en forme : son échec ne doit pas faire perdre l'export
+        if redaction_seule(etat):   # la prose est tout ce que cette révision produit : jamais de texte générique
+            raise RedactionIndisponible(f"l'agent documentaire n'a pas répondu ({type(e).__name__} : "
+                                        f"{str(e)[:200]}) ; la révision peut être reprise") from e
         d, journal = None, [f"SF5 : agent documentaire indisponible ({type(e).__name__}) : spécification sans "
                             "textes rédigés"]
     else:
         journal = []
     redaction, notes = documentaire.valider_redaction(d, srd)
+    if redaction_seule(etat):   # avant toute écriture : un paragraphe attendu manquant ne passe pas en silence
+        manquants = [m for m in ("introduction", "contexte") if not redaction[m]] \
+            + [f"description de {c.id}" for c in srd.capacites if c.id not in redaction["capacites"]]
+        if manquants:
+            raise RedactionIndisponible("rédaction incomplète, paragraphe(s) absent(s) ou écarté(s) : "
+                                        + ", ".join(manquants) + (" (" + " ; ".join(notes) + ")" if notes else "")
+                                        + " ; la révision peut être reprise")
     from sf5.images import existantes   # vues produites par l'export, liens relatifs pour le Markdown
     vues = [(s.relative_to(dossier).as_posix(), p, legende) for s, p, legende in existantes(srd, dossier)]
     contenu = documentaire.blocs(srd, etat.get("anomalies", []), redaction, str(redacteur), vues)

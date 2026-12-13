@@ -1776,6 +1776,11 @@ function ongletProposition() {
 
 /* Modification d'une analyse exportée : demande de l'ingénieur, analyse d'origine et, à la relecture, éléments
    ajoutés, modifiés et supprimés par rapport à la version approuvée (le reste doit être inchangé). */
+function valeurModification(valeur) {
+  if (valeur == null || valeur === '' || (Array.isArray(valeur) && !valeur.length)) return 'Aucun';
+  return typeof valeur === 'object' ? JSON.stringify(valeur) : String(valeur);
+}
+
 function blocModifications(sess) {
   if (!sess.revised_from) return null;
   const c = sess.changes;
@@ -1783,18 +1788,26 @@ function blocModifications(sess) {
   const listes = c ? groupes.filter(([cle]) => (c[cle] || []).length).map(([cle, un, plusieurs]) =>
     h('div', { class: `modifs-groupe modifs-${cle}` },
       h('p', { class: 'modifs-titre' }, `${c[cle].length > 1 ? plusieurs : un} (${c[cle].length})`),
-      h('ul', { role: 'list' }, c[cle].map((x) => h('li', null, `${x.type} ${x.id} ${x.nom || ''}`.trim()))))) : [];
+      h('ul', { role: 'list' }, c[cle].map((x) => h('li', null,
+        h('span', null, `${x.type} ${x.id} ${x.nom || ''}`.trim()),
+        x.details?.length ? h('details', { class: 'modifs-detail' },
+          h('summary', null, 'Voir les valeurs avant et après'),
+          x.details.map((d) => h('div', { class: 'modifs-champ' },
+            h('strong', null, humaniser(String(d.champ))),
+            h('p', null, h('span', { class: 'muet' }, 'Avant : '), valeurModification(d.avant)),
+            h('p', null, h('span', { class: 'muet' }, 'Après : '), valeurModification(d.apres))))) : null))))) : [];
   return h('section', { class: 'modifs', 'aria-labelledby': 'modifs-titre' },
     h('h2', { id: 'modifs-titre', class: 'titre-section' }, 'Modification d’une analyse exportée'),
     sess.change_request && h('p', null, h('strong', null, 'Votre demande : '), String(sess.change_request)),
+    sess.revision_scope === 'document' && h('p', { class: 'aide' }, 'Rédaction seulement : le modèle et les exigences sont conservés. Après votre accord, relisez la nouvelle spécification dans les livrables.'),
     h('p', { class: 'aide' }, 'Repart de la version approuvée de ',
       h('a', { href: `#/analyse/${enc(sess.revised_from)}/livrables` }, 'l’analyse d’origine'),
       ', qui reste inchangée avec ses fichiers.'),
     c ? (listes.length
       ? h('div', { class: 'modifs-listes' }, listes)
-      : h('p', { class: 'alerte-douce' }, icone('alerte'), 'Aucun élément n’a changé par rapport à la version approuvée.'))
+      : h('p', { class: 'alerte-douce' }, icone('alerte'), 'Aucun changement des éléments du modèle détecté. La rédaction de la spécification est produite après l’accord et reste à relire.'))
       : null,
-    c && listes.length ? h('p', { class: 'aide' }, 'Tout le reste est identique à la version approuvée. Vérifiez qu’aucun élément n’a été modifié ou supprimé sans que vous l’ayez demandé.') : null,
+    c && listes.length ? h('p', { class: 'aide' }, 'Cette comparaison porte sur les éléments du modèle. Vérifiez les changements proposés ; la rédaction de la spécification est produite après l’accord et reste à relire.') : null,
     c?.titre ? h('p', { class: 'aide' }, `Titre : ${c.titre.avant} → ${c.titre.apres}`) : null);
 }
 
@@ -1810,8 +1823,11 @@ function blocModifier(sess) {
     onclick: () => ouvrirModification(sess, bouton) }, 'Demander une modification');
   return h('section', { class: 'bloc', 'aria-labelledby': 'modifier-titre' },
     h('h2', { id: 'modifier-titre', class: 'bloc-titre' }, 'Faire évoluer cette analyse'),
-    h('p', { class: 'muet' }, 'Le modèle Capella, les exigences ou la spécification Word ne vous conviennent pas, ou vous voulez les mettre à jour ? Décrivez la modification : l’IA repart de la version approuvée et ne change que ce que vous demandez. Vous relirez la nouvelle proposition, avec la liste des changements, avant que de nouveaux fichiers soient créés. Cette analyse et ses fichiers restent inchangés.'),
-    h('div', { class: 'actions' }, bouton));
+    h('p', { class: 'muet' }, 'Le modèle Capella, les exigences ou la spécification Word ne vous conviennent pas, ou vous voulez les mettre à jour ? Décrivez la modification : l’IA repart de la version approuvée pour proposer les changements. Vous relirez la nouvelle proposition, avec la liste des changements, avant que de nouveaux fichiers soient créés. Cette analyse et ses fichiers restent inchangés.'),
+    h('div', { class: 'actions' }, bouton),
+    h('p', { class: 'aide' }, 'Vous avez modifié le projet dans Capella ? ',
+      h('a', { href: '#/nouvelle' }, 'Déposer le projet modifié dans une nouvelle analyse'),
+      ' pour partir de cette copie (scénario S3). Les retouches locales d’un Word ne sont pas synchronisées automatiquement.'));
 }
 
 function ouvrirModification(sess, declencheur) {
@@ -1819,6 +1835,9 @@ function ouvrirModification(sess, declencheur) {
   const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
   const zone = h('textarea', { id: 'demande-modification', class: 'champ champ-texte', rows: 5, required: true, 'aria-describedby': 'modification-aide',
     placeholder: 'Par exemple : ajouter une fonction « Enregistrer la vidéo » réalisée par le drone, reliée à REQ-004 ; dans la spécification, détailler le contexte opérationnel.' });
+  const portee = h('select', { id: 'portee-modification', class: 'champ', 'aria-describedby': 'portee-modification-aide' },
+    h('option', { value: 'model' }, 'Modèle Capella et exigences'),
+    h('option', { value: 'document' }, 'Rédaction de la spécification seulement'));
   const envoyer = h('button', { type: 'submit', class: 'bouton bouton-principal' }, 'Préparer la modification');
   const fermer = () => { if (!state.envoi) dialogue.close(); };
   const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'modification-titre' },
@@ -1836,8 +1855,8 @@ function ouvrirModification(sess, declencheur) {
       erreur.hidden = true;
       occuper(envoyer, 'Envoi…');
       try {
-        const corps = { comment, revision: revisionDe(sess) };
-        if (pasAPas()) corps.step_by_step = true;
+        const corps = { comment, revision: revisionDe(sess), scope: portee.value };
+        if (portee.value === 'model' && pasAPas()) corps.step_by_step = true;
         const r = await api.modifier(state.sessionId, corps);
         state.envoi = false;
         dialogue.close();
@@ -1854,10 +1873,13 @@ function ouvrirModification(sess, declencheur) {
     h('div', { class: 'modale-tete' },
       h('h2', { id: 'modification-titre', class: 'modale-titre' }, 'Faire évoluer cette analyse'),
       h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: fermer }, icone('fermer'))),
-    h('p', { class: 'muet' }, 'Une nouvelle analyse repart de la version approuvée, avec la même IA. Rien n’est créé avant votre accord sur la nouvelle proposition.'),
+    h('p', { class: 'muet' }, 'Une nouvelle analyse repart de la version approuvée, avec la même IA. Les nouveaux livrables sont produits après votre accord. Les fichiers de la version précédente restent disponibles.'),
+    h('label', { class: 'etiquette', for: 'portee-modification' }, 'Ce que vous souhaitez modifier'),
+    portee,
+    h('p', { class: 'aide', id: 'portee-modification-aide' }, 'Rédaction seulement : introduction, contexte et descriptions des capacités. Le modèle et les exigences sont conservés sans rappeler leurs agents. Pour changer le texte d’une exigence, choisissez « Modèle Capella et exigences ».'),
     h('label', { class: 'etiquette', for: 'demande-modification' }, 'Que faut-il changer ?'),
     zone,
-    h('p', { class: 'aide', id: 'modification-aide' }, 'Analyse système, exigences ou rédaction de la spécification : nommez les éléments concernés (identifiants FCT-, REQ-...) et la modification souhaitée.'),
+    h('p', { class: 'aide', id: 'modification-aide' }, 'Nommez les éléments concernés (FCT-, REQ-…) et la modification souhaitée. Cette action reprend la version enregistrée dans l’atelier ; elle ne lit pas les modifications faites dans un fichier sur votre ordinateur.'),
     erreur,
     h('div', { class: 'actions actions-fin' }, h('button', { type: 'button', class: 'bouton bouton-discret', onclick: fermer }, 'Annuler'), envoyer)));
   dialogue.addEventListener('cancel', (e) => { if (state.envoi) e.preventDefault(); });
@@ -2181,7 +2203,9 @@ function ouvrirCorrection(sess, declencheur) {
     h('div', { class: 'modale-tete' },
       h('h2', { id: 'correction-titre', class: 'modale-titre' }, 'Demander une correction'),
       h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: () => { if (!state.envoi) dialogue.close(); } }, icone('fermer'))),
-    h('p', { class: 'muet' }, `${etapeSA(sess) ? 'L’agent SA préparera une nouvelle analyse système' : 'Les agents prépareront une nouvelle révision'} en tenant compte de votre demande. Rien n’est exporté${rev != null ? ` ; la ${libelleRevision(rev).toLowerCase()} reste consultable` : ''}.`),
+    h('p', { class: 'muet' }, sess.revision_scope === 'document'
+      ? 'Votre demande de rédaction sera mise à jour. Le modèle et les exigences restent inchangés ; un nouvel accord sera nécessaire avant de produire les fichiers.'
+      : `${etapeSA(sess) ? 'L’agent SA préparera une nouvelle analyse système' : 'Les agents prépareront une nouvelle révision'} en tenant compte de votre demande. Rien n’est exporté${rev != null ? ` ; la ${libelleRevision(rev).toLowerCase()} reste consultable` : ''}.`),
     h('label', { class: 'etiquette', for: 'commentaire-correction' }, 'Que faut-il corriger ?'),
     zone,
     h('p', { class: 'aide', id: 'correction-aide' }, 'Nommez l’élément concerné et la modification souhaitée.'),
@@ -2622,7 +2646,7 @@ function ongletLivrables() {
       k === 'revue' ? h('button', { type: 'button', class: 'bouton bouton-secondaire', onclick: () => changerOnglet('proposition', true) }, 'Relire la proposition') : null));
   } else {
     const restants = liste.filter((a) => !hote.fichiers.includes(a));
-    const ordre = { capella: 0, word: 1 };
+    const ordre = { capella: 0, word: 1, markdown: 2 };
     const principaux = restants.filter((a) => a.kind in ordre).sort((x, y) => ordre[x.kind] - ordre[y.kind]);
     const diagrammes = restants.filter((a) => a.kind === 'diagram');
     const techniques = restants.filter((a) => !(a.kind in ordre) && a.kind !== 'diagram');
@@ -2631,6 +2655,8 @@ function ongletLivrables() {
         h('h2', { id: 'fichiers-titre', class: 'bloc-titre' }, 'Vos fichiers'),
         aideTerme('copie')),
       h('p', { class: 'muet' }, 'Créés à partir de la version que vous avez approuvée.'),
+      !restants.some((a) => a.kind === 'word') && h('p', { class: 'alerte-douce', role: 'status' },
+        'Le document Word n’a pas été produit. Téléchargez le Markdown s’il est disponible et consultez le journal pour connaître la cause.'),
       principaux.length
         ? h('ul', { class: 'livrables livrables-principaux', role: 'list' }, principaux.map((a) => {
           const md = a.kind === 'word' && liste.find((x) => x.kind === 'markdown' && /^specification\.md$/i.test(String(x.name || '')));
@@ -2647,7 +2673,7 @@ function ongletLivrables() {
         blocApercuDiagrammes(diagrammes, sess)) : null,
       techniques.length ? h('details', { class: 'accordeon' },
         h('summary', null, 'Fichiers avancés', h('span', { class: 'compte' }, String(techniques.length))),
-        h('p', { class: 'aide' }, 'Texte Markdown (même contenu que le Word, en texte brut) et données JSON (pour un traitement automatique).'),
+        h('p', { class: 'aide' }, 'Données structurées et fichiers de contrôle pour un traitement automatique.'),
         h('ul', { class: 'livrables', role: 'list' }, techniques.map((a) => carteLivrable(a, false)))) : null));
   }
 

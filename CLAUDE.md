@@ -267,6 +267,14 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   --demande "..."` ; V1 : « Faire évoluer cette analyse » sous la bulle d'export (`session.reviser`, `revisable`) ;
   V2 : `POST /api/sessions/{id}/revise`, bloc « Faire évoluer cette analyse » des livrables, section « Modification
   d'une analyse exportée » de la proposition (refusé pour les exemples enregistrés). Tests : `tests/test_revision.py`.
+- Revue de l'aller-retour (13/12) : les prompts de révision et le pas à pas reprennent les exigences de la
+  dernière proposition, avec la demande initiale et le refus suivant. Les anomalies acceptées sont comparées
+  aussi par leur message ; les écarts exposent `details` (avant/après). Portée explicite `revision.portee` :
+  `modele` (défaut) ou `redaction` (`scope:"document"` en API V2, `--portee redaction` en CLI). En rédaction seule,
+  aucun agent SA/Exigences ; nouvel accord, puis prose complète obligatoire, sinon interruption et reprise.
+  Snapshot `specification.md` limité à 40 000 caractères, jamais tronqué ; aucune synchronisation automatique
+  du Word téléchargé. Les téléchargements V2 exigent un graphe terminé, mais restent possibles pendant une
+  validation Capella. Recette et limites : `docs/recette_retours_thales_2026-12-13.md`.
 - Génération pas à pas (05/12, demande d'Oscar, branche `oscar/generation-pas-à-pas`) : `pas_a_pas` dans l'entrée du
   graphe ; l'agent SA est suivi de `controle_sa` (contrôles de la SA seule : anomalies que l'agent SA corrige, sans
   `FONCTION_ORPHELINE` qu'une exigence pourra lever ; exigences de départ = celles du modèle d'entrée S3 ou aucune) et

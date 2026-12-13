@@ -123,6 +123,9 @@ def main() -> None:
     p.add_argument("--reviser", metavar="RUN_ID", help="réviser une analyse exportée : nouvelle analyse qui repart de "
                    "sa version approuvée, avec --demande ; l'origine n'est pas modifiée")
     p.add_argument("--demande", help="avec --reviser : ce qu'il faut changer (SA, exigences ou spécification)")
+    p.add_argument("--portee", choices=("modele", "redaction"), default="modele",
+                   help="avec --reviser : modele (défaut, agents SA et Exigences) ou redaction (prose de la "
+                        "spécification seulement, modèle inchangé, pas à pas ignoré)")
     p.add_argument("--pas-a-pas", action="store_true",
                    help="génération pas à pas : pause après l'agent SA pour valider l'analyse système avant que "
                         "l'agent Exigences ne travaille dessus (puis validation finale, comme sans l'option)")
@@ -142,7 +145,7 @@ def main() -> None:
             raise SystemExit(f"Erreur : aucun run {a.reviser!r} à réviser dans {sortie}")
         origine = json.loads(chemin_origine.read_text(encoding="utf-8"))
         try:
-            cas_brut = cas_de_revision(origine, sortie / a.reviser, a.reviser, a.demande or "")
+            cas_brut = cas_de_revision(origine, sortie / a.reviser, a.reviser, a.demande or "", portee=a.portee)
         except ValueError as e:
             raise SystemExit(f"Erreur : {e}") from None
         run_id = uuid.uuid4().hex[:8]
@@ -151,7 +154,8 @@ def main() -> None:
         chemin_cas.write_text(json.dumps(cas_brut, ensure_ascii=False, indent=2), encoding="utf-8")
         meta = {"cas": str(chemin_cas), "llm": a.llm if a.llm != PAR_DEFAUT else origine["llm"],
                 "modele": origine.get("modele"), "en_place": False,
-                "max_corrections": origine.get("max_corrections", a.max_corrections), "pas_a_pas": a.pas_a_pas,
+                "max_corrections": origine.get("max_corrections", a.max_corrections),
+                "pas_a_pas": a.pas_a_pas and a.portee == "modele",
                 "reponses": str(a.reponses or origine.get("reponses") or reponses_par_defaut(chemin_cas, cas_brut))}
         (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         print(f"Révision {run_id} de l'analyse {a.reviser} : {cas_brut['revision']['demande']}")

@@ -671,29 +671,33 @@ def revisable(run_id: str, sortie: pathlib.Path | None = None) -> str | None:
     return None
 
 
-def cas_revision(run_id: str, demande: str, sortie: pathlib.Path | None = None) -> tuple[dict, str | None]:
+def cas_revision(run_id: str, demande: str, sortie: pathlib.Path | None = None, *,
+                 portee: str = "modele") -> tuple[dict, str | None]:
     """Cas d'une révision (orchestration.revision) et modèle Capella d'origine, où la révision écrit une nouvelle
-    copie."""
+    copie. portee : "modele" (défaut) ou "redaction" (prose de la spécification seulement ; ValueError lisible si la
+    spécification précédente est absente)."""
     sortie = sortie or SORTIE
     raison = revisable(run_id, sortie)
     if raison:
         raise ValueError(f"révision impossible : {raison}")
     meta = _meta(sortie, run_id)
-    return cas_de_revision(meta, sortie / run_id, run_id, demande), meta.get("modele")
+    return cas_de_revision(meta, sortie / run_id, run_id, demande, portee=portee), meta.get("modele")
 
 
 def reviser(run_id: str, demande: str, llm: str | None = None, sortie: pathlib.Path | None = None,
             suivi: Callable[[str], None] | None = None, au_depart: Callable[[str], None] | None = None,
-            pas_a_pas: bool = False) -> str:
+            pas_a_pas: bool = False, *, portee: str = "modele") -> str:
     """Révise une analyse exportée : nouvelle analyse qui repart de sa version approuvée avec la demande de
     l'ingénieur, jusqu'à la pause humaine ; l'origine et ses fichiers restent intacts, et la révision n'est
     exportée (nouvelle copie, nouvelle spécification) qu'après un nouvel accord. llm : celui de l'origine par
-    défaut. Renvoie l'identifiant de la révision."""
+    défaut. portee="redaction" : modèle, exigences, liens et contraintes inchangés, seule la prose est réécrite ;
+    le pas à pas est alors ignoré (rien à valider étape par étape). Renvoie l'identifiant de la révision."""
     sortie = sortie or SORTIE
-    cas, modele = cas_revision(run_id, demande, sortie)
+    cas, modele = cas_revision(run_id, demande, sortie, portee=portee)
     meta = _meta(sortie, run_id)
     return lancer(cas, llm or meta["llm"], modele=modele, max_corrections=meta.get("max_corrections", 3),
-                  sortie=sortie, en_place=False, suivi=suivi, au_depart=au_depart, pas_a_pas=pas_a_pas)
+                  sortie=sortie, en_place=False, suivi=suivi, au_depart=au_depart,
+                  pas_a_pas=pas_a_pas and portee == "modele")
 
 
 def etat_run(run_id: str, sortie: pathlib.Path | None = None) -> str:

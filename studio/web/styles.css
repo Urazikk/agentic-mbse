@@ -1683,3 +1683,9 @@ select.champ {
 .modifs-titre { font-weight: 600; }
 .modifs-groupe ul { margin: 2px 0 0 16px; padding: 0; }
 .modifs-supprimes .modifs-titre { color: var(--rouge); }
+
+.modifs-groupe { min-width: 0; max-width: 100%; }
+.modifs-detail { margin: 6px 0 12px; overflow-wrap: anywhere; }
+.modifs-detail summary { cursor: pointer; color: var(--bleu, #0067c7); }
+.modifs-champ { margin-top: 8px; padding: 8px 12px; border-left: 2px solid #bdd4df; }
+.modifs-champ p { margin: 4px 0; white-space: pre-wrap; }
