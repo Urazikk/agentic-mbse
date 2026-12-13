@@ -4,7 +4,7 @@
 set -eu
 ICI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export COMPOSE_DISABLE_ENV_FILE=1
-IMAGE=atelier-mbse-v2:docker-preview
+IMAGE=atelier-mbse-v2:2.4.0
 ARCHIVE=atelier-mbse-v2-image.tar.gz
 export ATELIER_MBSE_PORT="${ATELIER_MBSE_PORT:-18742}"
 ADRESSE="http://127.0.0.1:${ATELIER_MBSE_PORT}/"

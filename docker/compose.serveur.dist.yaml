@@ -6,7 +6,7 @@ name: atelier-mbse-serveur
 
 services:
   atelier:
-    image: atelier-mbse-v2:docker-preview
+    image: atelier-mbse-v2:2.4.0
     platform: linux/amd64
     pull_policy: never
     ports:

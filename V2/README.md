@@ -2,7 +2,10 @@
 
 ## Nouvelle interface et paquet Docker pour le professeur
 
-**[Télécharger la version 2.3 (paquets Docker et installeur Windows)](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.3.0-preview.1)**
+**[Télécharger la version 2.4 (paquets Docker et installeur Windows)](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.4.0)** · [notes de la version](NOTES-2.4.md)
+
+Les versions précédentes (2.3, 2.1) restent téléchargeables sur la page des releases. Le DMG Mac publié est le 2.1 :
+il **ne contient pas** les corrections et fonctions de la 2.4.
 
 | Pour | Fichier | Guide |
 |---|---|---|
@@ -36,7 +39,7 @@ Le conteneur produit le ZIP Capella, Word et les autres livrables ; Capella rest
 
 Les paquets 2.1 ci-dessous restent disponibles comme version de secours. Ils
 précèdent la refonte du 4 décembre ; pour tester la nouvelle interface, utiliser
-les paquets Windows/Docker 2.3 ci-dessus ou construire les sources actuelles.
+les paquets Windows/Docker 2.4 ci-dessus ou construire les sources actuelles.
 
 **[Télécharger la version de test 2.1](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.1.0-preview.2)**
 

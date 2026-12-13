@@ -199,3 +199,29 @@ esac
     archive.write_bytes(b"autre")
     refus = subprocess.run(commande, env=env, capture_output=True, text=True, check=False)
     assert refus.returncode != 0 and "corrompue" in refus.stderr
+
+
+def test_tag_image_unique_et_donnees_conservees_a_la_mise_a_jour(tmp_path):
+    """Un seul tag d'image dans tout ce qui est livré ; projets Compose et volumes inchangés (données gardées)."""
+    import importlib.util
+    racine = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("paquet_docker", racine / "V2/docker/paquet_docker.py")
+    paquet_docker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(paquet_docker)
+    tag = paquet_docker.IMAGE
+    assert tag == "atelier-mbse-v2:2.4.0"
+    attendus = {
+        "compose.yaml": ("atelier-mbse-v2", "atelier-mbse-v2-data"),
+        "V2/docker/compose.dist.yaml": ("atelier-mbse-v2", "atelier-mbse-v2-data"),
+        "compose.serveur.yaml": ("atelier-mbse-serveur", "atelier-mbse-serveur-data"),
+        "docker/compose.serveur.dist.yaml": ("atelier-mbse-serveur", "atelier-mbse-serveur-data"),
+    }
+    for fichier, (projet, volume) in attendus.items():
+        texte = (racine / fichier).read_text(encoding="utf-8")
+        assert f"image: {tag}\n" in texte and "docker-preview" not in texte, fichier
+        assert f"\nname: {projet}\n" in texte and f"-{volume}}}" in texte, fichier
+    for lanceur in ("V2/docker/Demarrer-Atelier-MBSE-Docker.cmd", "V2/docker/demarrer-docker.sh"):
+        assert tag in (racine / lanceur).read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="--image doit rester"):
+        paquet_docker.main(["--sortie", str(tmp_path), "--image", "atelier-mbse-v2:autre"])
+    assert not (tmp_path / paquet_docker.NOM).exists()

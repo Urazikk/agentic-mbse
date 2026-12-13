@@ -6,7 +6,7 @@ humain, export, téléchargement des livrables, refus Capella 409, rapport d'usa
 seule, arrêt sans -v puis redémarrage et historique retrouvé. Volume du smoke effacé à la fin (sauf --garder).
 
   python V2/docker/smoke_docker.py                       # dépôt : compose.yaml, construit l'image
-  python V2/docker/smoke_docker.py --no-build            # image atelier-mbse-v2:docker-preview déjà présente
+  python V2/docker/smoke_docker.py --no-build            # image atelier-mbse-v2:2.4.0 déjà présente
   python smoke_docker.py --compose compose.dist.yaml     # paquet extrait (image chargée par docker load)
 """
 from __future__ import annotations
