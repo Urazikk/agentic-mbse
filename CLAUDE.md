@@ -252,6 +252,21 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
 - Ollama : `creer_llm("ollama-qwen")` passe par l'API native (`langchain-ollama`) avec `num_ctx` fixé
   (`contexte` dans `benchmark/fournisseurs.py`, 16 384 par défaut, `OLLAMA_NUM_CTX`) ; `noeuds.appeler`
   ajoute une alerte `SF7 : alerte` si le prompt estimé + 4 000 tokens de réponse dépasse ce contexte.
+- Aller-retour (13/12, demande du tuteur Thales, Rémy Drouin : « si le contenu du Word, des exigences ou du Capella ne
+  me convient pas, que je puisse le mettre à jour ») : faire évoluer une analyse exportée. Nouvelle analyse dont le
+  cas = cas d'origine + `revision` {`depuis`, `demande`, `etat` approuvé} (`orchestration/revision.cas_de_revision` :
+  refusée si l'origine n'est pas exportée ou a été importée directement) ; `noeuds.revision_de_depart` (dans
+  `qualifier`) repart de l'état approuvé (décisions remises à zéro, uuid de l'export d'origine retirés, uuid importés
+  S3 réinjectés) avec `retour` = la demande, comme un refus commenté ; `prompts.CONSIGNE_REVISION(_EXIGENCES)`
+  (ne changer que ce que la demande vise ; prompts sans révision inchangés). En révision, les exigences fournies
+  peuvent changer (`fournies_controlees` : ni rétablissement mot pour mot ni `EXIGENCE_FOURNIE_*`) ; anomalies déjà
+  présentes dans la version approuvée = préexistantes. Écarts avec la version approuvée (`sf3/ecarts.py` : ajoutés,
+  modifiés, supprimés, titre ; lien changé = exigence modifiée) dans la pause (`modifications`, `demande_revision`,
+  SA seule à l'étape `sa`) et au journal ; l'agent documentaire reçoit la demande ; l'export écrit une nouvelle copie
+  du même modèle d'origine ; l'analyse d'origine et ses fichiers ne changent pas. CLI : `run.py --reviser <id>
+  --demande "..."` ; V1 : « Faire évoluer cette analyse » sous la bulle d'export (`session.reviser`, `revisable`) ;
+  V2 : `POST /api/sessions/{id}/revise`, bloc « Faire évoluer cette analyse » des livrables, section « Modification
+  d'une analyse exportée » de la proposition (refusé pour les exemples enregistrés). Tests : `tests/test_revision.py`.
 - Génération pas à pas (05/12, demande d'Oscar, branche `oscar/generation-pas-à-pas`) : `pas_a_pas` dans l'entrée du
   graphe ; l'agent SA est suivi de `controle_sa` (contrôles de la SA seule : anomalies que l'agent SA corrige, sans
   `FONCTION_ORPHELINE` qu'une exigence pourra lever ; exigences de départ = celles du modèle d'entrée S3 ou aucune) et
@@ -463,7 +478,7 @@ de l'ingénieur. Utilisateur cible : ingénieur ou architecte système chez Thal
   le `.html`, captures du paquet poste ; 05/12 : vue en taille réelle, diagrammes natifs [SAB]/[SDFB] dans Capella avec la réserve
   du thème sombre, identifiants serveur obligatoires et `MBSE_AUTH_AMONT`, dépannage migration 7.0.1) et vidéo `docs/videos/atelier_mbse_guide.mp4` (1 min 43, motion design et vraies
   captures, source `docs/videos/guide_source/`, storyboard `docs/videos/storyboard.md`).
-- Tests : `python -m pytest tests -q` (635 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
+- Tests : `python -m pytest tests -q` (644 tests). Aucun ne doit dépendre du réseau ou d'une clé API. Lint :
   `ruff check .` (doit passer, comme en CI). Audit complet et feuille de route : `docs/audit_2026-09-29.md`.
 
 ## Prochaine étape (chemin critique)

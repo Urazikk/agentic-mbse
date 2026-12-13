@@ -13,6 +13,7 @@ Usage :
   python -m orchestration.run --cas ... --differer          # s'arrêter à la validation humaine
   python -m orchestration.run --cas ... --pas-a-pas         # valider l'analyse système avant les exigences
   python -m orchestration.run --reprendre 1a2b3c4d          # la reprendre plus tard, sans rappeler les agents
+  python -m orchestration.run --reviser 1a2b3c4d --demande "Ajouter ..."   # réviser une analyse exportée
 LLM par défaut : gemini-lite (Gemini, gratuit, depuis le 29/11) ; codestral (Mistral) avec une clé facturée.
 Les clés API sont lues dans .env (voir .env.exemple).
 """
@@ -30,6 +31,7 @@ from .faux_llm import REPONSES
 from .graphe import construire_graphe
 from .llm import PAR_DEFAUT, creer_llm, erreur_api
 from .noeuds import specification_markdown
+from .revision import afficher_modifications, cas_de_revision
 
 
 def afficher(pause: dict, dossier: pathlib.Path | None = None) -> None:
@@ -42,6 +44,9 @@ def afficher(pause: dict, dossier: pathlib.Path | None = None) -> None:
               "rien n'est écrit avant la validation finale.")
     print(f"\n{len(e['capacites'])} capacités, {len(e['fonctions'])} fonctions, {len(e['echanges'])} échanges"
           + ("" if sa else f", {len(e['exigences'])} exigences, {len(e['liens'])} liens"))
+    modifications = afficher_modifications(pause)   # révision : écarts avec la version approuvée
+    for ligne in modifications:
+        print(ligne)
     for a in pause["anomalies"]:
         print(f"  [{a['code']}] {a['element']} : {a['message']}"
               + (" (déjà dans le modèle d'entrée)" if a.get("preexistante") else "")
@@ -52,6 +57,9 @@ def afficher(pause: dict, dossier: pathlib.Path | None = None) -> None:
         titre = ("# Analyse système à valider (étape 1 sur 2 : les exigences viendront après votre accord ; rien "
                  "n'est encore écrit)" if sa else "# Proposition à valider (rien n'est encore écrit)")
         texte = specification_markdown(EtatSRD.model_validate(e)).replace("# Spécification système", titre, 1)
+        if modifications:
+            texte = texte.replace("\n## Capacités", "\n## Révision\n" + "\n".join(
+                f"- {x.strip()}" for x in modifications) + "\n\n## Capacités", 1)
         (dossier / "proposition.md").write_text(texte + ("\n## Anomalies restantes\n" + "\n".join(anomalies) + "\n"
                                                         if anomalies else ""), encoding="utf-8")
         print(f"Proposition complète à relire : {dossier / 'proposition.md'}")
@@ -112,6 +120,9 @@ def main() -> None:
     p.add_argument("--differer", action="store_true",
                    help="s'arrêter à la pause humaine (après les --decisions) ; reprendre avec --reprendre")
     p.add_argument("--reprendre", metavar="RUN_ID", help="reprendre un run arrêté à la pause humaine")
+    p.add_argument("--reviser", metavar="RUN_ID", help="réviser une analyse exportée : nouvelle analyse qui repart de "
+                   "sa version approuvée, avec --demande ; l'origine n'est pas modifiée")
+    p.add_argument("--demande", help="avec --reviser : ce qu'il faut changer (SA, exigences ou spécification)")
     p.add_argument("--pas-a-pas", action="store_true",
                    help="génération pas à pas : pause après l'agent SA pour valider l'analyse système avant que "
                         "l'agent Exigences ne travaille dessus (puis validation finale, comme sans l'option)")
@@ -125,9 +136,28 @@ def main() -> None:
         if not chemin_meta.is_file():
             raise SystemExit(f"Erreur : aucun run {run_id!r} à reprendre dans {sortie}")
         meta = json.loads(chemin_meta.read_text(encoding="utf-8"))
+    elif a.reviser:
+        chemin_origine = sortie / "reprise" / f"{a.reviser}.json"
+        if not re.fullmatch(r"[0-9A-Za-z_-]{1,64}", a.reviser) or not chemin_origine.is_file():
+            raise SystemExit(f"Erreur : aucun run {a.reviser!r} à réviser dans {sortie}")
+        origine = json.loads(chemin_origine.read_text(encoding="utf-8"))
+        try:
+            cas_brut = cas_de_revision(origine, sortie / a.reviser, a.reviser, a.demande or "")
+        except ValueError as e:
+            raise SystemExit(f"Erreur : {e}") from None
+        run_id = uuid.uuid4().hex[:8]
+        (sortie / "reprise").mkdir(parents=True, exist_ok=True)
+        chemin_cas = sortie / "reprise" / f"{run_id}_cas.json"
+        chemin_cas.write_text(json.dumps(cas_brut, ensure_ascii=False, indent=2), encoding="utf-8")
+        meta = {"cas": str(chemin_cas), "llm": a.llm if a.llm != PAR_DEFAUT else origine["llm"],
+                "modele": origine.get("modele"), "en_place": False,
+                "max_corrections": origine.get("max_corrections", a.max_corrections), "pas_a_pas": a.pas_a_pas,
+                "reponses": str(a.reponses or origine.get("reponses") or reponses_par_defaut(chemin_cas, cas_brut))}
+        (sortie / "reprise" / f"{run_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        print(f"Révision {run_id} de l'analyse {a.reviser} : {cas_brut['revision']['demande']}")
     else:
         if not a.cas:
-            raise SystemExit("Erreur : --cas est obligatoire (sauf avec --reprendre)")
+            raise SystemExit("Erreur : --cas est obligatoire (sauf avec --reprendre ou --reviser)")
         run_id = uuid.uuid4().hex[:8]
         cas_brut = json.loads(pathlib.Path(a.cas).read_text(encoding="utf-8"))
         if a.en_place and not a.modele:

@@ -55,6 +55,16 @@ Origine : `http://127.0.0.1:18741` (mode serveur Docker : hôtes de `MBSE_HOTES`
   double accord ou analyse occupée : HTTP 409. Accord explicite avant tout export. À l'étape `sa`, l'accord lance
   l'agent Exigences (aucun fichier) et le refus relance l'agent SA seul.
 - `POST /api/sessions/{id}/resume` : `{revision}` → même enveloppe de job.
+- `POST /api/sessions/{id}/revise` : `{revision,comment,step_by_step?:false}` → HTTP 202 `{job_id,session_id:null}`.
+  Faire évoluer une analyse exportée (aller-retour) : nouvelle analyse qui repart de la version approuvée avec la
+  demande `comment`, même scénario, mêmes entrées, même fournisseur et même modèle Capella d'origine ; titre
+  « Modification : <titre> ». L'analyse d'origine et ses livrables ne changent pas ; rien n'est écrit avant un
+  nouvel accord. Erreurs : 400 `invalid_revision_request` (demande vide), `invalid_step_by_step`,
+  `command_not_allowed` ; 403 `settings_locked` ; 409 `busy`, `stale_revision`, `not_revisable` (analyse non
+  exportée ou importée directement), `demo_revision` (exemple enregistré, rejoué sans IA).
+  Le détail ajoute `revisable` (bouton « Demander une modification »), `revised_from` (analyse d'origine),
+  `change_request` (demande) et, en pause, `changes:{ajoutes,modifies,supprimes,titre?}` (éléments `{id,nom,type}`
+  changés par rapport à la version approuvée ; un lien changé compte comme une modification de son exigence).
 - `GET /api/sessions/{id}/artifacts/{artifact_id}` : téléchargement réel autorisé.
   Modèle Capella fourni en ZIP complet, jamais comme `.aird` seul.
 - `POST /api/usage-report` : `{include_comments?:false}` (jeton local obligatoire) →

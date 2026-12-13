@@ -634,7 +634,13 @@ class StudioService:
                              "stage": ({"sa": "sa"}.get(view.get("etape"), "final") if view["en_pause"] else None),
                              "step_by_step": bool(view.get("pas_a_pas")),
                              "capella": {k: v for k, v in meta.get("capella", {}).items() if k != "report_path"},
-                             "updated": meta["updated"], "scenario": meta["scenario"], "error": meta.get("last_error")})
+                             "updated": meta["updated"], "scenario": meta["scenario"], "error": meta.get("last_error"),
+                             # révision (aller-retour après l'export) : origine, demande et écarts avec la version
+                             # approuvée ; revisable : analyse exportée produite par une IA configurée
+                             "revised_from": meta.get("revised_from"), "change_request": meta.get("change_request"),
+                             "changes": pause.get("modifications"),
+                             "revisable": status in {"exported", "export_incomplete"} and not meta["demo"]
+                             and meta["provider"] != "faux"})
 
     def detail(self, run_id):
         with self.lock:
@@ -686,6 +692,60 @@ class StudioService:
                                     suivi=lambda s: self._step(job, s))
             self._submit(job, action)
             return {"job_id": job["id"], "session_id": run_id}
+
+    def revise(self, run_id: str, data: dict) -> dict:
+        """Révision d'une analyse exportée (aller-retour) : nouvelle analyse qui repart de sa version approuvée avec
+        la demande de l'ingénieur, même IA et même modèle Capella d'origine. L'analyse d'origine et ses livrables ne
+        changent pas ; la révision passe par la même validation avant tout nouveau livrable."""
+        _fields(data, {"revision", "comment", "step_by_step"})
+        with self.lock:
+            if self.testing_connection:
+                raise APIError(409, "busy", "Attendez la fin du test de connexion avant de réviser une analyse.")
+            current = self._detail(run_id, artifacts=False)
+            if run_id in self.busy or data.get("revision") != current["revision"]:
+                raise APIError(409, "stale_revision", "Cette analyse a évolué ou une opération est en cours. "
+                               "Rechargez-la.")
+            if current["status"] not in {"exported", "export_incomplete"}:
+                raise APIError(409, "not_revisable", "Seule une analyse exportée se révise ; avant l’export, "
+                               "demandez une correction.")
+            meta = self._sidecar(run_id)
+            if meta["demo"] or meta["provider"] == "faux":
+                raise APIError(409, "demo_revision", "Un exemple enregistré rejoue des réponses fixes : configurez "
+                               "une IA dans les réglages et lancez votre propre analyse pour la réviser.")
+            if self.reglages_verrouilles and meta["provider"] != "custom":
+                raise APIError(403, "settings_locked", "Ce serveur n’utilise que l’IA fixée par son administrateur.")
+            comment = _not_command(_text(data.get("comment", ""), 6000)).strip()
+            if not comment:
+                raise APIError(400, "invalid_revision_request", "Décrivez ce qu’il faut changer.")
+            step_by_step = data.get("step_by_step", False)
+            if type(step_by_step) is not bool:
+                raise APIError(400, "invalid_step_by_step", "Le champ step_by_step attend un booléen.")
+            self._restore_provider(run_id, meta)
+            engine = session._meta(self.runs, run_id)
+            try:
+                case, model = session.cas_revision(run_id, comment, self.runs)
+            except ValueError as exc:
+                raise APIError(409, "not_revisable", str(exc)) from None
+            base = re.sub(r"^Modification : ", "", current["title"])
+            title = f"Modification : {base}"[:160]
+            job = self._new_job()
+
+            def launch():
+                def start(new_id):
+                    with self.lock:
+                        job["session_id"] = new_id
+                        self.busy.add(new_id)
+                        self._save_sidecar(new_id, {"title": title, "provider": meta["provider"],
+                                                    "scenario": meta["scenario"],
+                                                    "provider_config": meta.get("provider_config"), "demo": False,
+                                                    "revised_from": run_id, "change_request": comment,
+                                                    "updated": _now(), "steps": []})
+                session.lancer(case, engine["llm"], modele=model, max_corrections=engine.get("max_corrections", 3),
+                               sortie=self.runs, en_place=False, suivi=lambda step: self._step(job, step),
+                               au_depart=start, pas_a_pas=step_by_step)
+
+            self._submit(job, launch)
+            return {"job_id": job["id"], "session_id": None}
 
     def validate_capella(self, run_id: str, data: dict):
         """Import sur action explicite, dans le seul workspace V2. Jamais de variables globales Capella."""

@@ -429,6 +429,8 @@ const api = {
   decision: (id, corps) => requete('POST', `/api/sessions/${enc(id)}/decision`, corps),
   capella: (id, revision) => requete('POST', `/api/sessions/${enc(id)}/capella`, { revision, open: true }),
   reprendre: (id, revision) => requete('POST', `/api/sessions/${enc(id)}/resume`, { revision }),
+  // Aller-retour après l'export : nouvelle analyse qui repart de la version approuvée de celle-ci.
+  modifier: (id, corps) => requete('POST', `/api/sessions/${enc(id)}/revise`, corps),
   // Avec une analyse : réglages IA épinglés de cette analyse ; sans : réglages généraux.
   agents: (sessionId) => requete('GET', sessionId ? `/api/agents?session_id=${enc(sessionId)}` : '/api/agents'),
   commande: (corps) => requete('POST', '/api/commands', corps),
@@ -1762,6 +1764,7 @@ function ongletProposition() {
     : h('div', { class: 'lecture-grille' }, panneauExigences(exigences, idx), doc);
   const wrap = h('div', { class: 'proposition' },
     orientationRelecture(sess, decidable),
+    blocModifications(sess),
     syntheseProposition(m, anomalies, etapeSA(sess)),
     resume,
     grille,
@@ -1769,6 +1772,102 @@ function ongletProposition() {
   if (decidable) wrap.append(barreDecision(sess, anomalies));
   remplirLecture(doc);
   return wrap;
+}
+
+/* Modification d'une analyse exportée : demande de l'ingénieur, analyse d'origine et, à la relecture, éléments
+   ajoutés, modifiés et supprimés par rapport à la version approuvée (le reste doit être inchangé). */
+function blocModifications(sess) {
+  if (!sess.revised_from) return null;
+  const c = sess.changes;
+  const groupes = [['ajoutes', 'Ajouté', 'Ajoutés'], ['modifies', 'Modifié', 'Modifiés'], ['supprimes', 'Supprimé', 'Supprimés']];
+  const listes = c ? groupes.filter(([cle]) => (c[cle] || []).length).map(([cle, un, plusieurs]) =>
+    h('div', { class: `modifs-groupe modifs-${cle}` },
+      h('p', { class: 'modifs-titre' }, `${c[cle].length > 1 ? plusieurs : un} (${c[cle].length})`),
+      h('ul', { role: 'list' }, c[cle].map((x) => h('li', null, `${x.type} ${x.id} ${x.nom || ''}`.trim()))))) : [];
+  return h('section', { class: 'modifs', 'aria-labelledby': 'modifs-titre' },
+    h('h2', { id: 'modifs-titre', class: 'titre-section' }, 'Modification d’une analyse exportée'),
+    sess.change_request && h('p', null, h('strong', null, 'Votre demande : '), String(sess.change_request)),
+    h('p', { class: 'aide' }, 'Repart de la version approuvée de ',
+      h('a', { href: `#/analyse/${enc(sess.revised_from)}/livrables` }, 'l’analyse d’origine'),
+      ', qui reste inchangée avec ses fichiers.'),
+    c ? (listes.length
+      ? h('div', { class: 'modifs-listes' }, listes)
+      : h('p', { class: 'alerte-douce' }, icone('alerte'), 'Aucun élément n’a changé par rapport à la version approuvée.'))
+      : null,
+    c && listes.length ? h('p', { class: 'aide' }, 'Tout le reste est identique à la version approuvée. Vérifiez qu’aucun élément n’a été modifié ou supprimé sans que vous l’ayez demandé.') : null,
+    c?.titre ? h('p', { class: 'aide' }, `Titre : ${c.titre.avant} → ${c.titre.apres}`) : null);
+}
+
+/* Après l'export : décrire une modification (contenu du Word, des exigences ou du modèle) ; l'IA repart de la
+   version approuvée, la nouvelle proposition est relue et approuvée avant tout nouveau fichier. */
+function blocModifier(sess) {
+  const k = cleStatut(sess);
+  if (k !== 'termine' && k !== 'incomplet') return null;
+  if (!sess.revisable) {
+    return sess.demo ? h('p', { class: 'aide' }, 'Un exemple enregistré ne se modifie pas : configurez une IA dans les réglages pour faire évoluer vos propres analyses.') : null;
+  }
+  const bouton = h('button', { type: 'button', class: 'bouton bouton-secondaire', 'aria-haspopup': 'dialog',
+    onclick: () => ouvrirModification(sess, bouton) }, 'Demander une modification');
+  return h('section', { class: 'bloc', 'aria-labelledby': 'modifier-titre' },
+    h('h2', { id: 'modifier-titre', class: 'bloc-titre' }, 'Faire évoluer cette analyse'),
+    h('p', { class: 'muet' }, 'Le modèle Capella, les exigences ou la spécification Word ne vous conviennent pas, ou vous voulez les mettre à jour ? Décrivez la modification : l’IA repart de la version approuvée et ne change que ce que vous demandez. Vous relirez la nouvelle proposition, avec la liste des changements, avant que de nouveaux fichiers soient créés. Cette analyse et ses fichiers restent inchangés.'),
+    h('div', { class: 'actions' }, bouton));
+}
+
+function ouvrirModification(sess, declencheur) {
+  if (state.envoi) return;
+  const erreur = h('p', { class: 'erreur-formulaire', role: 'alert', hidden: true });
+  const zone = h('textarea', { id: 'demande-modification', class: 'champ champ-texte', rows: 5, required: true, 'aria-describedby': 'modification-aide',
+    placeholder: 'Par exemple : ajouter une fonction « Enregistrer la vidéo » réalisée par le drone, reliée à REQ-004 ; dans la spécification, détailler le contexte opérationnel.' });
+  const envoyer = h('button', { type: 'submit', class: 'bouton bouton-principal' }, 'Préparer la modification');
+  const fermer = () => { if (!state.envoi) dialogue.close(); };
+  const dialogue = h('dialog', { class: 'modale', 'aria-labelledby': 'modification-titre' },
+    h('form', { class: 'modale-corps', novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      if (state.envoi) return;
+      const comment = zone.value.trim();
+      if (comment.length < 10) {
+        erreur.textContent = 'Précisez ce qui doit changer (quelques mots au moins).';
+        erreur.hidden = false;
+        zone.focus();
+        return;
+      }
+      state.envoi = true;
+      erreur.hidden = true;
+      occuper(envoyer, 'Envoi…');
+      try {
+        const corps = { comment, revision: revisionDe(sess) };
+        if (pasAPas()) corps.step_by_step = true;
+        const r = await api.modifier(state.sessionId, corps);
+        state.envoi = false;
+        dialogue.close();
+        allerPreparation(r);
+      } catch (err) {
+        state.envoi = false;
+        liberer(envoyer);
+        if (err.data?.error?.code === 'stale_revision') { dialogue.close(); gererErreurMutation(err); }
+        else { erreur.textContent = err.message; erreur.hidden = false; }
+      } finally {
+        state.envoi = false;
+      }
+    } },
+    h('div', { class: 'modale-tete' },
+      h('h2', { id: 'modification-titre', class: 'modale-titre' }, 'Faire évoluer cette analyse'),
+      h('button', { type: 'button', class: 'bouton-icone', 'aria-label': 'Fermer', onclick: fermer }, icone('fermer'))),
+    h('p', { class: 'muet' }, 'Une nouvelle analyse repart de la version approuvée, avec la même IA. Rien n’est créé avant votre accord sur la nouvelle proposition.'),
+    h('label', { class: 'etiquette', for: 'demande-modification' }, 'Que faut-il changer ?'),
+    zone,
+    h('p', { class: 'aide', id: 'modification-aide' }, 'Analyse système, exigences ou rédaction de la spécification : nommez les éléments concernés (identifiants FCT-, REQ-...) et la modification souhaitée.'),
+    erreur,
+    h('div', { class: 'actions actions-fin' }, h('button', { type: 'button', class: 'bouton bouton-discret', onclick: fermer }, 'Annuler'), envoyer)));
+  dialogue.addEventListener('cancel', (e) => { if (state.envoi) e.preventDefault(); });
+  dialogue.addEventListener('close', () => {
+    dialogue.remove();
+    if (declencheur?.isConnected) declencheur.focus();
+  });
+  document.body.append(dialogue);
+  dialogue.showModal();
+  zone.focus();
 }
 
 /* Pas à pas, étape de l'analyse système : fonctions (acteur qui les réalise, fonction mère) et échanges, ouverts
@@ -2559,6 +2658,12 @@ function ongletLivrables() {
     blocs.push(controleCapella(sess, archive));
     if (relecture) blocs.push(h('p', { class: 'aide relecture-copie' }, `Relecture automatique de la copie : ${relecture.slice(6)}`));
   }
+  if (sess.revised_from && (k === 'termine' || k === 'incomplet')) {
+    blocs.push(h('p', { class: 'aide' }, 'Modification de ', h('a', { href: `#/analyse/${enc(sess.revised_from)}/livrables` }, 'l’analyse d’origine'),
+      sess.change_request ? ` : « ${tronque(String(sess.change_request), 160)} »` : '', '. Ses fichiers restent disponibles.'));
+  }
+  const modifier = blocModifier(sess);   // juste sous les fichiers : c'est d'eux que part la demande
+  if (modifier) blocs.splice(liste.length ? 1 : blocs.length, 0, modifier);
   return h('div', { class: 'livrables-onglet' }, blocs);
 }
 

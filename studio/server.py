@@ -263,6 +263,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     return self._json(service.command(data))
                 if parts == ["api", "usage-report"]:
                     return self._json(service.usage_report(data))
+                if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "revise":
+                    return self._json(service.revise(parts[2], data), 202)
                 if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "capella":
                     return self._json(service.validate_capella(parts[2], data), 202)
                 if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in {"decision", "resume"}:

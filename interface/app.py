@@ -251,6 +251,40 @@ def proposer_reimport(run_id: str, cle_bulle: str) -> None:
         st.rerun()
 
 
+def afficher_modifications(pause: dict) -> None:
+    """Modification d'une analyse exportée : demande de l'ingénieur et écarts avec la version approuvée."""
+    m = pause.get("modifications")
+    if not m:
+        return
+    from sf3.ecarts import resume
+    st.info(f"Modification de l'analyse exportée : {pause.get('demande_revision', '')}  \n"
+            f"Par rapport à la version approuvée : {resume(m)}. Vérifiez qu'aucun élément n'a changé sans que vous "
+            "l'ayez demandé.")
+    lignes = [f"- {mot} : {x['type']} {x['id']} {x['nom']}" for cle, mot in
+              (("ajoutes", "ajouté"), ("modifies", "modifié"), ("supprimes", "supprimé")) for x in m.get(cle, [])]
+    if lignes:
+        with st.expander("Éléments changés"):
+            st.markdown("\n".join(lignes))
+
+
+def formulaire_modification(run_id: str, cle_bulle: str) -> None:
+    """Après l'export : faire évoluer l'analyse (aller-retour). Nouvelle analyse qui repart de la version
+    approuvée ; celle-ci et ses fichiers ne changent pas."""
+    with st.expander("Faire évoluer cette analyse", icon=":material/edit_note:"):
+        st.caption("Le modèle Capella, les exigences ou la spécification ne vous conviennent pas, ou vous voulez les "
+                   "mettre à jour ? Décrivez la modification : les agents repartent de la version approuvée et ne "
+                   "changent que ce que vous demandez. Vous relirez la nouvelle proposition, avec la liste des "
+                   "changements, avant tout nouveau fichier.")
+        texte = st.text_area("Que faut-il changer ?", key=f"modif-{cle_bulle}",
+                             placeholder="Par exemple : ajouter une fonction « Enregistrer la vidéo » reliée à REQ-004")
+        if st.button("Préparer la modification", key=f"modifier-{cle_bulle}", icon=":material/edit:"):
+            if len(texte.strip()) < 10:
+                st.warning("Précisez ce qui doit changer (quelques mots au moins).")
+            else:
+                st.session_state.modification_a_lancer = (run_id, texte.strip())
+                st.rerun()
+
+
 def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str | None = None) -> None:
     """detail=False (propositions précédentes) : chiffres seulement, le détail à la demande ; on ne renvoie pas
     au navigateur un schéma et six tableaux par bulle à chaque interaction."""
@@ -261,6 +295,7 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
         st.markdown(f"**{'Analyse système à valider' if sa else 'Proposition à valider'}** "
                     f"({session.accord(auto, 'correction')} {'automatique' if auto < 2 else 'automatiques'}"
                     + (f", {refus} à votre demande)" if refus else ")"))
+        afficher_modifications(v["pause"])
         if sa:
             st.caption("Génération pas à pas, étape 1 sur 2 : fonctions, échanges, capacités et chaînes. Votre accord "
                        "lance l'agent Exigences sur cette analyse système ; rien n'est écrit avant la validation "
@@ -315,6 +350,8 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
             elif ligne.startswith("SF5 : spécification Word non écrite"):   # noeuds.agent_documentaire
                 st.warning(ligne.removeprefix("SF5 : "))
         afficher_telechargements(v, cle_bulle)
+        if detail and run_id:
+            formulaire_modification(run_id, cle_bulle)
     elif v["statut"] == "export_incomplet":
         # l'état approuvé, la spécification et, le plus souvent, la copie Capella sont écrits : seule une étape de
         # SF5 (copie, relecture ou import dans Capella) n'a pas abouti
@@ -329,6 +366,8 @@ def afficher_run(v: dict, cle_bulle: str = "", detail: bool = True, run_id: str 
         import_rate = any(ligne.startswith("import Capella") for ligne in etapes_sf5)
         if detail and run_id and import_rate and any(f.endswith(".aird") for f in v["fichiers"]):
             proposer_reimport(run_id, cle_bulle)
+        if detail and run_id:
+            formulaire_modification(run_id, cle_bulle)
     else:
         st.error(f"La chaîne s'est arrêtée (statut : {v['statut']}).")
         with st.expander("Journal"):
@@ -834,6 +873,20 @@ if cas_a_lancer := st.session_state.pop("cas_a_lancer", None):
     dire("user", f"Cas prêt : {cas_a_lancer}")
     montrer_tout_de_suite(f"Cas prêt : {cas_a_lancer}")
     lancer(cas_a_lancer, "")
+    st.rerun()
+
+if modification := st.session_state.pop("modification_a_lancer", None):
+    origine, demande = modification
+    dire("user", f"Modification demandée : {demande}")
+    montrer_tout_de_suite(f"Modification demandée : {demande}")
+    avant = st.session_state.get("run_id")
+    executer(lambda suivi: session.reviser(origine, demande, llm=llm, suivi=suivi, au_depart=noter_run,
+                                           pas_a_pas=pas_a_pas),
+             "Agents repartis de la version approuvée, contrôles SF3...")
+    if st.session_state.get("run_id") != avant and session.etat_run(st.session_state.run_id) != "interrompu":
+        dire("assistant", "J'ai repris la version approuvée avec votre demande. Voici la nouvelle proposition et ce "
+                          "qui change ; l'analyse précédente et ses fichiers restent dans l'historique.",
+             st.session_state.run_id)
     st.rerun()
 
 if doc and doc.get("aird"):   # projet Capella déposé : S3 sur ce modèle, l'export en écrit une copie

@@ -98,6 +98,28 @@ identifiants pour une autre exigence ; relie les exigences qui n'ont pas encore 
 nouvelle exigence ou contrainte prend un nouvel identifiant (numéro supérieur aux existants)."""
 
 
+CONSIGNE_REVISION = """RÉVISION d'une analyse déjà approuvée et exportée par l'ingénieur : la proposition
+précédente ci-dessous est cette version approuvée. Applique UNIQUEMENT la demande de révision de l'ingénieur :
+- garde à l'identique tout ce qu'elle ne vise pas (identifiants, noms, parents, allocations, échanges, chaînes) ;
+- un nouvel élément prend un nouvel identifiant (numéro supérieur aux existants) ; ne réutilise jamais
+  l'identifiant d'un élément supprimé pour un autre élément ;
+- si la demande ne concerne pas l'analyse système (par exemple seulement une exigence ou la rédaction de la
+  spécification), renvoie l'analyse système inchangée.
+L'ingénieur verra la liste des éléments ajoutés, modifiés et supprimés avant de valider."""
+
+CONSIGNE_REVISION_EXIGENCES = """RÉVISION d'une analyse déjà approuvée et exportée par l'ingénieur : la proposition
+précédente ci-dessous est la version approuvée. Applique UNIQUEMENT la demande de révision de l'ingénieur : garde
+à l'identique les exigences, liens et contraintes qu'elle ne vise pas (identifiants et textes) ; la demande peut
+modifier ou retirer une exigence fournie, mais seulement si elle le dit ; relie aux fonctions du nouveau modèle SA
+(une fonction retirée ne peut plus être une fonction source) ; une nouvelle exigence ou contrainte prend un nouvel
+identifiant (numéro supérieur aux existants) ; si la demande ne concerne pas les exigences, renvoie-les
+inchangées."""
+
+
+def _revision(cas: dict, consigne: str) -> str:
+    return f"\n{consigne}\n" if cas.get("revision") else ""
+
+
 def _exigences(cas: dict) -> str:
     """Exigences fournies numérotées REQ-001... : l'agent Exigences garde ces identifiants (traçabilité)."""
     return "\n".join(f"- REQ-{i:03d} : {e}" for i, e in enumerate(cas.get("exigences_fournies", []), 1)) \
@@ -120,6 +142,7 @@ def utilisateur_sa(cas: dict, retour: str = "", precedent: dict | None = None,
         txt += f"\n{CONSIGNE_S3}\n" + json.dumps(existant, ensure_ascii=False)
     elif existant:
         txt += f"\n{CONSIGNE_S3}\n(le modèle existant est inclus dans la proposition précédente)"
+    txt += _revision(cas, CONSIGNE_REVISION)
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
     return txt + _retour(retour) + ("\n\nProduis le modèle SA : capacités, fonctions, "
@@ -161,6 +184,7 @@ def utilisateur_exigences(cas: dict, sortie_sa: str, retour: str = "", precedent
            f"Modèle SA proposé :\n{sortie_sa}\n")
     if existant and any(existant.values()):
         txt += f"\n{CONSIGNE_S3_EXIGENCES}\n" + json.dumps(existant, ensure_ascii=False) + "\n"
+    txt += _revision(cas, CONSIGNE_REVISION_EXIGENCES)
     if precedent:
         txt += "\nProposition précédente :\n" + json.dumps(precedent, ensure_ascii=False)
     return txt + _retour(retour) + ("\n\nProduis les exigences fonctionnelles, leurs liens exigence-fonction "

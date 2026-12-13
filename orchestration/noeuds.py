@@ -12,6 +12,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from sf3.controles import Anomalie, Rapport, charger, controler
 from sf3.reparation import charger_json, compter, deduire_echanges_de_chaine, reparer, retablir_textes_fournis
+from sf3.ecarts import ecarts, resume as resume_ecarts
 from sf3.etat import Decision, EtatSRD, Scenario
 from . import prompts, quota
 from .llm import extraire_json, reponse_tronquee
@@ -32,6 +33,8 @@ class EtatGraphe(TypedDict, total=False):
     demande: str                # dernier commentaire de refus, rappelé aux agents pendant les corrections
     pas_a_pas: bool             # génération pas à pas : pause après l'agent SA, avant l'agent Exigences
     sa_validee: bool            # pas à pas : l'ingénieur a validé l'analyse système du cycle en cours
+    version_precedente: dict | None   # révision : version approuvée et exportée dont on repart (écarts montrés)
+    demande_revision: str       # révision : demande de l'ingénieur qui l'a ouverte (aussi pour l'agent documentaire)
     statut: str                 # en_cours | approuve | refuse | echec | exporte | export_incomplet
     fichiers: list[str]
     journal: Annotated[list[str], operator.add]
@@ -72,8 +75,39 @@ def qualifier(etat: EtatGraphe) -> dict:
         srd = EtatSRD(scenario=scenario, besoin=cas.get("besoin", ""))
         resume = (f"{len(cas.get('exigences_fournies', []))} exigences" if scenario is Scenario.S2
                   else "consigne seule")
-    return maj | {"etat": srd.model_dump(mode="json"),
-                  "journal": [f"SF1 : scénario {scenario.value}, {resume}"]}
+    maj |= {"etat": srd.model_dump(mode="json"), "journal": [f"SF1 : scénario {scenario.value}, {resume}"]}
+    if cas.get("revision"):
+        return maj | revision_de_depart(cas["revision"], maj.get("importe"), maj["journal"])
+    return maj
+
+
+def revision_de_depart(revision: dict, importe: dict | None, journal: list[str]) -> dict:
+    """Révision d'une analyse exportée (aller-retour) : on repart de sa version approuvée, avec la demande de
+    l'ingénieur comme première correction (même chemin qu'un refus commenté). Les décisions de l'analyse d'origine
+    ne sont pas reprises : la révision n'est exportée qu'après un nouvel accord. Les uuid Capella posés par l'export
+    d'origine sont retirés (la révision est écrite dans une nouvelle copie du modèle d'origine) ; ceux du modèle
+    importé (S3) sont rendus par reinjecter_import."""
+    demande = str(revision.get("demande") or "").strip()
+    if not demande:
+        return {"statut": "echec", "journal": ["SF1 : révision sans demande de l'ingénieur"]}
+    try:
+        srd = EtatSRD.model_validate(revision.get("etat") or {})
+    except ValueError as e:
+        return {"statut": "echec", "journal": [f"SF1 : version à réviser illisible : {e}"]}
+    if not srd.fonctions:
+        return {"statut": "echec", "journal": ["SF1 : version à réviser sans fonction"]}
+    srd.decisions, srd.iteration, srd.journal = [], 0, []
+    base = srd.model_dump(mode="json")
+    for champ in (*CHAMPS_SA, "exigences", "contraintes"):
+        for e in base.get(champ, []):
+            e.pop("uuid_capella", None)
+            e["source"] = "agent"
+    if importe:
+        reinjecter_import(base, importe)
+    return {"etat": base, "version_precedente": base, "demande": demande, "demande_revision": demande,
+            "retour": f"Demande de révision de l'ingénieur : {demande}",
+            "journal": [*journal, f"SF1 : révision de l'analyse {revision.get('depuis', '?')} "
+                                  f"({len(srd.fonctions)} fonctions, {len(srd.exigences)} exigences) : {demande}"]}
 
 
 def motif_illisible(e: Exception) -> str:
@@ -217,7 +251,7 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
         if cle == "sortie_sa" and isinstance(d.get("titre"), str) and d["titre"].strip():
             base["titre"] = d["titre"].strip()[:80]   # nom du projet Capella (sujet_projet)
     notes += reparer(base)
-    notes += retablir_textes_fournis(base, etat["cas"].get("exigences_fournies", []))
+    notes += retablir_textes_fournis(base, fournies_controlees(etat))
     deduire_echanges_de_chaine(base)   # l'agent SA ne les liste pas
     # l'uuid Capella d'un élément vient du modèle importé, jamais du LLM : un uuid recopié ferait « reprendre » à
     # l'export un autre élément du modèle (S3), au lieu de créer le nouveau
@@ -230,6 +264,12 @@ def assembler(etat: EtatGraphe) -> tuple[EtatSRD | None, Rapport, list[str]]:
         reinjecter_import(base, etat["importe"])
     srd, rapport = charger(json.dumps(base))
     return srd, rapport, notes
+
+
+def fournies_controlees(etat: EtatGraphe) -> list[str]:
+    """Exigences fournies gardées mot pour mot par SF3. Révision : aucune, l'ingénieur peut demander d'en changer
+    une ; les écarts avec la version approuvée lui sont montrés à la validation."""
+    return [] if etat["cas"].get("revision") else etat["cas"].get("exigences_fournies", [])
 
 
 def reinjecter_import(base: dict, importe: dict) -> None:
@@ -271,9 +311,13 @@ def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
     deja: set[tuple[str, str]] = set()
     if srd is not None:
         importe = EtatSRD.model_validate(etat["importe"]) if etat.get("importe") else None
-        rapport = controler(srd, importe=importe, fournies=etat["cas"].get("exigences_fournies", []))
+        rapport = controler(srd, importe=importe, fournies=fournies_controlees(etat))
         if importe is not None:   # S3 : défauts déjà présents dans le modèle d'entrée
             deja = {(a.code, a.element) for a in controler(importe).anomalies}
+        if etat.get("version_precedente"):   # révision : défauts acceptés par l'ingénieur dans la version approuvée,
+            # montrés sans relancer les agents (qui changeraient ce qu'il n'a pas demandé de changer)
+            precedente = EtatSRD.model_validate(etat["version_precedente"])
+            deja |= {(a.code, a.element) for a in controler(precedente, importe=importe).anomalies}
     if sa_seule:
         rapport = Rapport([a for a in rapport.anomalies
                            if agent_responsable(asdict(a)) == "agent_sa" and a.code not in CODES_APRES_EXIGENCES])
@@ -301,7 +345,10 @@ def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
                        if deja else "")
                     + (f", {len(acceptees)} de l'analyse système validée, laissée(s) à l'ingénieur" if acceptees
                        else "")]
-                   + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else []),
+                   + ([f"SF3 : réparé automatiquement : {' ; '.join(reparations)}"] if reparations else [])
+                   + ([f"SF3 : révision : {resume_ecarts(ecarts(etat['version_precedente'], srd))} par rapport à "
+                       "la version approuvée"] if srd is not None and etat.get("version_precedente")
+                      and not sa_seule else []),
         "reparations": compter(reparations)}
     if srd is not None:
         maj["etat"] = srd.model_dump(mode="json")
@@ -311,10 +358,22 @@ def controle(etat: EtatGraphe, sa_seule: bool = False) -> dict:
 
 
 # SF4 : faire valider les changements (pause humaine)
+def modifications(etat: EtatGraphe, sa_seule: bool = False) -> dict:
+    """Révision : écarts avec la version approuvée, montrés à l'ingénieur avec la proposition ({} sinon). sa_seule
+    (pas à pas, étape de l'analyse système) : écarts de la SA seulement, les exigences n'étant pas encore refaites."""
+    if not etat.get("version_precedente") or not etat.get("etat"):
+        return {}
+    e = ecarts(etat["version_precedente"], etat["etat"])
+    if sa_seule:
+        e = {k: [x for x in v if x["type"] not in ("exigence", "contrainte")] if isinstance(v, list) else v
+             for k, v in e.items()}
+    return {"modifications": e, "demande_revision": etat.get("demande_revision", "")}
+
+
 def validation_humaine(etat: EtatGraphe) -> dict:
     """Suspend le graphe. Reprise avec Command(resume={"verdict": "accord"|"refus", "commentaire": str})."""
     reponse = interrupt({"etape": "finale", "etat": etat["etat"], "anomalies": etat.get("anomalies", []),
-                         "question": "Accord ou refus de la proposition ?"})
+                         "question": "Accord ou refus de la proposition ?"} | modifications(etat))
     verdict = reponse.get("verdict")
     if verdict not in ("accord", "refus"):
         raise ValueError(f"verdict attendu 'accord' ou 'refus', reçu {verdict!r}")
@@ -345,7 +404,8 @@ def validation_sa(etat: EtatGraphe) -> dict:
     reprise que validation_humaine. Un accord ne fait que passer à l'étape suivante : rien n'est écrit, et seule la
     validation finale autorise l'export. Un refus relance l'agent SA (même borne que les refus de la proposition)."""
     reponse = interrupt({"etape": "sa", "etat": etat["etat"], "anomalies": etat.get("anomalies", []),
-                         "question": "Accord sur l'analyse système avant la génération des exigences ?"})
+                         "question": "Accord sur l'analyse système avant la génération des exigences ?"}
+                        | modifications(etat, sa_seule=True))
     verdict = reponse.get("verdict")
     if verdict not in ("accord", "refus"):
         raise ValueError(f"verdict attendu 'accord' ou 'refus', reçu {verdict!r}")
@@ -418,8 +478,12 @@ def agent_documentaire(etat: EtatGraphe, llm, dossier: pathlib.Path,
         noms = noms_elements(EtatSRD.model_validate_json(approuve.read_text(encoding="utf-8")))
         for el in [*srd.capacites, *srd.fonctions, *srd.echanges, *srd.chaines, *srd.exigences, *srd.contraintes]:
             el.nom = noms.get(el.id, el.nom)
+    demandes = [d for d in dict.fromkeys((etat.get("demande_revision", ""), etat.get("demande", ""))) if d]
+    demande = " ; puis : ".join(demandes) if etat.get("version_precedente") else ""
     msg = [SystemMessage(prompts.systeme("documentaire", consignes)),
-           HumanMessage(documentaire.message_utilisateur(srd))]
+           HumanMessage(documentaire.message_utilisateur(srd)
+                        + (f"\n\nDemande de révision de l'ingénieur, à appliquer à la rédaction si elle la concerne "
+                           f": {demande}" if demande else ""))]
     redacteur = getattr(llm, "model_name", None) or getattr(llm, "model", None) or llm._llm_type
     maj: dict[str, Any] = {}
     try:
