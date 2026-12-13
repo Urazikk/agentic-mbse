@@ -127,5 +127,6 @@ def test_panne_du_llm_documentaire_par_http_reprise_sans_perte(http, service, mo
     termine = service.detail(revision)
     assert termine["status"] == "exported"
     assert {"word", "markdown"} <= {a["kind"] for a in termine["artifacts"]}
-    assert "Contexte révisé pour la recette." in (service.runs / revision / "specification.md").read_text()
+    assert "Contexte révisé pour la recette." in (service.runs / revision / "specification.md").read_text(
+        encoding="utf-8")
     assert _empreintes(service.runs / identifiant) == avant
