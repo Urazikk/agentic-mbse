@@ -1675,3 +1675,17 @@ select.champ {
   }
   .roue { animation: none !important; }
 }
+
+/* Modification d'une analyse exportée : demande et éléments changés par rapport à la version approuvée */
+.modifs { margin: 16px 0; padding: 14px 16px; border: 1px solid #D4E3E7; border-radius: 10px; background: var(--petrole-voile); }
+.modifs > * + * { margin-top: 6px; }
+.modifs-listes { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.modifs-titre { font-weight: 600; }
+.modifs-groupe ul { margin: 2px 0 0 16px; padding: 0; }
+.modifs-supprimes .modifs-titre { color: var(--rouge); }
+
+.modifs-groupe { min-width: 0; max-width: 100%; }
+.modifs-detail { margin: 6px 0 12px; overflow-wrap: anywhere; }
+.modifs-detail summary { cursor: pointer; color: var(--bleu, #0067c7); }
+.modifs-champ { margin-top: 8px; padding: 8px 12px; border-left: 2px solid #bdd4df; }
+.modifs-champ p { margin: 4px 0; white-space: pre-wrap; }

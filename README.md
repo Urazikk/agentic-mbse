@@ -4,7 +4,8 @@
 > - **Application clé en main** (Windows, Mac Apple Silicon ; Python, Capella et Requirements inclus) :
 >   [téléchargements et installation](V2/README.md). « Explorer l'exemple » fonctionne **sans clé API**
 >   (drone S2 dans les paquets 2.1 ; S1, S2 et S3 dans les paquets Windows/Docker de la
->   [release 2.3](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.3.0-preview.1)).
+>   [release 2.4](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.4.0), qui ajoute la révision d'une analyse exportée ;
+>   les versions précédentes restent téléchargeables sur la page des releases ; notes : [`V2/NOTES-2.4.md`](V2/NOTES-2.4.md)).
 > - **Docker sur le poste** (Docker Desktop, interface épurée, sans Python) : paquet [`V2/docker/`](V2/docker/LISEZMOI.md)
 >   ou `docker compose up --build -d`, puis `http://127.0.0.1:18742`.
 > - **Web app sur un serveur** (même image, navigateur seul, identifiants, LLM interne de l'entreprise) :

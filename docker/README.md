@@ -18,7 +18,7 @@ sert du HTTP simple : **en HTTP Basic sans HTTPS devant lui, le mot de passe cir
 ## Installer le paquet prêt à l'emploi (recommandé)
 
 Télécharger `Atelier-MBSE-Serveur-Docker-linux-amd64.zip` depuis la
-[version 2.3](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.3.0-preview.1), l'extraire sur le serveur,
+[version 2.4](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.4.0), l'extraire sur le serveur,
 puis suivre son `LISEZMOI.md` : `sha256sum -c SHA256SUMS.txt`, `./demarrer-serveur.sh` (crée `mbse.env` et s'arrête
 tant qu'il n'a pas d'identifiants), adapter `mbse.env`, relancer. Aucun Git, Python ni registre : l'image est dans le paquet. `smoke_serveur.py` vérifie l'installation
 (identifiants, hôtes, trois exemples jusqu'à l'export). Le paquet est construit et vérifié par le workflow
@@ -66,7 +66,7 @@ Le LLM imposé se vérifie dans **Réglages > Tester la connexion** : un petit a
 Si le proxy inspecte le HTTPS, `pip` doit connaître son autorité pendant la construction seulement :
 
 ```bash
-docker build --secret id=ca,src=autorite-entreprise.pem -t atelier-mbse-v2:docker-preview .
+docker build --secret id=ca,src=autorite-entreprise.pem -t atelier-mbse-v2:2.4.0 .
 ```
 
 ```bash
@@ -74,7 +74,7 @@ docker compose -f compose.serveur.yaml up -d
 ```
 
 Le certificat est un secret BuildKit : il n'est pas copié dans l'image. Sans accès à Internet, construire l'image
-ailleurs puis la transférer (`docker save atelier-mbse-v2:docker-preview | gzip > atelier.tar.gz`, puis `docker load`).
+ailleurs puis la transférer (`docker save atelier-mbse-v2:2.4.0 | gzip > atelier.tar.gz`, puis `docker load`).
 
 ## Ce que le conteneur fait et ne fait pas
 

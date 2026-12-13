@@ -7,7 +7,7 @@ title Atelier MBSE V2 (Docker)
 set "ICI=%~dp0"
 setlocal EnableDelayedExpansion
 set "COMPOSE_DISABLE_ENV_FILE=1"
-set "IMAGE=atelier-mbse-v2:docker-preview"
+set "IMAGE=atelier-mbse-v2:2.4.0"
 set "ARCHIVE=atelier-mbse-v2-image.tar.gz"
 if not defined ATELIER_MBSE_PORT set "ATELIER_MBSE_PORT=18742"
 powershell -NoProfile -NonInteractive -Command "$p=0; if (-not [int]::TryParse($env:ATELIER_MBSE_PORT,[ref]$p) -or $p -lt 1 -or $p -gt 65535) { exit 1 }"

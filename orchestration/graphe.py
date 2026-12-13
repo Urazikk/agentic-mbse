@@ -12,6 +12,9 @@ agent_sa -> controle_sa -> validation_sa -> agent_exigences -> controle -> valid
    ^           |                |
    +-----------+-- correction --+-- refus (l'analyse système est refaite, puis revalidée)
 Un refus de la proposition finale ramène aussi à la validation de l'analyse système. Sans pas_a_pas : inchangé.
+
+Révision de la rédaction seule (cas.revision.portee = "redaction") : qualifier -> controle -> validation_humaine ->
+export -> agent_documentaire, sans agent SA ni Exigences ; un refus commenté repasse par validation_humaine.
 """
 from __future__ import annotations
 import functools
@@ -32,6 +35,8 @@ def echec(etat: EtatGraphe) -> dict:
 def apres_qualification(etat: EtatGraphe) -> str:
     if etat.get("statut") == "echec":
         return END
+    if noeuds.redaction_seule(etat):   # révision de la rédaction seule : aucun agent du modèle
+        return "controle"
     return "agent_sa"
 
 
@@ -52,6 +57,8 @@ agent_responsable = noeuds.agent_responsable   # nom historique, utilisé par le
 
 
 def apres_controle(etat: EtatGraphe) -> str:
+    if noeuds.redaction_seule(etat):   # modèle inchangé : jamais de correction par les agents
+        return "echec" if any(a["niveau"] == "structure" for a in etat.get("anomalies", [])) else "validation_humaine"
     # les défauts préexistants de traçabilité du modèle d'entrée (S3) sont montrés à l'ingénieur, pas corrigés en
     # boucle ; un défaut de structure l'est toujours (il ne peut pas être écrit dans Capella). Pas à pas : de même pour
     # les défauts de traçabilité d'une analyse système déjà validée (marqués sa_validee par le contrôle)
@@ -80,6 +87,8 @@ def apres_controle_sa(etat: EtatGraphe) -> str:
 
 
 def apres_validation(etat: EtatGraphe) -> str:
+    if etat["statut"] == "en_cours" and noeuds.redaction_seule(etat):
+        return "validation_humaine"   # refus commenté : la demande s'affine, sans aucun agent du modèle
     return {"approuve": "export", "en_cours": "agent_sa"}.get(etat["statut"], END)
 
 
@@ -121,14 +130,15 @@ def construire_graphe(llm, dossier_sortie: str | pathlib.Path, checkpointer=None
     for nom, fn in n.items():
         g.add_node(nom, fn)
     g.add_edge(START, "qualifier")
-    g.add_conditional_edges("qualifier", apres_qualification, ["agent_sa", END])
+    g.add_conditional_edges("qualifier", apres_qualification, ["agent_sa", "controle", END])
     g.add_conditional_edges("agent_sa", apres_agent_sa, ["agent_exigences", "controle", "controle_sa"])
     g.add_conditional_edges("controle_sa", apres_controle_sa, ["agent_sa", "validation_sa", "echec"])
     g.add_conditional_edges("validation_sa", apres_validation_sa, ["agent_exigences", "agent_sa", END])
     g.add_edge("agent_exigences", "controle")
     g.add_conditional_edges("controle", apres_controle,
                             ["agent_sa", "agent_exigences", "validation_humaine", "echec"])
-    g.add_conditional_edges("validation_humaine", apres_validation, ["export", "agent_sa", END])
+    g.add_conditional_edges("validation_humaine", apres_validation,
+                            ["export", "agent_sa", "validation_humaine", END])
     g.add_edge("export", "agent_documentaire")
     for fin in ("echec", "agent_documentaire"):
         g.add_edge(fin, END)

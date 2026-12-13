@@ -1,6 +1,6 @@
-# Atelier MBSE V2 — version Docker (aperçu)
+# Atelier MBSE V2 — version Docker 2.4
 
-Image Linux amd64 `atelier-mbse-v2:docker-preview` : le moteur V2 et son interface web, sans Python à installer sur le poste. Visée : **Windows 10/11 x64 avec Docker Desktop en mode conteneurs Linux** (WSL 2).
+Image Linux amd64 `atelier-mbse-v2:2.4.0` : le moteur V2 et son interface web, sans Python à installer sur le poste. Visée : **Windows 10/11 x64 avec Docker Desktop en mode conteneurs Linux** (WSL 2).
 La version Docker est testée en conteneur Linux amd64 sur Mac Apple Silicon (émulation).
 Le double-clic du lanceur sur un vrai poste Windows reste à confirmer ; les résultats CI sont indiqués séparément.
 
@@ -13,6 +13,16 @@ Le double-clic du lanceur sur un vrai poste Windows reste à confirmer ; les ré
 Le lanceur vérifie l’empreinte du fichier, charge l’image du paquet même si une ancienne V2 existe,
 puis ouvre l’application quand elle est prête. Aucun Git, Python, compte de registre ou compilation n’est nécessaire.
 Conserver le ZIP extrait pour les prochains démarrages.
+
+### Mettre à jour depuis une version précédente (2.3 ou antérieure)
+
+1. Arrêter l'ancienne version avec **son** `Arreter-Atelier-MBSE-Docker.cmd` (ou `arreter-docker.sh`). Ne rien supprimer :
+   ni `-v`, ni `docker volume rm`.
+2. Télécharger le paquet de la [release 2.4](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.4.0) et
+   l'extraire **dans un autre dossier**, en conservant l'ancien comme solution de secours.
+3. Double-cliquer le nouveau `Demarrer-Atelier-MBSE-Docker.cmd` : il vérifie l'empreinte, charge l'image
+   `atelier-mbse-v2:2.4.0` et recrée le service. Le volume `atelier-mbse-v2-data` est le même : historique,
+   analyses et clé API saisie dans Réglages sont retrouvés. L'ancienne image reste disponible sur le disque.
 
 ## Ce qui marche, ce qui ne marche pas
 

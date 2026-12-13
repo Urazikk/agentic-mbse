@@ -110,7 +110,7 @@ def construire(racine: Path, moteur: Path | None, outils: Path | None = None) ->
             "CFBundleIdentifier": IDENTIFIER, "CFBundleName": "Atelier MBSE",
             "CFBundleDisplayName": "Atelier MBSE", "CFBundleExecutable": "AtelierMBSE",
             "CFBundleDevelopmentRegion": "fr", "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": "2.1", "CFBundleVersion": "2",
+            "CFBundleShortVersionString": "2.4.0", "CFBundleVersion": "4",
             "CFBundleIconFile": "Atelier.icns", "LSMinimumSystemVersion": "13.0",
             "LSApplicationCategoryType": "public.app-category.productivity",
             "NSHighResolutionCapable": True,

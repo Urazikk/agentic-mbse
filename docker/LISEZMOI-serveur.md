@@ -21,7 +21,11 @@ nécessaire : l'image est dans ce paquet.
 5. Ouvrir `http://<nom du serveur>:8080` depuis un poste.
 
 Arrêter : `./arreter-serveur.sh` (les données restent dans le volume `atelier-mbse-serveur-data`).
-Mettre à jour : extraire le nouveau paquet à côté, y recopier `mbse.env`, relancer `./demarrer-serveur.sh`.
+Mettre à jour (version 2.4 : [release](https://github.com/Urazikk/agentic-mbse/releases/tag/v2.4.0)) :
+1. `./arreter-serveur.sh` dans l'ancien dossier (sans `-v` : le volume `atelier-mbse-serveur-data` reste intact).
+2. Extraire le nouveau paquet dans un autre dossier et y recopier `mbse.env`.
+3. Lancer `./demarrer-serveur.sh` : l'image `atelier-mbse-v2:2.4.0` est chargée et le service recréé sur le même volume
+   (historique et réglages conservés). Ne jamais ajouter `-v` ni supprimer le volume.
 
 ## Hébergement : à la charge de l'entreprise
 

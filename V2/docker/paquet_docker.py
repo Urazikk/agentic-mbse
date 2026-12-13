@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-IMAGE = "atelier-mbse-v2:docker-preview"
+IMAGE = "atelier-mbse-v2:2.4.0"
 ARCHIVE = "atelier-mbse-v2-image.tar.gz"
 NOM = "atelier-mbse-v2-docker"
 FICHIERS = ["compose.dist.yaml", "Demarrer-Atelier-MBSE-Docker.cmd", "Arreter-Atelier-MBSE-Docker.cmd",
@@ -79,6 +79,8 @@ def main(argv=None) -> int:
     parser.add_argument("--sans-image", action="store_true", help="scripts et empreintes seulement (tests)")
     parser.add_argument("--serveur", action="store_true", help="paquet web app serveur (mode serveur, mbse.env)")
     args = parser.parse_args(argv)
+    if args.image != IMAGE:   # les compose livrés (pull_policy: never) ne démarrent que cette image exacte
+        raise SystemExit(f"--image doit rester {IMAGE} : les fichiers compose du paquet référencent ce tag exact.")
     dossier = args.sortie.resolve() / (NOM_SERVEUR if args.serveur else NOM)
     dossier.mkdir(parents=True, exist_ok=False)
     copier_scripts(dossier, args.serveur)

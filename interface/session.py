@@ -25,6 +25,7 @@ from orchestration.graphe import construire_graphe
 from orchestration.llm import creer_llm
 from orchestration.run import avis_demonstration as avis_demonstration_cas
 from orchestration.run import points_de_reprise, reponses_par_defaut
+from orchestration.revision import cas_de_revision
 
 # chemins absolus : l'interface fonctionne aussi lancée depuis un autre dossier que la racine du dépôt
 RACINE = pathlib.Path(__file__).resolve().parent.parent
@@ -647,6 +648,56 @@ def lancer(nom_cas: str | dict, llm: str, modele: str | None = None, max_correct
         au_depart(run_id)
     _derouler(g, {"cas": cas, "max_corrections": max_corrections, "pas_a_pas": bool(pas_a_pas)}, config, suivi)
     return run_id
+
+
+STATUTS_REVISABLES = ("exporte", "export_incomplet")
+
+
+def revisable(run_id: str, sortie: pathlib.Path | None = None) -> str | None:
+    """None si l'analyse peut être révisée (exportée, version approuvée enregistrée), sinon la raison lisible."""
+    sortie = sortie or SORTIE
+    if not ID_RUN.fullmatch(run_id or "") or not (sortie / "reprise" / f"{run_id}.json").is_file():
+        return "analyse inconnue"
+    if run_id in _ACTIFS:
+        return "les agents travaillent encore sur cette analyse"
+    if _meta(sortie, run_id).get("en_place"):   # le projet contient déjà la version approuvée : copie en double
+        return ("cette analyse a été importée directement dans votre projet : déposez le projet modifié pour le "
+                "compléter, ou révisez une analyse exportée en copie")
+    vue = lire(run_id, sortie)
+    if vue["en_pause"] or vue["statut"] not in STATUTS_REVISABLES:
+        return "seule une analyse exportée peut être révisée ; avant l'export, demandez une correction"
+    if not (sortie / run_id / "etat_approuve.json").is_file():
+        return "version approuvée introuvable (etat_approuve.json)"
+    return None
+
+
+def cas_revision(run_id: str, demande: str, sortie: pathlib.Path | None = None, *,
+                 portee: str = "modele") -> tuple[dict, str | None]:
+    """Cas d'une révision (orchestration.revision) et modèle Capella d'origine, où la révision écrit une nouvelle
+    copie. portee : "modele" (défaut) ou "redaction" (prose de la spécification seulement ; ValueError lisible si la
+    spécification précédente est absente)."""
+    sortie = sortie or SORTIE
+    raison = revisable(run_id, sortie)
+    if raison:
+        raise ValueError(f"révision impossible : {raison}")
+    meta = _meta(sortie, run_id)
+    return cas_de_revision(meta, sortie / run_id, run_id, demande, portee=portee), meta.get("modele")
+
+
+def reviser(run_id: str, demande: str, llm: str | None = None, sortie: pathlib.Path | None = None,
+            suivi: Callable[[str], None] | None = None, au_depart: Callable[[str], None] | None = None,
+            pas_a_pas: bool = False, *, portee: str = "modele") -> str:
+    """Révise une analyse exportée : nouvelle analyse qui repart de sa version approuvée avec la demande de
+    l'ingénieur, jusqu'à la pause humaine ; l'origine et ses fichiers restent intacts, et la révision n'est
+    exportée (nouvelle copie, nouvelle spécification) qu'après un nouvel accord. llm : celui de l'origine par
+    défaut. portee="redaction" : modèle, exigences, liens et contraintes inchangés, seule la prose est réécrite ;
+    le pas à pas est alors ignoré (rien à valider étape par étape). Renvoie l'identifiant de la révision."""
+    sortie = sortie or SORTIE
+    cas, modele = cas_revision(run_id, demande, sortie, portee=portee)
+    meta = _meta(sortie, run_id)
+    return lancer(cas, llm or meta["llm"], modele=modele, max_corrections=meta.get("max_corrections", 3),
+                  sortie=sortie, en_place=False, suivi=suivi, au_depart=au_depart,
+                  pas_a_pas=pas_a_pas and portee == "modele")
 
 
 def etat_run(run_id: str, sortie: pathlib.Path | None = None) -> str:
