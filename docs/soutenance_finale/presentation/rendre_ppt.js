@@ -6,6 +6,18 @@
 const { chromium } = require('playwright');
 const pptxgen = require('pptxgenjs');
 const path = require('path');
+const fs = require('fs');
+
+// Notes du présentateur : sections « ## N. Titre · Orateur » de texte_oral.md
+function notes() {
+  const md = fs.readFileSync(path.join(__dirname, 'texte_oral.md'), 'utf-8');
+  const res = {};
+  for (const bloc of md.split(/^## /m).slice(1)) {
+    const m = bloc.match(/^(\d+)\. .*· (.+)\n([\s\S]*)$/);
+    if (m) res[+m[1]] = `Orateur : ${m[2].trim()}\n\n` + m[3].trim().replace(/(?<!\n)\n(?!\n|\d\. )/g, ' ');
+  }
+  return res;
+}
 
 const PX = 1 / 144;           // 1920 px = 13,333 pouces
 const PT = 0.5;               // 1 px = 0,5 point
@@ -96,8 +108,10 @@ function extraire(i) {
   pres.title = 'Agentic MBSE : soutenance finale';
   pres.theme = { headFontFace: POLICE, bodyFontFace: POLICE };
   const diapos = await page.$$('section.s');
-  for (const groupe of groupes) {
+  const texteOral = notes();
+  for (const [g, groupe] of groupes.entries()) {
     const diapo = pres.addSlide();
+    if (texteOral[g + 1]) diapo.addNotes(texteOral[g + 1]);
     await page.evaluate(() => document.documentElement.classList.add('sans-texte'));
     for (let k = 0; k < groupe.length; k++) {
       const fond = await diapos[groupe[k]].screenshot({ type: 'png' });
