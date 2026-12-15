@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1424" height="372" viewBox="0 0 1424 372" font-family="Segoe UI, Open Sans, Arial, sans-serif">
+<rect width="1424" height="372" fill="#FFFFFF"/>
+<rect x="30" y="73" width="230" height="226" rx="6" fill="#F2F4F7" stroke="#4A4A97" stroke-width="1.2"/>
+<text x="145" y="93" text-anchor="middle" font-size="13" font-weight="bold" fill="#4A4A97">Acteur : Opérateur</text>
+<rect x="410" y="30" width="984" height="312" rx="6" fill="#E3F2FC" stroke="#4A4A97" stroke-width="2"/>
+<text x="902" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#4A4A97">Système</text>
+<rect x="440" y="90" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="525" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="525" y="122">Déterminer la position</tspan></text>
+<text x="525" y="101" text-anchor="middle" font-size="8" fill="#095C2E">FCT-001</text>
+<rect x="817" y="90" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="902" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="902" y="114">Suivre la trajectoire</tspan><tspan x="902" y="130">planifiée</tspan></text>
+<text x="902" y="101" text-anchor="middle" font-size="8" fill="#095C2E">FCT-002</text>
+<rect x="440" y="176" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="525" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="525" y="208">Détecter les obstacles</tspan></text>
+<text x="525" y="187" text-anchor="middle" font-size="8" fill="#095C2E">FCT-003</text>
+<rect x="817" y="176" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="902" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="902" y="208">Éviter les obstacles</tspan></text>
+<text x="902" y="187" text-anchor="middle" font-size="8" fill="#095C2E">FCT-004</text>
+<rect x="1194" y="176" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="1279" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="1279" y="208">Transmettre la vidéo</tspan></text>
+<text x="1279" y="187" text-anchor="middle" font-size="8" fill="#095C2E">FCT-005</text>
+<rect x="440" y="262" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="525" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="525" y="294">Surveiller la batterie</tspan></text>
+<text x="525" y="273" text-anchor="middle" font-size="8" fill="#095C2E">FCT-007</text>
+<rect x="817" y="262" width="170" height="50" rx="4" fill="#C5FFA6" stroke="#095C2E" stroke-width="1.2"/>
+<text x="902" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="902" y="286">Revenir au point de</tspan><tspan x="902" y="302">départ</tspan></text>
+<text x="902" y="273" text-anchor="middle" font-size="8" fill="#095C2E">FCT-008</text>
+<rect x="60" y="219" width="170" height="50" rx="4" fill="#D6ECFA" stroke="#2F5D8A" stroke-width="1.2"/>
+<text x="145" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="145" y="251">Afficher la vidéo</tspan></text>
+<text x="145" y="230" text-anchor="middle" font-size="8" fill="#2F5D8A">FCT-006</text>
+<rect x="60" y="133" width="170" height="50" rx="4" fill="#D6ECFA" stroke="#2F5D8A" stroke-width="1.2"/>
+<text x="145" text-anchor="middle" font-size="12" fill="#1F2933"><tspan x="145" y="165">Planifier la mission</tspan></text>
+<text x="145" y="144" text-anchor="middle" font-size="8" fill="#2F5D8A">FCT-009</text>
+<polyline points="227.0,158.0 243.0,158.0 243.0,158.0 803.8,158.0 803.8,123.3 819.8,123.3" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="819.8,123.3 811.6,119.7 811.6,127.0" fill="#095C2E"/>
+<polyline points="607.0,106.7 819.8,106.7" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="819.8,106.7 811.6,103.0 811.6,110.3" fill="#095C2E"/>
+<polyline points="607.0,201.0 819.8,201.0" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="819.8,201.0 811.6,197.3 811.6,204.7" fill="#095C2E"/>
+<polyline points="1196.6,209.3 1180.6,209.3 1180.6,244.0 249.0,244.0 249.0,244.0 227.0,244.0" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="227.0,244.0 235.2,247.7 235.2,240.3" fill="#095C2E"/>
+<polyline points="607.0,287.0 713.4,287.0 713.4,295.3 819.8,295.3" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="819.8,295.3 811.6,291.7 811.6,299.0" fill="#095C2E"/>
+<polyline points="607.0,123.3 719.4,123.3 719.4,278.7 819.8,278.7" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="819.8,278.7 811.6,275.0 811.6,282.3" fill="#095C2E"/>
+<polyline points="983.8,115.0 1090.2,115.0 1090.2,192.7 1196.6,192.7" fill="none" stroke="#095C2E" stroke-width="1.4"/><polygon points="1196.6,192.7 1188.4,189.0 1188.4,196.3" fill="#095C2E"/>
+<rect x="222.0" y="153.0" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="814.8" y="118.3" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="602.0" y="101.7" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="814.8" y="101.7" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="602.0" y="196.0" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="814.8" y="196.0" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="1191.6" y="204.3" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="222.0" y="239.0" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="602.0" y="282.0" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="814.8" y="290.3" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="602.0" y="118.3" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="814.8" y="273.7" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="978.8" y="110.0" width="10" height="10" fill="#095C2E" stroke="#095C2E" stroke-width="1"/>
+<rect x="1191.6" y="187.7" width="10" height="10" fill="#FFFFFF" stroke="#095C2E" stroke-width="1"/>
+<rect x="467" y="149" width="112" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="523" y="161" text-anchor="middle" font-size="11" fill="#095C2E">Plan de mission</text>
+<rect x="681" y="98" width="64" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="713" y="110" text-anchor="middle" font-size="11" fill="#095C2E">Position</text>
+<rect x="654" y="192" width="119" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="713" y="204" text-anchor="middle" font-size="11" fill="#095C2E">Obstacle détecté</text>
+<rect x="862" y="235" width="78" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="901" y="247" text-anchor="middle" font-size="11" fill="#095C2E">Flux vidéo</text>
+<rect x="689" y="298" width="112" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="745" y="310" text-anchor="middle" font-size="11" fill="#095C2E">Niveau batterie</text>
+<rect x="657" y="161" width="126" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="719" y="173" text-anchor="middle" font-size="11" fill="#095C2E">Position courante</text>
+<rect x="993" y="94" width="187" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.9"/><text x="1086" y="106" text-anchor="middle" font-size="11" fill="#095C2E">Point d'inspection atteint</text>
+</svg>
