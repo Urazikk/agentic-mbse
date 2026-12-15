@@ -354,9 +354,10 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 .organigramme .t-sortie{font-family:'Instrument Sans';font-size:25px;fill:var(--doux)}
 
 /* choix de l'IA */
-.choix-ia{display:grid;grid-template-columns:1fr 300px 1fr;align-items:start;margin-top:40px}
-.choix-ia .ia-pas{margin-top:100px}
-.ia-bloc{border-top:8px solid #9AA3DD;padding:40px 0 0;display:flex;flex-direction:column;gap:18px}
+.choix-ia{display:grid;grid-template-columns:1fr 260px 1fr;align-items:stretch;margin-top:0}
+.choix-ia .ia-pas{align-self:center}
+.ia-bloc b{white-space:nowrap;font-size:72px !important}
+.ia-bloc{border:3px solid #9AA3DD;padding:56px 40px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px}
 .ia-bloc .quand{font-size:24px;color:var(--action);font-weight:500}
 .ia-bloc b{font-size:84px;letter-spacing:-.035em;line-height:1;color:var(--texte);font-weight:600}
 .ia-bloc em{font-style:normal;font-size:30px;color:var(--doux)}
@@ -410,21 +411,43 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 .chiffres-gain span{font-size:27px;color:var(--doux)}
 
 /* fin */
-.fin{display:grid;grid-template-columns:480px 1fr;align-items:center;gap:70px}
-.fin .fin-texte{grid-column:1}
 .fin-image{grid-column:2;margin:0;background:var(--pale);padding:40px 40px 30px}
 .fin-image img{width:100%;display:block;mix-blend-mode:multiply}
 .fin-image figcaption{font-size:21px;color:var(--doux);margin-top:18px}
+
+/* ---- V5 ---- */
+.temps li{height:250px}
+.fil-rouge{margin-top:48px;font-size:28px;color:var(--doux);background:var(--pale);padding:24px 30px;box-shadow:inset 6px 0 0 var(--action)}
+.fil-rouge b{color:var(--marine)}
+.capella .points li{flex:none;width:640px}
+.demande-criteres{display:grid;grid-template-columns:1.25fr 1fr;gap:100px;margin-top:30px}
+.demande-criteres h3{font-size:36px;padding-bottom:18px;border-bottom:2px solid var(--marine)}
+.demande-criteres .demande{margin-top:0;border-top:0}
+.demande-criteres .demande li{font-size:29px;padding:20px 0 20px 56px}
+.demande-criteres .demande li::before{top:23px}
+.demande-criteres .criteres li{font-size:29px;padding:20px 0}
+.mesure-ex{display:grid;grid-template-columns:1fr 1fr 360px;gap:70px;align-items:center;margin-top:20px}
+.mesure-ex h3{font-size:32px;padding-bottom:14px;border-bottom:2px solid var(--marine)}
+.liens li{display:flex;gap:24px;align-items:baseline;padding:16px 16px;border-bottom:1px solid var(--filet);font-size:26px}
+.liens b{width:150px;color:var(--doux);font-weight:500;font-size:23px}
+.liens li.juste{background:var(--vert-pale)}
+.liens li.juste span{color:var(--vert);font-weight:600}
+.liens li.faux{background:var(--ambre-pale)}
+.liens li.faux span{color:var(--ambre);font-weight:600}
+.mesure-ex .note{display:flex;flex-direction:column;align-items:center;gap:12px;border:3px solid var(--marine);padding:50px 20px}
+.mesure-ex .note b{font-size:120px;letter-spacing:-.04em;color:var(--marine);line-height:1}
+.mesure-ex .note span{font-size:26px;color:var(--doux)}
+.mesure-ex + .bas{margin-top:50px}
 @page{size:1920px 1080px;margin:0}</style><body><section class="s titre"><div class="logos"><img src="images/logo_ece.svg" alt="ECE Paris" class="ece"><i></i><img src="images/logo_thales.png" alt="Thales" class="thales"></div>
   <h1>Agentic <span>MBSE</span></h1>
-  <p class="sous">Un assistant IA qui prépare l'analyse d'un système.<br>L'ingénieur garde le dernier mot.</p>
   <ul class="equipe"><li>Mathis Leitao</li><li>Hugo Bassaget</li><li>Simon Gallais</li><li>Gautier Deplanque</li><li>Oscar Schwartz</li><li>Nicolas Cottez</li></ul></section>
 <section class="s sommaire"><h2 class="discret">Sommaire</h2><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">2</div></section>
 <section class="s sommaire"><ol><li class="actif"><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">3</div></section>
 <section class="s contenu "><div class="repere"><span>01</span>Contexte</div><h2>Avant de construire un système, on le décrit</h2><div class="corps">
 <div class="deux question-l">
   <div><p class="grande">Que doit faire le système, et avec qui échange-t-il&nbsp;?</p>
-  <p class="texte">Répondre à cette question, c'est <b>l'analyse système</b>.</p></div>
+  <p class="texte">Répondre à cette question, c'est <b>l'analyse système</b>.</p>
+  <p class="fil-rouge">Notre exemple, tout au long de la présentation : <b>un drone d'inspection</b>.</p></div>
   <div><svg class="contexte" viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="fc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1B6FB3"/></marker></defs>
 <rect class="acteur" x="0" y="140" width="240" height="190"/>
@@ -443,11 +466,10 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 <section class="s contenu "><div class="repere"><span>01</span>Contexte</div><h2>Capella, l'atelier des ingénieurs système</h2><div class="corps">
 <div class="capella">
   <ul class="points">
-    <li><b>Le but</b><span>décrire un système par un modèle, et non par des pages de texte</span></li>
-    <li><b>Le fonctionnement</b><span>on crée fonctions, acteurs et échanges ; Capella les dessine et vérifie leur cohérence</span></li>
-    <li><b>Libre et gratuit</b><span>créé par Thales, utilisé par ses ingénieurs système</span></li>
+    <li><b>Un logiciel libre de Thales</b><span>il décrit un système en couches liées entre elles</span></li>
+    <li><b>Notre projet : une couche</b><span>l'analyse système, ici pour le drone</span></li>
   </ul>
-  <figure class="capture diag"><img src="images/drone_architecture.svg" alt=""><figcaption>Un diagramme d'analyse système : les fonctions du drone (vert), celles de l'opérateur (bleu), leurs échanges</figcaption></figure>
+  <figure class="capture diag"><img src="images/drone_architecture.svg" alt=""><figcaption>Le drone, le système (en vert), et son opérateur (à gauche)</figcaption></figure>
 </div></div><div class="pagination">5</div></section>
 <section class="s contenu "><div class="repere"><span>01</span>Contexte</div><h2>La méthode ARCADIA, en quatre étapes</h2><div class="corps">
 <p class="chapeau">La méthode que Capella outille. Thales nous a confié l'étape 2, et elle seule.</p>
@@ -492,41 +514,29 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
   <div><b>Long</b><span>chaque document est réécrit à la main, l'un après l'autre</span></div>
   <div><b>Incohérent</b><span>une exigence change, la spécification ne suit pas</span></div>
 </div></div><div class="pagination">8</div></section>
-<section class="s contenu "><div class="repere"><span>01</span>Contexte</div><h2>Ce que Thales nous a demandé</h2><div class="corps">
-<ol class="demande">
-  <li>Produire <b>l'analyse système</b> d'ARCADIA, à partir d'une idée, d'exigences ou d'un modèle commencé</li>
-  <li>Écrire les <b>exigences système</b>, chacune reliée à sa fonction</li>
-  <li>Rédiger la <b>spécification système</b></li>
-  <li>Importer le résultat dans <b>Capella</b></li>
-  <li>Laisser le <b>dernier mot à l'ingénieur</b></li>
-</ol>
-<ol class="evolution">
-  <li><span>Au départ</span>le sujet de Thales</li>
-  <li><span>28/09</span>précisé par le tuteur : deux niveaux de fonctions, chaînes, contraintes, import automatique</li>
-  <li><span>13/12</span>ajout : faire évoluer une analyse déjà exportée</li>
-</ol></div><div class="pagination">9</div></section>
-<section class="s contenu "><div class="repere"><span>01</span>Contexte</div><h2>Nos objectifs pour y répondre</h2><div class="corps">
-<p class="chapeau">Le cahier des charges traduit par l'équipe en critères vérifiables.</p>
-<div class="objectifs-dep">
-  <div><h3>Quatre critères de réussite</h3><ol class="criteres">
-    <li>Un modèle que Capella ouvre sans erreur</li>
-    <li>Chaque exigence reliée à sa fonction</li>
-    <li>Rien d'écrit sans l'accord de l'ingénieur</li>
-    <li>Installé hors de l'école par une autre personne</li></ol></div>
-  <div><h3>Trois cibles chiffrées</h3><ul class="cibles">
-    <li><b>0,90</b><span>justesse minimale des liens, sur 1</span></li>
-    <li><b>3 min</b><span>durée maximale d'une analyse</span></li>
-    <li><b>200 €</b><span>budget total du projet</span></li></ul></div>
-</div></div><div class="pagination">10</div></section>
-<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class="actif"><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">11</div></section>
+<section class="s contenu "><div class="repere"><span>01</span>Contexte</div><h2>La demande de Thales, nos critères</h2><div class="corps">
+<div class="demande-criteres">
+  <div><h3>Thales demande</h3><ol class="demande">
+    <li><b>L'analyse système</b>, depuis une idée, des exigences ou un modèle commencé</li>
+    <li><b>Des exigences</b>, chacune reliée à une fonction</li>
+    <li><b>La spécification</b> système</li>
+    <li><b>L'import</b> dans Capella</li>
+    <li><b>Le dernier mot</b> à l'ingénieur</li></ol></div>
+  <div><h3>Nous vérifions</h3><ol class="criteres">
+    <li>Capella ouvre le modèle sans erreur</li>
+    <li>Chaque exigence est reliée à sa fonction</li>
+    <li>Rien n'est écrit sans l'accord de l'ingénieur</li>
+    <li>Une autre personne l'installe hors de l'école</li></ol></div>
+</div></div><div class="pagination">9</div></section>
+<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class="actif"><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">10</div></section>
 <section class="s contenu "><div class="repere"><span>02</span>Notre solution</div><h2>L'IA prépare, l'ingénieur décide</h2><div class="corps">
 <ol class="temps">
-  <li><span class="num">1</span><b>L'IA propose</b><em>un premier jet des fonctions, des exigences et des liens</em></li>
-  <li><span class="num">2</span><b>Le code vérifie</b><em>24 règles automatiques ; l'IA corrige ses erreurs</em></li>
-  <li class="actif"><span class="num">3</span><b>L'ingénieur décide</b><em>il accepte, ou refuse avec un commentaire</em></li>
-  <li><span class="num">4</span><b>Capella valide</b><em>le modèle est écrit, puis contrôlé par Capella</em></li>
+  <li><span class="num">1</span><b>L'IA propose</b></li>
+  <li><span class="num">2</span><b>Le code vérifie</b></li>
+  <li class="actif"><span class="num">3</span><b>L'ingénieur décide</b></li>
+  <li><span class="num">4</span><b>Capella valide</b></li>
 </ol>
-<p class="bandeau">L'IA n'écrit jamais elle-même dans Capella.</p></div><div class="pagination">12</div></section>
+<p class="bandeau">L'IA n'écrit jamais elle-même dans Capella.</p></div><div class="pagination">11</div></section>
 <section class="s contenu "><div class="repere"><span>02</span>Notre solution</div><h2>Agent IA, système agentique : de quoi parle-t-on&nbsp;?</h2><div class="corps">
 <div class="equations">
   <div class="eq"><div class="terme"><b>Un LLM</b><span>l'IA qui écrit le texte : Gemini, Mistral</span></div><i>+</i>
@@ -535,7 +545,7 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
   <div class="eq"><div class="terme"><b>Plusieurs agents IA</b><span>chacun son rôle</span></div><i>+</i>
     <div class="terme"><b>Un orchestrateur</b><span>qui les enchaîne</span></div><i>=</i>
     <div class="terme resultat"><b>Un système agentique</b></div></div>
-</div></div><div class="pagination">13</div></section>
+</div></div><div class="pagination">12</div></section>
 <section class="s contenu archi voir1"><div class="repere"><span>02</span>Notre solution</div><h2>Comment c'est construit</h2><div class="corps"><svg class="schema" viewBox="-4 0 1728 560" xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="pointe"/></marker></defs>
 <rect class="tiers" x="251.3" y="20" width="1468.5000000000002" height="64"/>
@@ -584,7 +594,7 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 <text class="t-tiers" x="1362.5" y="414" text-anchor="middle"><tspan class="fort">Capella</tspan> contrôle</text></g>
 </svg>
 <p class="note-archi"><b>Orchestrateur :</b> notre code enchaîne les étapes, garde un journal et reprend après une coupure.</p>
-<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul></div><div class="pagination">14</div></section>
+<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul></div><div class="pagination">13</div></section>
 <section class="s contenu archi voir2"><div class="repere"><span>02</span>Notre solution</div><h2>Comment c'est construit</h2><div class="corps"><svg class="schema" viewBox="-4 0 1728 560" xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="pointe"/></marker></defs>
 <rect class="tiers" x="251.3" y="20" width="1468.5000000000002" height="64"/>
@@ -633,7 +643,7 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 <text class="t-tiers" x="1362.5" y="414" text-anchor="middle"><tspan class="fort">Capella</tspan> contrôle</text></g>
 </svg>
 <p class="note-archi"><b>Orchestrateur :</b> notre code enchaîne les étapes, garde un journal et reprend après une coupure.</p>
-<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul></div><div class="pagination">14</div></section>
+<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul></div><div class="pagination">13</div></section>
 <section class="s contenu archi voir3"><div class="repere"><span>02</span>Notre solution</div><h2>Comment c'est construit</h2><div class="corps"><svg class="schema" viewBox="-4 0 1728 560" xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="pointe"/></marker></defs>
 <rect class="tiers" x="251.3" y="20" width="1468.5000000000002" height="64"/>
@@ -682,25 +692,25 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 <text class="t-tiers" x="1362.5" y="414" text-anchor="middle"><tspan class="fort">Capella</tspan> contrôle</text></g>
 </svg>
 <p class="note-archi"><b>Orchestrateur :</b> notre code enchaîne les étapes, garde un journal et reprend après une coupure.</p>
-<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul></div><div class="pagination">14</div></section>
+<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul></div><div class="pagination">13</div></section>
 <section class="s contenu  voir1"><div class="repere"><span>02</span>Notre solution</div><h2>Les huit services de l'outil</h2><div class="corps">
 <div class="services">
   <div class="sf-ligne"><div class="sf neutre "><b>SF1</b><span>Lire les entrées</span><em>une idée, des exigences ou un modèle</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF2</b><span>Proposer</span><em>l'analyse et les exigences</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF3</b><span>Contrôler</span><em>24 règles automatiques</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF4</b><span>Faire valider</span><em>par l'ingénieur</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF5</b><span>Exporter</span><em>vers Capella et Word</em></div></div>
   <div class="e2"><div class="sf neutre large"><b>SF6</b><span>Orchestrer et journaliser</span><em>enchaîne les étapes et garde un journal</em></div></div>
   <div class="sf-sous e3"><div class="sf neutre "><b>SF7</b><span>Suivre le coût de l'IA</span><em>appels et texte consommé</em></div><div class="sf neutre "><b>SF8</b><span>Installer hors de l'école</span><em>installeur Windows ou Docker</em></div></div>
-</div></div><div class="pagination">15</div></section>
+</div></div><div class="pagination">14</div></section>
 <section class="s contenu  voir2"><div class="repere"><span>02</span>Notre solution</div><h2>Les huit services de l'outil</h2><div class="corps">
 <div class="services">
   <div class="sf-ligne"><div class="sf neutre "><b>SF1</b><span>Lire les entrées</span><em>une idée, des exigences ou un modèle</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF2</b><span>Proposer</span><em>l'analyse et les exigences</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF3</b><span>Contrôler</span><em>24 règles automatiques</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF4</b><span>Faire valider</span><em>par l'ingénieur</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF5</b><span>Exporter</span><em>vers Capella et Word</em></div></div>
   <div class="e2"><div class="sf neutre large"><b>SF6</b><span>Orchestrer et journaliser</span><em>enchaîne les étapes et garde un journal</em></div></div>
   <div class="sf-sous e3"><div class="sf neutre "><b>SF7</b><span>Suivre le coût de l'IA</span><em>appels et texte consommé</em></div><div class="sf neutre "><b>SF8</b><span>Installer hors de l'école</span><em>installeur Windows ou Docker</em></div></div>
-</div></div><div class="pagination">15</div></section>
+</div></div><div class="pagination">14</div></section>
 <section class="s contenu  voir3"><div class="repere"><span>02</span>Notre solution</div><h2>Les huit services de l'outil</h2><div class="corps">
 <div class="services">
   <div class="sf-ligne"><div class="sf neutre "><b>SF1</b><span>Lire les entrées</span><em>une idée, des exigences ou un modèle</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF2</b><span>Proposer</span><em>l'analyse et les exigences</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF3</b><span>Contrôler</span><em>24 règles automatiques</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF4</b><span>Faire valider</span><em>par l'ingénieur</em></div><div class="sf-fl">→</div><div class="sf neutre "><b>SF5</b><span>Exporter</span><em>vers Capella et Word</em></div></div>
   <div class="e2"><div class="sf neutre large"><b>SF6</b><span>Orchestrer et journaliser</span><em>enchaîne les étapes et garde un journal</em></div></div>
   <div class="sf-sous e3"><div class="sf neutre "><b>SF7</b><span>Suivre le coût de l'IA</span><em>appels et texte consommé</em></div><div class="sf neutre "><b>SF8</b><span>Installer hors de l'école</span><em>installeur Windows ou Docker</em></div></div>
-</div></div><div class="pagination">15</div></section>
+</div></div><div class="pagination">14</div></section>
 <section class="s contenu "><div class="repere"><span>02</span>Notre solution</div><h2>Trois agents IA, un orchestrateur</h2><div class="corps"><svg class="organigramme" viewBox="0 0 1680 560" xmlns="http://www.w3.org/2000/svg">
 <rect class="chef" x="540" y="10" width="600" height="160"/>
 <text class="t-chef" x="840" y="82" text-anchor="middle">Orchestrateur</text>
@@ -715,13 +725,13 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 <rect class="agent-ia" x="1230" y="340" width="420" height="190"/>
 <text class="t-agent" x="1440" y="420" text-anchor="middle">Agent documentaire</text>
 <text class="t-sortie" x="1440" y="474" text-anchor="middle">spécification Word</text>
-</svg></div><div class="pagination">16</div></section>
+</svg></div><div class="pagination">15</div></section>
 <section class="s contenu "><div class="repere"><span>02</span>Notre solution</div><h2>Quelle IA&nbsp;?</h2><div class="corps">
 <div class="choix-ia">
   <div class="ia-bloc"><span class="quand">septembre à novembre</span><b>Mistral</b><em>premier choix, conseillé par Thales</em></div>
   <div class="ia-pas"><span>fin de la gratuité</span></div>
-  <div class="ia-bloc actif"><span class="quand">depuis le 29/11</span><b>Gemini Flash-Lite</b><em>gratuit et rapide</em></div>
-</div></div><div class="pagination">17</div></section>
+  <div class="ia-bloc actif"><span class="quand">depuis fin novembre</span><b>Gemini Flash-Lite</b><em>gratuit et rapide</em></div>
+</div></div><div class="pagination">16</div></section>
 <section class="s contenu "><div class="repere"><span>02</span>Notre solution</div><h2>Ce que l'ingénieur obtient</h2><div class="corps">
 <figure class="obtenu"><img src="images/drone_architecture.svg" alt=""></figure>
 <p class="legende-img">Vue produite par l'outil pour le drone d'inspection : fonctions du drone en vert, de l'opérateur en bleu, et leurs échanges.</p>
@@ -729,35 +739,42 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
   <li><b>Le modèle Capella</b><span>à ouvrir et modifier dans Capella</span></li>
   <li><b>La spécification Word</b><span>prête à relire et à partager</span></li>
   <li><b>Les exigences reliées</b><span>chacune pointe vers sa fonction</span></li>
-</ul></div><div class="pagination">18</div></section>
-<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class="actif"><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">19</div></section>
+</ul></div><div class="pagination">17</div></section>
+<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class="actif"><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">18</div></section>
 <section class="s contenu "><div class="repere"><span>03</span>Démonstration</div><h2>Trois points de départ</h2><div class="corps">
 <ol class="demo">
   <li><span class="code">S1</span><b>Une idée</b><p>Démarrer un projet à partir d'une simple phrase.</p><em>« Un système de divertissement à bord d'un avion »</em></li>
   <li><span class="code">S2</span><b>Des exigences</b><p>Transformer les exigences d'un client en modèle.</p><em>les 5 exigences du drone ; un refus commenté, puis l'accord</em></li>
   <li><span class="code">S3</span><b>Un modèle commencé</b><p>Terminer le travail d'un ingénieur, sans rien effacer.</p><em>un projet Capella complété, puis rouvert dans Capella</em></li>
-</ol></div><div class="pagination">20</div></section>
-<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class="actif"><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">21</div></section>
-<section class="s contenu "><div class="repere"><span>04</span>Résultats</div><h2>Nos quatre critères de réussite</h2><div class="corps"><table class="objectifs"><thead><tr><th>Critère</th><th>Ce qui le prouve</th><th></th></tr></thead><tbody><tr class=""><td>Un modèle que Capella ouvre sans erreur</td><td>Capella le valide avec ses propres règles</td><td><span class="etat">Atteint</span></td></tr><tr class=""><td>Chaque exigence reliée à sa fonction</td><td>notre contrôle renvoie à l'IA toute exigence sans fonction</td><td><span class="etat">Atteint</span></td></tr><tr class=""><td>Rien d'écrit sans l'accord de l'ingénieur</td><td>aucun chemin vers l'écriture sans accord</td><td><span class="etat">Atteint</span></td></tr><tr class=""><td>Installé hors de l'école par une autre personne</td><td>notre tuteur Thales, seul, sur son poste, le 13/12</td><td><span class="etat">Atteint</span></td></tr></tbody></table></div><div class="pagination">22</div></section>
+</ol></div><div class="pagination">19</div></section>
+<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class="actif"><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">20</div></section>
+<section class="s contenu "><div class="repere"><span>04</span>Résultats</div><h2>Nos quatre critères de réussite</h2><div class="corps"><table class="objectifs"><thead><tr><th>Critère</th><th>Ce qui le prouve</th><th></th></tr></thead><tbody><tr class=""><td>Un modèle que Capella ouvre sans erreur</td><td>Capella le valide avec ses propres règles</td><td><span class="etat">Atteint</span></td></tr><tr class=""><td>Chaque exigence reliée à sa fonction</td><td>notre contrôle renvoie à l'IA toute exigence sans fonction</td><td><span class="etat">Atteint</span></td></tr><tr class=""><td>Rien d'écrit sans l'accord de l'ingénieur</td><td>aucun chemin vers l'écriture sans accord</td><td><span class="etat">Atteint</span></td></tr><tr class=""><td>Installé hors de l'école par une autre personne</td><td>notre tuteur Thales, seul, sur son poste</td><td><span class="etat">Atteint</span></td></tr></tbody></table></div><div class="pagination">21</div></section>
 <section class="s contenu "><div class="repere"><span>04</span>Résultats</div><h2>Les huit services, livrés</h2><div class="corps">
 <div class="services">
-  <div class="sf-ligne"><div class="sf ok "><b>SF1</b><span>Lire les entrées</span><em></em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF2</b><span>Proposer</span><em></em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF3</b><span>Contrôler</span><em></em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF4</b><span>Faire valider</span><em></em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF5</b><span>Exporter</span><em></em></div></div>
-  <div class="e2"><div class="sf ok large"><b>SF6</b><span>Orchestrer et journaliser</span><em></em></div></div>
-  <div class="sf-sous e3"><div class="sf reserve "><b>SF7</b><span>Suivre le coût de l'IA</span><em>limites de quota non lues chez tous les fournisseurs</em></div><div class="sf ok "><b>SF8</b><span>Installer hors de l'école</span><em></em></div></div>
-</div><ul class="legende etats"><li class="l-ok">livré</li><li class="l-reserve">livré avec une réserve</li></ul></div><div class="pagination">23</div></section>
+  <div class="sf-ligne"><div class="sf ok "><b>SF1</b><span>Lire les entrées</span><em>une idée, des exigences ou un modèle</em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF2</b><span>Proposer</span><em>l'analyse et les exigences</em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF3</b><span>Contrôler</span><em>24 règles automatiques</em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF4</b><span>Faire valider</span><em>par l'ingénieur</em></div><div class="sf-fl">→</div><div class="sf ok "><b>SF5</b><span>Exporter</span><em>vers Capella et Word</em></div></div>
+  <div class="e2"><div class="sf ok large"><b>SF6</b><span>Orchestrer et journaliser</span><em>enchaîne les étapes et garde un journal</em></div></div>
+  <div class="sf-sous e3"><div class="sf reserve "><b>SF7</b><span>Suivre le coût de l'IA</span><em>appels et texte consommé</em></div><div class="sf ok "><b>SF8</b><span>Installer hors de l'école</span><em>installeur Windows ou Docker</em></div></div>
+</div><ul class="legende etats"><li class="l-ok">livré</li><li class="l-reserve">livré avec une réserve : limites de quota non lues chez tous les fournisseurs</li></ul></div><div class="pagination">22</div></section>
 <section class="s contenu "><div class="repere"><span>04</span>Résultats</div><h2>Comment nous avons mesuré</h2><div class="corps">
-<ol class="mesure">
-  <li><span class="num">1</span><b>Des cas publics au corrigé connu</b></li>
-  <li class="fl">→</li>
-  <li><span class="num">2</span><b>La proposition de l'IA comparée au corrigé</b></li>
-  <li class="fl">→</li>
-  <li><span class="num">3</span><b>Une note de 0 à 1, moyenne de 5 essais</b></li>
-</ol></div><div class="pagination">24</div></section>
-<section class="s contenu  voir1"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>200 € au plus</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">25</div></section>
-<section class="s contenu  voir2"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>200 € au plus</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">25</div></section>
-<section class="s contenu  voir3"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>200 € au plus</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">25</div></section>
-<section class="s contenu  voir4"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>200 € au plus</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">25</div></section>
-<section class="s contenu  voir5"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>200 € au plus</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">25</div></section>
+<div class="mesure-ex">
+  <div class="colonne"><h3>Le corrigé</h3><ul class="liens">
+    <li><b>Exigence 1</b><span>Détecter les obstacles</span></li>
+    <li><b>Exigence 2</b><span>Transmettre la vidéo</span></li>
+    <li><b>Exigence 3</b><span>Surveiller la batterie</span></li>
+    <li><b>Exigence 4</b><span>Planifier la mission</span></li></ul></div>
+  <div class="colonne"><h3>La proposition de l'IA</h3><ul class="liens">
+    <li class="juste"><b>Exigence 1</b><span>Détecter les obstacles</span></li>
+    <li class="juste"><b>Exigence 2</b><span>Transmettre la vidéo</span></li>
+    <li class="faux"><b>Exigence 3</b><span>Revenir au point de départ</span></li>
+    <li class="juste"><b>Exigence 4</b><span>Planifier la mission</span></li></ul></div>
+  <div class="note"><b>0,75</b><span>3 liens justes sur 4</span></div>
+</div>
+<p class="bas">Sur des cas publics dont on connaît le corrigé ; la note retenue est la moyenne de 5 essais.</p></div><div class="pagination">23</div></section>
+<section class="s contenu  voir1"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>aucun abonnement</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">24</div></section>
+<section class="s contenu  voir2"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>aucun abonnement</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">24</div></section>
+<section class="s contenu  voir3"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>aucun abonnement</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">24</div></section>
+<section class="s contenu  voir4"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>aucun abonnement</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">24</div></section>
+<section class="s contenu  voir5"><div class="repere"><span>04</span>Résultats</div><h2>Nos résultats chiffrés</h2><div class="corps"><table class="resultats"><thead><tr><th>Ce que nous avons mesuré</th><th>Résultat</th><th>Cible</th><th>Sur quoi</th></tr></thead><tbody><tr class="e1"><td>Justesse des liens exigence → fonction</td><td><b>0,92</b></td><td>0,90 au moins</td><td>21 liens du drone AIDA, moyenne de 5 essais</td></tr><tr class="e2"><td>Analyses arrivées jusqu'à la relecture</td><td><b>17 sur 17</b></td><td>toutes</td><td>6 cas publics, aucune bloquée en route</td></tr><tr class="e3"><td>Temps d'une analyse</td><td><b>52 s</b></td><td>moins de 3 min</td><td>les 5 exigences du drone, jusqu'à l'export</td></tr><tr class="e4"><td>Coût de l'IA pendant nos essais</td><td><b>0 €</b></td><td>aucun abonnement</td><td>offre gratuite de Gemini</td></tr><tr class="e5"><td>Exigences du projet prouvées</td><td><b>19 sur 24</b></td><td></td><td>cahier de recette (document 310)</td></tr></tbody></table></div><div class="pagination">24</div></section>
 <section class="s contenu "><div class="repere"><span>04</span>Résultats</div><h2>Ce que l'ingénieur y gagne</h2><div class="corps">
 <div class="gain">
   <div class="barres">
@@ -770,20 +787,20 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
     <li><b>Traçable</b><span>chaque exigence reliée à sa fonction, et contrôlée</span></li>
   </ul>
 </div>
-<p class="hypothese">Estimation de l'équipe pour un système de la taille du drone (une vingtaine de fonctions) : non mesurée chez Thales.</p></div><div class="pagination">26</div></section>
+<p class="hypothese">Estimation de l'équipe pour un système de la taille du drone (une vingtaine de fonctions) : non mesurée chez Thales.</p></div><div class="pagination">25</div></section>
 <section class="s contenu "><div class="repere"><span>04</span>Résultats</div><h2>Les limites que nous assumons</h2><div class="corps">
 <div class="limites mots-cles">
   <div><b>Relecture indispensable</b><span>l'IA peut se tromper sur le sens métier</span></div>
   <div><b>Données confidentielles</b><span>avec une IA installée chez Thales</span></div>
   <div><b>Une seule étape d'ARCADIA</b><span>périmètre fixé par Thales</span></div>
   <div><b>Mesures Gemini à compléter</b><span>5 essais dans Capella</span></div>
-</div></div><div class="pagination">27</div></section>
-<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class="actif"><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">28</div></section>
+</div></div><div class="pagination">26</div></section>
+<section class="s sommaire"><ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class=""><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class="actif"><span class="num">05</span><span class="nom">Transmission</span></li></ol><div class="pagination">27</div></section>
 <section class="s contenu "><div class="repere"><span>05</span>Transmission</div><h2>Ce que nous livrons</h2><div class="corps">
 <div class="deux-col">
   <div><h3>Atelier MBSE 2.4</h3><ul><li>application Windows</li><li>version web, sous Docker</li><li>code source</li></ul></div>
   <div><h3>Les documents</h3><ul><li>les 15 documents du projet</li><li>guide d'utilisation</li><li>kit de transmission</li></ul></div>
-</div></div><div class="pagination">29</div></section>
+</div></div><div class="pagination">28</div></section>
 <section class="s contenu "><div class="repere"><span>05</span>Transmission</div><h2>Ce que l'outil apporte à Thales</h2><div class="corps">
 <p class="conclusion">L'ingénieur système ne part plus d'une page blanche : <b>il relit et décide, au lieu de tout saisir.</b></p>
 <ul class="chiffres-gain">
@@ -792,8 +809,7 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
   <li><b>≈&nbsp;15&#8239;000&nbsp;€</b><span>par ingénieur et par an, à une analyse par semaine</span></li>
 </ul>
 <p class="hypothese">Gains théoriques. Hypothèses de l'équipe : 7 h à la main contre 1 h avec l'outil ; coût complet d'un ingénieur système
-d'environ 55 € de l'heure (60 000 € brut par an, charges comprises, 1 600 h travaillées) ; 45 analyses par an.</p></div><div class="pagination">30</div></section>
+d'environ 55 € de l'heure (60 000 € brut par an, charges comprises, 1 600 h travaillées) ; 45 analyses par an.</p></div><div class="pagination">29</div></section>
 <section class="s fin"><div class="logos"><img src="images/logo_ece.svg" alt="ECE Paris" class="ece"><i></i><img src="images/logo_thales.png" alt="Thales" class="thales"></div>
   <div class="fin-texte"><h1>Merci</h1><p class="sous">Vos questions&nbsp;?</p></div>
-  <figure class="fin-image"><img src="images/drone_architecture.svg" alt=""><figcaption>Le drone d'inspection : analyse système préparée en 52 secondes, relue par l'ingénieur.</figcaption></figure>
   <ul class="equipe"><li>Mathis Leitao</li><li>Hugo Bassaget</li><li>Simon Gallais</li><li>Gautier Deplanque</li><li>Oscar Schwartz</li><li>Nicolas Cottez</li></ul></section></body></html>

@@ -1,0 +1,29 @@
+MODIFICATIONS DEMANDÉES À LA REVUE DE LA V4 (15/12) ET ÉTAT DANS LA V5
+
+Fait dans la V5
+- Diapo de titre : slogan « Un assistant IA qui prépare l'analyse d'un système... » retiré.
+- Diapo 4 : exemple fil rouge annoncé explicitement : « Notre exemple, tout au long de la présentation : un drone d'inspection ».
+- Diapo 5 (Capella) : texte réduit à deux points. « Un logiciel libre de Thales : il décrit un système en couches liées entre elles » ; « Notre projet : une couche, l'analyse système, ici pour le drone ». Légende du diagramme : « Le drone, le système (en vert), et son opérateur (à gauche) ».
+- Demandes de Thales : formulations raccourcies, dates retirées (plus de frise 28/09, 13/12).
+- Contexte raccourci : demande de Thales et critères de réussite réunis sur une seule diapo (« La demande de Thales, nos critères »).
+- Budget : la cible « 200 € » est retirée. Tableau des résultats : coût 0 €, cible « aucun abonnement ».
+- « L'IA prépare, l'ingénieur décide » : sous-titres retirés, seuls les quatre mots-clés restent.
+- « Quelle IA ? » : date précise remplacée par une période (« depuis fin novembre »), deux cadres de même taille, centrés.
+- « Nos quatre critères de réussite » : date « 13/12 » retirée.
+- « Les huit services, livrés » : textes sous les services remis, même disposition que la diapo neutre. La réserve de SF7 est dans la légende.
+- « Comment nous avons mesuré » : refaite avec un exemple sur le drone (corrigé, proposition de l'IA, note 0,75 pour 3 liens justes sur 4).
+- Dernière diapo : capture du projet Capella retirée ; il reste « Merci, vos questions ? », les logos et l'équipe. Si vous préférez finir sur « Ce que l'outil apporte à Thales », supprimez simplement cette diapo.
+- PowerPoint modifiable : chaque texte est une zone de texte (police Calibri). Les cadres, traits, schémas et logos sont dans l'image de fond de chaque diapo : ils ne se déplacent pas.
+- Animations au clic gardées : « Comment c'est construit », « Les huit services de l'outil », « Nos résultats chiffrés » (une ligne par clic).
+
+À vérifier par l'équipe
+- Diapo « Quelle IA ? » : les notes disent « passage à Gemini depuis fin septembre ». Le dépôt indique le 29/11 (gemini-lite par défaut). J'ai écrit « depuis fin novembre ».
+- Les notes citent « 59 s » pour le temps d'une analyse ; la diapo garde 52 s (mesure du 03/12 dans Docker).
+- Le « Atteint » sur « Capella ouvre le modèle sans erreur » et sur l'installation par le tuteur reste en partie contredit par le document 310 (partielle avec Gemini, non testée au 11/12).
+- Gains (6 h, 330 €, 15 000 € par an) : hypothèses de l'équipe, à assumer à l'oral.
+
+Questions encore ouvertes (hors diapos)
+- Durée : créneau de 45 min, dont environ 20 min de démo et peut-être 15 min de questions.
+- Faire une pause toutes les 2 ou 3 diapos pour vérifier que le jury suit ?
+- Démo sur l'ordinateur de Gautier : Capella installé, application à ouvrir et démo à confirmer.
+- Qui fait défiler les diapos : suivre l'orateur de près pour les animations.
