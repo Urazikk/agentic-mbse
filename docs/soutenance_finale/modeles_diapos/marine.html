@@ -1,0 +1,166 @@
+<!doctype html><html lang='fr'><meta charset='utf-8'><title>Modèle marine</title><link rel='stylesheet' href='polices/thales.css'><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#888}
+.s{width:1920px;height:1080px;position:relative;overflow:hidden;break-after:page;page-break-after:always}
+ul,ol{list-style:none}
+.cartouche,.titre .equipe,.titre .date{display:none}
+.schema{width:100%;height:auto;display:block}
+.pagination{position:absolute;right:120px;bottom:56px}
+
+:root{--marine:#242A75;--action:#1B6FB3;--ciel:#7FC4EE;--pale:#EEF1F8;--texte:#1C2140;--doux:#5A6088;--filet:#D6DBE8}
+body{font-family:'Instrument Sans',sans-serif;color:var(--texte)}
+.s{background:#FFFFFF;padding:96px 120px}
+.repere{font-family:'IBM Plex Mono',monospace;font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--doux);display:flex;align-items:center;gap:14px}
+.repere span{color:var(--marine);font-weight:500}
+.repere span::before{content:"";display:inline-block;width:12px;height:12px;background:var(--action);margin-right:14px;vertical-align:0}
+h2{font-weight:600;font-size:72px;letter-spacing:-.025em;line-height:1.05;margin-top:24px;color:var(--marine)}
+.pagination{font-family:'IBM Plex Mono',monospace;font-size:16px;color:var(--doux)}
+.s::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,var(--marine) 0 78%,var(--action) 78% 92%,var(--ciel) 92%)}
+
+.titre{display:flex;flex-direction:column;justify-content:center}
+.titre .repere{position:absolute;top:96px}
+.titre h1{font-weight:600;font-size:200px;letter-spacing:-.045em;line-height:.95;color:var(--marine)}
+.titre h1 span{color:var(--action);font-weight:500}
+.titre .sous{font-size:38px;line-height:1.4;color:var(--doux);margin-top:44px;max-width:1100px}
+.titre .date{display:block;position:absolute;top:96px;right:120px;font-family:'IBM Plex Mono',monospace;font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--marine);font-weight:500}
+.titre .equipe{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;position:absolute;left:120px;right:120px;bottom:90px;font-size:22px;color:var(--doux);border-top:1px solid var(--filet);padding-top:26px}
+
+.sommaire{display:grid;grid-template-columns:400px 1fr;align-items:center}
+.sommaire .repere{align-self:start;padding-top:10px}
+.sommaire li{display:flex;align-items:center;gap:48px;height:128px;padding:0 48px;color:#A3A8C6;border-bottom:1px solid var(--filet)}
+.sommaire li:first-child{border-top:1px solid var(--filet)}
+.sommaire .num{font-family:'IBM Plex Mono',monospace;font-size:24px;width:40px}
+.sommaire .nom{font-weight:500;font-size:68px;letter-spacing:-.03em}
+.sommaire li.actif{background:var(--marine);color:#FFFFFF;border-color:var(--marine)}
+.sommaire li.actif .num{color:var(--ciel)}
+.sommaire .note{position:absolute;left:120px;bottom:96px;width:300px;font-size:18px;line-height:1.5;color:var(--doux)}
+
+.chapeau{font-size:30px;color:var(--doux);margin-top:20px}
+.etapes{display:grid;grid-template-columns:repeat(4,1fr);margin-top:96px;border-top:1px solid var(--filet)}
+.etapes li{display:flex;flex-direction:column;gap:16px;padding:44px 40px;height:440px;position:relative;border-right:1px solid var(--filet)}
+.etapes li:last-child{border-right:0}
+.etapes .num{font-weight:600;font-size:110px;line-height:1;color:#D3D7EA;letter-spacing:-.04em}
+.etapes b{font-weight:600;font-size:36px;line-height:1.1;color:var(--texte)}
+.etapes em{font-style:normal;font-size:23px;color:var(--doux)}
+.etapes .qui{position:absolute;bottom:40px;font-family:'IBM Plex Mono',monospace;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--doux)}
+.etapes li.actif{background:var(--pale);box-shadow:inset 0 8px 0 var(--marine)}
+.etapes li.actif .num{color:var(--action)}
+.etapes li.actif b{color:var(--marine)}
+.etapes li.actif .qui{color:var(--marine);font-weight:500}
+
+.archi .schema{margin-top:70px}
+.schema .noeud rect{fill:#FFFFFF;stroke:var(--marine);stroke-width:1.6;rx:4px}
+.schema .noeud.ia rect{fill:#E6E9F7;stroke:#9AA3DD}
+.schema .noeud.humain rect{fill:var(--marine)}
+.schema .noeud.humain text{fill:#FFFFFF}
+.schema .t-titre{font-family:'Instrument Sans',sans-serif;font-weight:600;font-size:28px;fill:var(--marine)}
+.schema .t-sous{font-family:'IBM Plex Mono',monospace;font-size:15px;fill:var(--doux)}
+.schema .noeud.humain .t-sous{fill:var(--ciel)}
+.schema .tiers{fill:none;stroke:#9AA3DD;stroke-dasharray:6 6;stroke-width:1.4}
+.schema .t-tiers{font-family:'Instrument Sans',sans-serif;font-size:22px;fill:var(--doux)}
+.schema .fort{font-weight:600;fill:var(--marine)}
+.schema .fleche{stroke:var(--marine);stroke-width:1.6}.schema .lien{stroke:#9AA3DD;stroke-width:1.4}
+.schema .pointe{fill:var(--marine)}
+.schema .boucle{stroke:var(--action);stroke-width:2;fill:none}
+.schema .t-boucle{font-family:'Instrument Sans',sans-serif;font-size:21px;font-weight:500;fill:var(--action)}
+.legende{display:flex;gap:40px;position:absolute;left:120px;bottom:52px;font-size:18px;color:var(--doux)}
+.legende li::before{content:"";display:inline-block;width:24px;height:15px;margin-right:12px;vertical-align:-2px;border:1.6px solid var(--marine);border-radius:3px}
+.legende .l-ia::before{background:#E6E9F7;border-color:#9AA3DD}.legende .l-humain::before{background:var(--marine)}
+.legende .l-tiers::before{border:1.4px dashed #9AA3DD}
+
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);margin-top:110px;border-top:1px solid var(--filet)}
+.kpi li{display:flex;flex-direction:column;padding:44px 40px 0;height:480px;position:relative;border-right:1px solid var(--filet)}
+.kpi li:first-child{padding-left:0}.kpi li:last-child{border-right:0}
+.kpi .valeur{font-weight:600;font-size:140px;letter-spacing:-.05em;line-height:1;color:var(--marine)}
+.kpi b{font-weight:500;font-size:26px;line-height:1.3;margin-top:30px;max-width:340px}
+.kpi .objectif{position:absolute;bottom:40px;font-family:'IBM Plex Mono',monospace;font-size:17px;letter-spacing:.1em;text-transform:uppercase;color:var(--action);font-weight:500}
+.kpi .source{position:absolute;bottom:0;font-size:19px;color:var(--doux)}
+@page{size:1920px 1080px;margin:0}</style><body>
+<section class="s titre">
+  <div class="repere">PFE Technique · ECE Paris · sujet proposé par Thales</div>
+  <h1>Agentic <span>MBSE</span></h1>
+  <p class="sous">Un assistant IA qui prépare l'analyse d'un système.<br>L'ingénieur garde le dernier mot.</p>
+  <div class="cartouche">
+    <div><i>Projet</i>Agentic MBSE</div><div><i>Client</i>Thales</div>
+    <div><i>Document</i>Soutenance finale</div><div><i>Date</i>16.12.2026</div>
+    <div class="large"><i>Équipe</i><ul><li>Mathis Leitao</li><li>Hugo Bassaget</li><li>Simon Gallais</li><li>Gautier Deplanque</li><li>Oscar Schwartz</li><li>Nicolas Cottez</li></ul></div>
+  </div>
+  <div class="date">Soutenance finale · 16 décembre 2026</div>
+  <ul class="equipe"><li>Mathis Leitao</li><li>Hugo Bassaget</li><li>Simon Gallais</li><li>Gautier Deplanque</li><li>Oscar Schwartz</li><li>Nicolas Cottez</li></ul>
+</section>
+
+<section class="s sommaire">
+  <div class="repere">Sommaire</div>
+  <ol><li class=""><span class="num">01</span><span class="nom">Contexte</span></li><li class="actif"><span class="num">02</span><span class="nom">Notre solution</span></li><li class=""><span class="num">03</span><span class="nom">Démonstration</span></li><li class=""><span class="num">04</span><span class="nom">Résultats</span></li><li class=""><span class="num">05</span><span class="nom">Transmission</span></li></ol>
+  <p class="note">La même diapositive sert d'intercalaire : la partie en cours est mise en avant.</p>
+</section>
+
+<section class="s contenu arcadia">
+  <div class="repere"><span>01</span> Contexte</div>
+  <h2>La méthode ARCADIA, en quatre étapes</h2>
+  <p class="chapeau">Capella est l'outil des ingénieurs système de Thales ; ARCADIA est la méthode qu'il outille.</p>
+  <ol class="etapes"><li class=""><span class="num">1</span><b>Besoin des utilisateurs</b><em>que doivent-ils accomplir ?</em><span class="qui">équipe précédente</span></li><li class="actif"><span class="num">2</span><b>Analyse système</b><em>que doit faire le système ?</em><span class="qui">notre projet</span></li><li class=""><span class="num">3</span><b>Architecture logique</b><em>en quelles grandes briques ?</em><span class="qui">suite possible</span></li><li class=""><span class="num">4</span><b>Architecture physique</b><em>avec quels composants ?</em><span class="qui">suite possible</span></li></ol>
+  <div class="pagination">07 / 26</div>
+</section>
+
+<section class="s contenu archi">
+  <div class="repere"><span>02</span> Notre solution</div>
+  <h2>Comment c'est construit</h2>
+  <svg class="schema" viewBox="-4 0 1728 560" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="pointe"/></marker></defs>
+<rect class="tiers" x="251.3" y="20" width="1468.5000000000002" height="64" rx="2"/>
+<text class="t-tiers" x="985.5500000000001" y="60" text-anchor="middle"><tspan class="fort">L'IA</tspan>  Gemini, ou une IA installée chez Thales</text>
+<line class="lien" x1="357.3" y1="84" x2="357.3" y2="170"/>
+<line class="lien" x1="608.6" y1="84" x2="608.6" y2="170"/>
+<line class="lien" x1="1613.8000000000002" y1="84" x2="1613.8000000000002" y2="170"/>
+<g class="noeud "><rect x="0.0" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="106.0" y="210" text-anchor="middle">Lire</text>
+<text class="t-titre" x="106.0" y="240" text-anchor="middle">l'entrée</text>
+<text class="t-sous" x="106.0" y="280" text-anchor="middle">texte ou modèle</text></g>
+<line class="fleche" x1="212.0" y1="236.0" x2="249.3" y2="236.0" marker-end="url(#fl)"/>
+<g class="noeud ia"><rect x="251.3" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="357.3" y="210" text-anchor="middle">Proposer</text>
+<text class="t-titre" x="357.3" y="240" text-anchor="middle">l'analyse</text>
+<text class="t-sous" x="357.3" y="280" text-anchor="middle">agent IA</text></g>
+<line class="fleche" x1="463.3" y1="236.0" x2="500.6" y2="236.0" marker-end="url(#fl)"/>
+<g class="noeud ia"><rect x="502.6" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="608.6" y="210" text-anchor="middle">Proposer les</text>
+<text class="t-titre" x="608.6" y="240" text-anchor="middle">exigences</text>
+<text class="t-sous" x="608.6" y="280" text-anchor="middle">agent IA</text></g>
+<line class="fleche" x1="714.6" y1="236.0" x2="751.9000000000001" y2="236.0" marker-end="url(#fl)"/>
+<g class="noeud "><rect x="753.9000000000001" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="859.9000000000001" y="222" text-anchor="middle">Contrôler</text>
+<text class="t-sous" x="859.9000000000001" y="280" text-anchor="middle">24 règles</text></g>
+<line class="fleche" x1="965.9000000000001" y1="236.0" x2="1003.2" y2="236.0" marker-end="url(#fl)"/>
+<g class="noeud humain"><rect x="1005.2" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="1111.2" y="222" text-anchor="middle">Valider</text>
+<text class="t-sous" x="1111.2" y="280" text-anchor="middle">l'ingénieur</text></g>
+<line class="fleche" x1="1217.2" y1="236.0" x2="1254.5" y2="236.0" marker-end="url(#fl)"/>
+<g class="noeud "><rect x="1256.5" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="1362.5" y="210" text-anchor="middle">Écrire</text>
+<text class="t-titre" x="1362.5" y="240" text-anchor="middle">le modèle</text>
+<text class="t-sous" x="1362.5" y="280" text-anchor="middle">sur une copie</text></g>
+<line class="fleche" x1="1468.5" y1="236.0" x2="1505.8" y2="236.0" marker-end="url(#fl)"/>
+<g class="noeud ia"><rect x="1507.8000000000002" y="170" width="212" height="132" rx="2"/>
+<text class="t-titre" x="1613.8000000000002" y="210" text-anchor="middle">Rédiger</text>
+<text class="t-titre" x="1613.8000000000002" y="240" text-anchor="middle">le Word</text>
+<text class="t-sous" x="1613.8000000000002" y="280" text-anchor="middle">agent IA</text></g>
+<path class="boucle" d="M859.9000000000001,302 V354 H608.6 V306" marker-end="url(#fl)"/>
+<text class="t-boucle" x="734.25" y="386" text-anchor="middle">anomalie : correction automatique</text>
+<path class="boucle" d="M1111.2,302 V432 H357.3 V306" marker-end="url(#fl)"/>
+<text class="t-boucle" x="734.25" y="464" text-anchor="middle">refus commenté : nouvelle proposition</text>
+<line class="lien" x1="1362.5" y1="302" x2="1362.5" y2="372" marker-end="url(#fl)"/>
+<rect class="tiers" x="1256.5" y="374" width="212" height="64" rx="2"/>
+<text class="t-tiers" x="1362.5" y="414" text-anchor="middle"><tspan class="fort">Capella</tspan> contrôle</text>
+</svg>
+  <ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul>
+  <div class="pagination">12 / 26</div>
+</section>
+
+<section class="s contenu chiffres">
+  <div class="repere"><span>04</span> Résultats</div>
+  <h2>Nos chiffres clés</h2>
+  <ul class="kpi"><li><span class="valeur">0,92</span><b>Justesse des liens exigence → fonction</b><span class="objectif">objectif 0,90</span><span class="source">drone AIDA, 5 essais</span></li><li><span class="valeur">17/17</span><b>Analyses arrivées jusqu'à la relecture</b><span class="objectif">aucune bloquée</span><span class="source">6 cas publics</span></li><li><span class="valeur">52 s</span><b>D'une liste d'exigences aux fichiers</b><span class="objectif">objectif < 3 min</span><span class="source">drone, 5 exigences</span></li><li><span class="valeur">0 €</span><b>Coût de l'IA pendant nos essais</b><span class="objectif">budget 200 €</span><span class="source">offre gratuite Gemini</span></li></ul>
+  <div class="pagination">19 / 26</div>
+</section>
+</body></html>
