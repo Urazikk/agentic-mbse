@@ -79,7 +79,8 @@ def construire():
     st.font.name, st.font.size = "Calibri", Pt(11)
 
     paragraphe(doc, "Agentic MBSE : texte oral de la soutenance finale", 20, MARINE, True, apres=4)
-    paragraphe(doc, "Une partie par orateur, à imprimer séparément. Texte d'appui, pas à lire mot pour mot.", 11, DOUX, apres=12)
+    paragraphe(doc, "Une partie par orateur, à imprimer séparément. Texte d'appui, pas à lire mot pour mot.",
+               11, DOUX, apres=12)
     for p in intro:
         paragraphe(doc, " ".join(p.split()), apres=6)
     paragraphe(doc, "Répartition", 14, MARINE, True, avant=10, apres=4)
