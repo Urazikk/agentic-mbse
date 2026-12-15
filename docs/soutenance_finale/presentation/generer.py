@@ -1,8 +1,8 @@
 # ruff: noqa
 """Support de la soutenance finale (modèle « Marine ») : python generer.py puis node rendre.js.
 
-Écrit presentation.html (une section 1920 x 1080 par diapositive). Contenu repris de la V3 et des notes de
-revue du 15/12 : moins de texte, aucun pictogramme, un schéma par idée, résultats en un tableau."""
+Écrit presentation.html (une section 1920 x 1080 par diapositive). V4 d'après la revue de la V3 (15/12) :
+moins de texte, organigramme des agents, apparitions (une page par étape), gains estimés pour l'ingénieur."""
 import pathlib
 
 ICI = pathlib.Path(__file__).resolve().parent
@@ -28,8 +28,10 @@ NOEUDS = [(["Lire", "l'entrée"], "texte ou modèle", ""),
 
 
 def schema_architecture() -> str:
+    """Architecture technique ; classes e2 et e3 : éléments montrés à la 2e et à la 3e apparition."""
     w, h, pas, y = 212, 132, 251.3, 170
     cx = lambda i: i * pas + w / 2
+    etape = lambda i: "" if i <= 2 else ("e2" if i <= 4 else "e3")
     s = ['<svg class="schema" viewBox="-4 0 1728 560" xmlns="http://www.w3.org/2000/svg">',
          '<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">'
          '<path d="M0,1 L9,5 L0,9 z" class="pointe"/></marker></defs>']
@@ -37,73 +39,110 @@ def schema_architecture() -> str:
     s.append(f'<rect class="tiers" x="{x1}" y="20" width="{x2 - x1}" height="64"/>')
     s.append(f'<text class="t-tiers" x="{(x1 + x2) / 2}" y="60" text-anchor="middle"><tspan class="fort">L\'IA</tspan>  Gemini, ou une IA installée chez Thales</text>')
     for i in (1, 2, 6):
-        s.append(f'<line class="lien" x1="{cx(i)}" y1="84" x2="{cx(i)}" y2="{y}"/>')
+        s.append(f'<line class="lien {etape(i)}" x1="{cx(i)}" y1="84" x2="{cx(i)}" y2="{y}"/>')
     for i, (lignes, sous, genre) in enumerate(NOEUDS):
         x = i * pas
-        s.append(f'<g class="noeud {genre}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/>')
+        s.append(f'<g class="noeud {genre} {etape(i)}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/>')
         y0 = y + (54 if len(lignes) == 1 else 42)
         for k, l in enumerate(lignes):
             s.append(f'<text class="t-titre" x="{x + w / 2}" y="{y0 + k * 30}" text-anchor="middle">{l}</text>')
         s.append(f'<text class="t-sous" x="{x + w / 2}" y="{y + h - 20}" text-anchor="middle">{sous}</text></g>')
         if i < 6:
-            s.append(f'<line class="fleche" x1="{x + w}" y1="{y + h / 2}" x2="{x + pas - 2}" y2="{y + h / 2}" marker-end="url(#fl)"/>')
+            s.append(f'<line class="fleche {etape(i + 1)}" x1="{x + w}" y1="{y + h / 2}" x2="{x + pas - 2}" y2="{y + h / 2}" marker-end="url(#fl)"/>')
     b = y + h
-    s.append(f'<path class="boucle" d="M{cx(3)},{b} V{b + 52} H{cx(2)} V{b + 4}" marker-end="url(#fl)"/>')
+    s.append(f'<g class="e2"><path class="boucle" d="M{cx(3)},{b} V{b + 52} H{cx(2)} V{b + 4}" marker-end="url(#fl)"/>')
     s.append(f'<text class="t-boucle" x="{(cx(2) + cx(3)) / 2}" y="{b + 84}" text-anchor="middle">erreur : retour à l\'IA</text>')
     s.append(f'<path class="boucle" d="M{cx(4)},{b} V{b + 130} H{cx(1)} V{b + 4}" marker-end="url(#fl)"/>')
-    s.append(f'<text class="t-boucle" x="{(cx(1) + cx(4)) / 2}" y="{b + 162}" text-anchor="middle">refus commenté : nouvelle proposition</text>')
-    s.append(f'<line class="lien" x1="{cx(5)}" y1="{b}" x2="{cx(5)}" y2="{b + 70}" marker-end="url(#fl)"/>')
+    s.append(f'<text class="t-boucle" x="{(cx(1) + cx(4)) / 2}" y="{b + 162}" text-anchor="middle">refus commenté : nouvelle proposition</text></g>')
+    s.append(f'<g class="e3"><line class="lien" x1="{cx(5)}" y1="{b}" x2="{cx(5)}" y2="{b + 70}" marker-end="url(#fl)"/>')
     s.append(f'<rect class="tiers" x="{5 * pas}" y="{b + 72}" width="{w}" height="64"/>')
-    s.append(f'<text class="t-tiers" x="{cx(5)}" y="{b + 112}" text-anchor="middle"><tspan class="fort">Capella</tspan> contrôle</text>')
+    s.append(f'<text class="t-tiers" x="{cx(5)}" y="{b + 112}" text-anchor="middle"><tspan class="fort">Capella</tspan> contrôle</text></g>')
     s.append('</svg>')
     return "\n".join(s)
 
 
-def schema_question() -> str:
-    """Opérateur et drone : des fonctions encore inconnues, reliées par des échanges."""
-    s = ['<svg class="question" viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg">',
-         '<defs><marker id="fq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1B6FB3"/></marker></defs>',
-         '<rect class="acteur" x="0" y="80" width="230" height="300"/><text class="nom" x="115" y="120" text-anchor="middle">Opérateur</text>',
-         '<rect class="systeme" x="330" y="10" width="570" height="450"/><text class="nom" x="615" y="50" text-anchor="middle">Drone d\'inspection</text>']
-    for (x, y) in [(30, 150), (30, 270)]:
-        s.append(f'<rect class="inconnue" x="{x}" y="{y}" width="170" height="74"/><text class="qm" x="{x + 85}" y="{y + 50}" text-anchor="middle">?</text>')
-    for (x, y) in [(370, 100), (650, 100), (370, 290), (650, 290)]:
-        s.append(f'<rect class="inconnue" x="{x}" y="{y}" width="210" height="80"/><text class="qm" x="{x + 105}" y="{y + 53}" text-anchor="middle">?</text>')
-    s += ['<path class="echange" d="M200,187 H285 V140 H366" marker-end="url(#fq)"/>',
-          '<path class="echange" d="M580,140 H646" marker-end="url(#fq)"/>',
-          '<path class="echange" d="M580,330 H646" marker-end="url(#fq)"/>',
-          '<path class="echange" d="M370,330 H285 V307 H204" marker-end="url(#fq)"/>', '</svg>']
-    return "\n".join(s)
+def schema_contexte() -> str:
+    """Un acteur, le système, leurs échanges : ce que l'analyse système doit décrire."""
+    return """<svg class="contexte" viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="fc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1B6FB3"/></marker></defs>
+<rect class="acteur" x="0" y="140" width="240" height="190"/>
+<text class="nom" x="120" y="232" text-anchor="middle">Opérateur</text><text class="role" x="120" y="270" text-anchor="middle">un acteur</text>
+<rect class="systeme" x="520" y="40" width="380" height="390"/>
+<text class="nom grand" x="710" y="210" text-anchor="middle">Drone</text><text class="nom grand" x="710" y="252" text-anchor="middle">d'inspection</text>
+<text class="role" x="710" y="300" text-anchor="middle">le système</text>
+<text class="quoi" x="710" y="395" text-anchor="middle">que doit-il faire ?</text>
+<line class="echange" x1="244" y1="200" x2="512" y2="200" marker-end="url(#fc)"/>
+<text class="t-echange" x="378" y="186" text-anchor="middle">plan de mission</text>
+<line class="echange" x1="516" y1="280" x2="248" y2="280" marker-end="url(#fc)"/>
+<text class="t-echange" x="378" y="316" text-anchor="middle">vidéo en direct</text>
+<text class="role" x="378" y="248" text-anchor="middle">des échanges</text>
+</svg>"""
 
 
 def schema_trois_mots() -> str:
-    return """
-<div class="mots">
-  <div class="mot"><h3>Exigence</h3><div class="ex-exigence">« Le drone doit détecter un obstacle à plus de 20 m. »</div>
-    <p>ce que le système doit faire, en une phrase</p></div>
-  <div class="fl">→</div>
-  <div class="mot"><h3>Fonction</h3><div class="ex-fonction">Détecter les obstacles</div>
-    <p>une action du système</p></div>
-  <div class="fl">→</div>
-  <div class="mot"><h3>Modèle</h3>
-    <div class="ex-modele"><div class="ex-fonction petit">Détecter les obstacles</div><div class="ex-echange">obstacle détecté</div><div class="ex-fonction petit">Éviter les obstacles</div></div>
-    <p>les fonctions et ce qu'elles s'échangent</p></div>
-</div>"""
+    """Exigence, fonction, modèle : la flèche arrive sur « Détecter les obstacles » dans le modèle."""
+    return """<svg class="trois-mots" viewBox="0 0 1680 560" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="fm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#242A75"/></marker>
+<marker id="fe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1B6FB3"/></marker></defs>
+<text class="mot" x="0" y="44">Exigence</text>
+<rect class="carte" x="0" y="110" width="450" height="260"/>
+<text class="citation" x="36" y="200">« Le drone doit</text><text class="citation" x="36" y="246">détecter un obstacle</text><text class="citation" x="36" y="292">à plus de 20 m. »</text>
+<text class="def" x="0" y="440">ce que le système doit faire</text>
+<line class="grosse" x1="470" y1="240" x2="600" y2="240" marker-end="url(#fm)"/>
+<text class="mot" x="630" y="44">Fonction</text>
+<rect class="fonction" x="630" y="175" width="400" height="130"/>
+<text class="t-fonction" x="830" y="232" text-anchor="middle">Détecter</text><text class="t-fonction" x="830" y="270" text-anchor="middle">les obstacles</text>
+<text class="def" x="630" y="440">une action du système</text>
+<line class="grosse" x1="1050" y1="240" x2="1180" y2="240" marker-end="url(#fm)"/>
+<text class="mot" x="1210" y="44">Modèle</text>
+<rect class="cadre" x="1210" y="110" width="470" height="380"/>
+<rect class="fonction choisie" x="1250" y="175" width="390" height="130"/>
+<text class="t-fonction blanc" x="1445" y="232" text-anchor="middle">Détecter</text><text class="t-fonction blanc" x="1445" y="270" text-anchor="middle">les obstacles</text>
+<line class="echange" x1="1330" y1="309" x2="1330" y2="372" marker-end="url(#fe)"/>
+<text class="t-echange" x="1350" y="348">obstacle détecté</text>
+<rect class="fonction petite" x="1250" y="378" width="390" height="84"/>
+<text class="t-fonction petit" x="1445" y="430" text-anchor="middle">Éviter les obstacles</text>
+<text class="def" x="1210" y="540">les fonctions et leurs échanges</text>
+</svg>"""
 
 
-def schema_services() -> str:
-    """Les 8 services fonctionnels promis, placés sur le flux ; vert = livré, ambre = livré avec réserves."""
-    flux = [("SF1", "Lire les entrées", "ok", ""), ("SF2", "Proposer", "ok", "agents IA"), ("SF3", "Contrôler", "ok", "24 règles"),
-            ("SF4", "Faire valider", "ok", "l'ingénieur"), ("SF5", "Exporter", "reserve", "Capella et Word ; diagrammes natifs encore en essai")]
-    cases = "".join(f'<div class="sf {e}"><b>{c}</b><span>{n}</span><em>{d}</em></div>' + ('<div class="sf-fl">→</div>' if i < 4 else "")
-                    for i, (c, n, e, d) in enumerate(flux))
+def schema_services(statut=False) -> str:
+    """Architecture fonctionnelle : 8 services. statut=False : vue neutre, apparition en 3 temps ;
+    statut=True : vert = livré, ambre = livré avec réserves."""
+    flux = [("SF1", "Lire les entrées", "une idée, des exigences ou un modèle"),
+            ("SF2", "Proposer", "l'analyse et les exigences"),
+            ("SF3", "Contrôler", "24 règles automatiques"),
+            ("SF4", "Faire valider", "par l'ingénieur"),
+            ("SF5", "Exporter", "vers Capella et Word")]
+    reserve = {"SF7": "limites de quota non lues chez tous les fournisseurs"}
+    def case(code, nom, desc, classe=""):
+        etat = ("reserve" if code in reserve else "ok") if statut else "neutre"
+        d = reserve.get(code, "") if statut else desc
+        return f'<div class="sf {etat} {classe}"><b>{code}</b><span>{nom}</span><em>{d}</em></div>'
+    cases = "".join(case(*f) + ('<div class="sf-fl">→</div>' if i < 4 else "") for i, f in enumerate(flux))
     return f"""
 <div class="services">
   <div class="sf-ligne">{cases}</div>
-  <div class="sf-sous"><div class="sf ok large"><b>SF6</b><span>Orchestrer et journaliser</span><em>enchaîne les étapes, garde un journal, reprend après une coupure</em></div>
-    <div class="sf reserve"><b>SF7</b><span>Choisir l'IA, suivre le coût</span><em>suivi des quotas non vérifié chez tous les fournisseurs</em></div></div>
-  <div class="sf ok socle"><b>SF8</b><span>Installer et utiliser hors de l'école</span><em>installé et utilisé seul par notre tuteur Thales, le 13/12</em></div>
+  <div class="e2">{case("SF6", "Orchestrer et journaliser", "enchaîne les étapes et garde un journal", "large")}</div>
+  <div class="sf-sous e3">{case("SF7", "Suivre le coût de l'IA", "appels et texte consommé")}{case("SF8", "Installer hors de l'école", "installeur Windows ou Docker")}</div>
 </div>"""
+
+
+def schema_organigramme() -> str:
+    agents = [("Agent analyse système", "fonctions et échanges"), ("Agent exigences", "exigences reliées"),
+              ("Agent documentaire", "spécification Word")]
+    s = ['<svg class="organigramme" viewBox="0 0 1680 560" xmlns="http://www.w3.org/2000/svg">',
+         '<rect class="chef" x="540" y="10" width="600" height="160"/>',
+         '<text class="t-chef" x="840" y="82" text-anchor="middle">Orchestrateur</text>',
+         '<text class="t-chef-sous" x="840" y="130" text-anchor="middle">pas une IA : du code</text>',
+         '<path class="branche" d="M840,170 V260 M240,260 H1440 M240,260 V340 M840,260 V340 M1440,260 V340"/>']
+    for i, (nom, sortie) in enumerate(agents):
+        x = 30 + i * 600
+        s.append(f'<rect class="agent-ia" x="{x}" y="340" width="420" height="190"/>')
+        s.append(f'<text class="t-agent" x="{x + 210}" y="420" text-anchor="middle">{nom}</text>')
+        s.append(f'<text class="t-sortie" x="{x + 210}" y="474" text-anchor="middle">{sortie}</text>')
+    s.append('</svg>')
+    return "\n".join(s)
 
 
 def sommaire(actif=None, num=None):
@@ -122,10 +161,24 @@ def diapo(num, partie, titre, corps, classe=""):
     return f'<section class="s contenu {classe}">{tete}<h2>{titre}</h2><div class="corps">{corps}</div>{pied(num)}</section>'
 
 
-def tableau(entetes, lignes, classe=""):
+def apparitions(num, partie, titre, corps, n, classe=""):
+    """Une page par apparition (le PDF n'anime rien) : la page k cache les éléments e(k+1) à e(n)."""
+    return "\n".join(diapo(num, partie, titre, corps, f"{classe} voir{k}") for k in range(1, n + 1))
+
+
+def tableau(entetes, lignes, classe="", apparition=False):
     th = "".join(f"<th>{e}</th>" for e in entetes)
-    tr = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in l) + "</tr>" for l in lignes)
+    tr = "".join(f'<tr class="{f"e{i + 1}" if apparition else ""}">' + "".join(f"<td>{c}</td>" for c in l) + "</tr>"
+                 for i, l in enumerate(lignes))
     return f'<table class="{classe}"><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table>'
+
+
+# Gain estimé (hypothèses de l'équipe, non mesurées chez Thales) : écrit sur la diapositive.
+HEURES_MAIN, HEURES_OUTIL, EUROS_HEURE, ANALYSES_AN = 7, 1, 55, 45
+GAIN_H = HEURES_MAIN - HEURES_OUTIL
+GAIN_EUR = GAIN_H * EUROS_HEURE
+GAIN_AN = GAIN_EUR * ANALYSES_AN
+GAIN_AN_TXT = format(round(GAIN_AN, -3), ",").replace(",", "&#8239;")
 
 
 def construire() -> str:
@@ -144,7 +197,6 @@ def construire() -> str:
   <h1>Agentic <span>MBSE</span></h1>
   <p class="sous">Un assistant IA qui prépare l'analyse d'un système.<br>L'ingénieur garde le dernier mot.</p>
   <ul class="equipe">{equipe}</ul></section>""")
-    # 2 Sommaire
     d.append(sommaire(num=suivant()))
 
     # ---------------- 01 Contexte
@@ -152,19 +204,17 @@ def construire() -> str:
     d.append(diapo(suivant(), "Contexte", "Avant de construire un système, on le décrit", f"""
 <div class="deux question-l">
   <div><p class="grande">Que doit faire le système, et avec qui échange-t-il&nbsp;?</p>
-  <p class="texte">Chez Thales, cette étape s'appelle <b>l'analyse système</b>. Elle vient avant tout plan, toute pièce, toute ligne de code.</p>
-  <ul class="legende-q"><li class="l-acteur">ceux qui entourent le système</li><li class="l-fonction">ce que fait le système</li><li class="l-echange">ce qu'ils s'échangent</li></ul></div>
-  <div>{schema_question()}</div>
+  <p class="texte">Répondre à cette question, c'est <b>l'analyse système</b>.</p></div>
+  <div>{schema_contexte()}</div>
 </div>"""))
     d.append(diapo(suivant(), "Contexte", "Capella, l'atelier des ingénieurs système", """
 <div class="capella">
   <ul class="points">
-    <li><b>Un logiciel libre, créé par Thales</b><span>et utilisé par ses ingénieurs système</span></li>
-    <li><b>On y dessine le système au lieu de l'écrire</b><span>ses fonctions, ses acteurs, leurs échanges</span></li>
-    <li><b>Pour les systèmes complexes</b><span>avions, satellites, trains, défense</span></li>
+    <li><b>Le but</b><span>décrire un système par un modèle, et non par des pages de texte</span></li>
+    <li><b>Le fonctionnement</b><span>on crée fonctions, acteurs et échanges ; Capella les dessine et vérifie leur cohérence</span></li>
+    <li><b>Libre et gratuit</b><span>créé par Thales, utilisé par ses ingénieurs système</span></li>
   </ul>
-  <figure class="capture arbo"><img src="images/capella_projet.png" alt=""><figcaption>Un projet ouvert dans Capella</figcaption></figure>
-  <figure class="capture diag"><img src="images/drone_architecture.svg" alt=""><figcaption>Un diagramme : les fonctions du drone (en vert), celles de l'opérateur (en bleu) et leurs échanges</figcaption></figure>
+  <figure class="capture diag"><img src="images/drone_architecture.svg" alt=""><figcaption>Un diagramme d'analyse système : les fonctions du drone (vert), celles de l'opérateur (bleu), leurs échanges</figcaption></figure>
 </div>"""))
     d.append(diapo(suivant(), "Contexte", "La méthode ARCADIA, en quatre étapes", """
 <p class="chapeau">La méthode que Capella outille. Thales nous a confié l'étape 2, et elle seule.</p>
@@ -188,15 +238,32 @@ def construire() -> str:
   <div><b>Long</b><span>chaque document est réécrit à la main, l'un après l'autre</span></div>
   <div><b>Incohérent</b><span>une exigence change, la spécification ne suit pas</span></div>
 </div>"""))
-    d.append(diapo(suivant(), "Contexte", "Le cahier des charges", tableau(
-        ["Demandé par Thales au départ", "Rendu mesurable par l'équipe"],
-        [["Produire l'analyse système d'ARCADIA, et elle seule", "aucun élément des étapes 3 et 4 écrit"],
-         ["Un modèle que Capella ouvre sans erreur", "Capella valide le modèle avec ses propres règles"],
-         ["Chaque exigence reliée à la fonction qui y répond", "liens justes : note d'au moins 0,90 sur 1"],
-         ["Rien d'écrit dans le modèle sans l'accord de l'ingénieur", "aucun chemin vers l'écriture sans accord"],
-         ["Installable hors de l'école par une autre personne", "installé seul par un tiers, sur son poste"],
-         ["Un budget de 200 €", "dépense en IA suivie à chaque analyse"],
-         ["Tenir dans le temps d'une démonstration", "une analyse en moins de 3 minutes"]], "cdc")))
+    d.append(diapo(suivant(), "Contexte", "Ce que Thales nous a demandé", """
+<ol class="demande">
+  <li>Produire <b>l'analyse système</b> d'ARCADIA, à partir d'une idée, d'exigences ou d'un modèle commencé</li>
+  <li>Écrire les <b>exigences système</b>, chacune reliée à sa fonction</li>
+  <li>Rédiger la <b>spécification système</b></li>
+  <li>Importer le résultat dans <b>Capella</b></li>
+  <li>Laisser le <b>dernier mot à l'ingénieur</b></li>
+</ol>
+<ol class="evolution">
+  <li><span>Au départ</span>le sujet de Thales</li>
+  <li><span>28/09</span>précisé par le tuteur : deux niveaux de fonctions, chaînes, contraintes, import automatique</li>
+  <li><span>13/12</span>ajout : faire évoluer une analyse déjà exportée</li>
+</ol>"""))
+    d.append(diapo(suivant(), "Contexte", "Nos objectifs pour y répondre", """
+<p class="chapeau">Le cahier des charges traduit par l'équipe en critères vérifiables.</p>
+<div class="objectifs-dep">
+  <div><h3>Quatre critères de réussite</h3><ol class="criteres">
+    <li>Un modèle que Capella ouvre sans erreur</li>
+    <li>Chaque exigence reliée à sa fonction</li>
+    <li>Rien d'écrit sans l'accord de l'ingénieur</li>
+    <li>Installé hors de l'école par une autre personne</li></ol></div>
+  <div><h3>Trois cibles chiffrées</h3><ul class="cibles">
+    <li><b>0,90</b><span>justesse minimale des liens, sur 1</span></li>
+    <li><b>3 min</b><span>durée maximale d'une analyse</span></li>
+    <li><b>200 €</b><span>budget total du projet</span></li></ul></div>
+</div>"""))
 
     # ---------------- 02 Notre solution
     d.append(sommaire(1, suivant()))
@@ -208,28 +275,25 @@ def construire() -> str:
   <li><span class="num">4</span><b>Capella valide</b><em>le modèle est écrit, puis contrôlé par Capella</em></li>
 </ol>
 <p class="bandeau">L'IA n'écrit jamais elle-même dans Capella.</p>"""))
-    d.append(diapo(suivant(), "Notre solution", "Comment c'est construit", schema_architecture() + """
-<p class="note-archi"><b>Chef d'orchestre :</b> notre code enchaîne les étapes, garde un journal et reprend après une coupure.</p>
-<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul>""", "archi"))
-    d.append(diapo(suivant(), "Notre solution", "Trois agents IA, un chef d'orchestre", """
-<p class="chapeau">Un système agentique : plusieurs IA, chacune avec un seul rôle, enchaînées par un programme.</p>
-<div class="agents">
-  <div class="agent"><span class="num">1</span><b>Agent analyse système</b><p>propose les fonctions du système et des acteurs, leurs échanges et les chaînes qui décrivent chaque capacité</p></div>
-  <div class="agent"><span class="num">2</span><b>Agent exigences</b><p>reprend les exigences fournies, complète ce qui manque et relie chaque exigence à sa fonction</p></div>
-  <div class="agent"><span class="num">3</span><b>Agent documentaire</b><p>rédige la spécification Word à partir du modèle approuvé par l'ingénieur</p></div>
-</div>
-<p class="bandeau clair">Le chef d'orchestre n'est pas une IA : un programme fixe, pour qu'aucun agent ne puisse contourner la validation de l'ingénieur.</p>"""))
-    d.append(diapo(suivant(), "Notre solution", "Quelle IA, et pourquoi Gemini", """
-<div class="ia">
-  <ol class="frise">
-    <li><b>Mistral</b><em>notre premier choix : une IA française, conseillée par Thales</em><span>septembre à novembre</span></li>
-    <li><b>Fin de l'accès gratuit</b><em>Mistral devient payant, le budget école ne le couvre pas</em><span>fin novembre</span></li>
-    <li class="actif"><b>Gemini Flash-Lite (Google)</b><em>gratuit, répond en une seconde environ</em><span>depuis le 29/11</span></li>
-  </ol>
-  <div class="ia-bas">
-    <div><h3>Comment nous avons choisi</h3><p>Plusieurs IA passées sur les mêmes cas publics : Mistral, Gemini, Groq et une IA installée sur le poste. Chaque proposition est comparée au corrigé. Gemini fait au moins aussi bien que Mistral, pour beaucoup moins de texte consommé.</p></div>
-    <div><h3>Pour les données de Thales</h3><p>Une IA installée chez Thales se branche sans changer le code : sept plateformes d'IA sont déjà possibles. Rien d'autre ne dépend du choix de l'IA.</p></div>
-  </div>
+    d.append(diapo(suivant(), "Notre solution", "Agent IA, système agentique : de quoi parle-t-on&nbsp;?", """
+<div class="equations">
+  <div class="eq"><div class="terme"><b>Un LLM</b><span>l'IA qui écrit le texte : Gemini, Mistral</span></div><i>+</i>
+    <div class="terme"><b>Un rôle et des consignes</b><span>une seule tâche</span></div><i>=</i>
+    <div class="terme resultat"><b>Un agent IA</b></div></div>
+  <div class="eq"><div class="terme"><b>Plusieurs agents IA</b><span>chacun son rôle</span></div><i>+</i>
+    <div class="terme"><b>Un orchestrateur</b><span>qui les enchaîne</span></div><i>=</i>
+    <div class="terme resultat"><b>Un système agentique</b></div></div>
+</div>"""))
+    d.append(apparitions(suivant(), "Notre solution", "Comment c'est construit", schema_architecture() + """
+<p class="note-archi"><b>Orchestrateur :</b> notre code enchaîne les étapes, garde un journal et reprend après une coupure.</p>
+<ul class="legende"><li class="l-code">notre code</li><li class="l-ia">agent IA</li><li class="l-humain">l'ingénieur</li><li class="l-tiers">fourni par d'autres</li></ul>""", 3, "archi"))
+    d.append(apparitions(suivant(), "Notre solution", "Les huit services de l'outil", schema_services(), 3))
+    d.append(diapo(suivant(), "Notre solution", "Trois agents IA, un orchestrateur", schema_organigramme()))
+    d.append(diapo(suivant(), "Notre solution", "Quelle IA&nbsp;?", """
+<div class="choix-ia">
+  <div class="ia-bloc"><span class="quand">septembre à novembre</span><b>Mistral</b><em>premier choix, conseillé par Thales</em></div>
+  <div class="ia-pas"><span>fin de la gratuité</span></div>
+  <div class="ia-bloc actif"><span class="quand">depuis le 29/11</span><b>Gemini Flash-Lite</b><em>gratuit et rapide</em></div>
 </div>"""))
     d.append(diapo(suivant(), "Notre solution", "Ce que l'ingénieur obtient", """
 <figure class="obtenu"><img src="images/drone_architecture.svg" alt=""></figure>
@@ -252,61 +316,71 @@ def construire() -> str:
     # ---------------- 04 Résultats
     d.append(sommaire(3, suivant()))
     atteint = '<span class="etat">Atteint</span>'
-    d.append(diapo(suivant(), "Résultats", "Les objectifs fixés au départ", tableau(
-        ["Objectif", "Comment nous l'avons vérifié", ""],
-        [["Le modèle produit s'ouvre dans Capella sans erreur", "Capella relit le modèle avec ses propres règles ; une anomalie est renvoyée à l'IA pour correction", atteint],
-         ["Chaque exigence est reliée à la fonction qui y répond", "notre contrôle renvoie à l'IA toute exigence sans fonction", atteint],
-         ["Rien n'est écrit sans l'accord de l'ingénieur", "aucun chemin vers l'écriture sans accord : vérifié par nos tests et visible en démonstration", atteint],
-         ["Installé hors de l'école par une autre personne", "notre tuteur Thales l'a installé et utilisé seul, sur son poste, le 13/12", atteint]], "objectifs")))
-    d.append(diapo(suivant(), "Résultats", "Les huit services que nous avions promis", schema_services() +
-                   '<ul class="legende etats"><li class="l-ok">livré</li><li class="l-reserve">livré avec réserves</li></ul>'))
+    d.append(diapo(suivant(), "Résultats", "Nos quatre critères de réussite", tableau(
+        ["Critère", "Ce qui le prouve", ""],
+        [["Un modèle que Capella ouvre sans erreur", "Capella le valide avec ses propres règles", atteint],
+         ["Chaque exigence reliée à sa fonction", "notre contrôle renvoie à l'IA toute exigence sans fonction", atteint],
+         ["Rien d'écrit sans l'accord de l'ingénieur", "aucun chemin vers l'écriture sans accord", atteint],
+         ["Installé hors de l'école par une autre personne", "notre tuteur Thales, seul, sur son poste, le 13/12", atteint]], "objectifs")))
+    d.append(diapo(suivant(), "Résultats", "Les huit services, livrés", schema_services(statut=True) +
+                   '<ul class="legende etats"><li class="l-ok">livré</li><li class="l-reserve">livré avec une réserve</li></ul>'))
     d.append(diapo(suivant(), "Résultats", "Comment nous avons mesuré", """
 <ol class="mesure">
-  <li><span class="num">1</span><b>Des cas publics</b><p>dont on connaît la bonne réponse : un drone de recherche (AIDA), un système d'avion, notre drone</p></li>
-  <li><span class="num">2</span><b>On compare</b><p>la proposition de l'IA au corrigé, comme une copie d'examen</p></li>
-  <li><span class="num">3</span><b>Une note de 0 à 1</b><p>1 = identique au corrigé ; elle baisse avec les oublis et les erreurs</p></li>
-</ol>
-<p class="bandeau clair">Jusqu'à 5 essais par mesure : l'IA ne répond jamais deux fois pareil, nous donnons la moyenne.</p>"""))
-    d.append(diapo(suivant(), "Résultats", "Nos résultats", tableau(
-        ["Ce que nous avons mesuré", "Résultat", "Objectif", "Sur quoi"],
+  <li><span class="num">1</span><b>Des cas publics au corrigé connu</b></li>
+  <li class="fl">→</li>
+  <li><span class="num">2</span><b>La proposition de l'IA comparée au corrigé</b></li>
+  <li class="fl">→</li>
+  <li><span class="num">3</span><b>Une note de 0 à 1, moyenne de 5 essais</b></li>
+</ol>"""))
+    d.append(apparitions(suivant(), "Résultats", "Nos résultats chiffrés", tableau(
+        ["Ce que nous avons mesuré", "Résultat", "Cible", "Sur quoi"],
         [["Justesse des liens exigence → fonction", "<b>0,92</b>", "0,90 au moins", "21 liens du drone AIDA, moyenne de 5 essais"],
          ["Analyses arrivées jusqu'à la relecture", "<b>17 sur 17</b>", "toutes", "6 cas publics, aucune bloquée en route"],
-         ["Temps d'une analyse", "<b>52 s</b>", "moins de 3 min", "les 5 exigences du drone, hors relecture"],
+         ["Temps d'une analyse", "<b>52 s</b>", "moins de 3 min", "les 5 exigences du drone, jusqu'à l'export"],
          ["Coût de l'IA pendant nos essais", "<b>0 €</b>", "200 € au plus", "offre gratuite de Gemini"],
-         ["Exigences du projet prouvées", "<b>19 sur 24</b>", "", "par un test ou une mesure datée : cahier de recette remis au jury"]], "resultats")))
+         ["Exigences du projet prouvées", "<b>19 sur 24</b>", "", "cahier de recette (document 310)"]], "resultats", apparition=True), 5))
+    d.append(diapo(suivant(), "Résultats", "Ce que l'ingénieur y gagne", f"""
+<div class="gain">
+  <div class="barres">
+    <div class="barre"><span class="lib">À la main</span><div class="b main"></div><span class="val">environ {HEURES_MAIN} h, une journée</span></div>
+    <div class="barre"><span class="lib">Avec l'outil</span><div class="b outil"><i></i></div><span class="val">52 s, puis environ {HEURES_OUTIL} h de relecture</span></div>
+  </div>
+  <ul class="benefices">
+    <li><b>Plus rapide</b><span>un premier jet en une minute</span></li>
+    <li><b>Cohérent</b><span>exigences, modèle et Word issus de la même analyse</span></li>
+    <li><b>Traçable</b><span>chaque exigence reliée à sa fonction, et contrôlée</span></li>
+  </ul>
+</div>
+<p class="hypothese">Estimation de l'équipe pour un système de la taille du drone (une vingtaine de fonctions) : non mesurée chez Thales.</p>"""))
     d.append(diapo(suivant(), "Résultats", "Les limites que nous assumons", """
-<p class="bandeau"><b>L'ingénieur relit toujours la proposition.</b> L'IA peut se tromper sur le sens métier : c'est voulu, l'outil prépare, il ne décide pas.</p>
-<div class="limites">
-  <div><b>Données confidentielles de Thales</b><span>à traiter avec une IA installée chez Thales</span></div>
-  <div><b>Une seule étape de la méthode</b><span>l'analyse système, périmètre fixé par Thales</span></div>
-  <div><b>Installateur non signé</b><span>Windows affiche un avertissement ; la version web via Docker l'évite</span></div>
-  <div><b>Séries d'essais à compléter</b><span>5 essais Capella avec Gemini</span></div>
+<div class="limites mots-cles">
+  <div><b>Relecture indispensable</b><span>l'IA peut se tromper sur le sens métier</span></div>
+  <div><b>Données confidentielles</b><span>avec une IA installée chez Thales</span></div>
+  <div><b>Une seule étape d'ARCADIA</b><span>périmètre fixé par Thales</span></div>
+  <div><b>Mesures Gemini à compléter</b><span>5 essais dans Capella</span></div>
 </div>"""))
 
     # ---------------- 05 Transmission
     d.append(sommaire(4, suivant()))
     d.append(diapo(suivant(), "Transmission", "Ce que nous livrons", """
-<div class="trois-col">
-  <div><h3>Le logiciel</h3><ul><li>Atelier MBSE 2.4, installeur Windows</li><li>version serveur pour Thales (Docker)</li><li>code source et 693 tests automatiques</li></ul></div>
-  <div><h3>Les documents</h3><ul><li>architecture et choix techniques</li><li>cahier de recette et indicateurs</li><li>journal des risques</li><li>kit de transmission</li></ul></div>
-  <div><h3>La prise en main</h3><ul><li>guide d'utilisation de 10 pages</li><li>README pas à pas</li></ul></div>
-</div>
-<p class="bas">Déposés le 11/12 : les 15 documents du projet. Remis au tuteur : la version 2.4 et son guide.</p>"""))
-    d.append(diapo(suivant(), "Transmission", "Pour reprendre le projet", """
-<div class="deux reprise">
-  <div><h3>Tout est prêt pour un repreneur</h3><ul class="simple"><li>kit de transmission et README</li><li>guide de prise en main</li><li>code commenté en français</li><li>journal de toutes nos décisions</li></ul></div>
-  <div><h3>Ses trois priorités</h3><ol class="priorites"><li>Refaire 5 essais Capella avec l'IA actuelle</li><li>Fixer avec Thales la note minimale pour les fonctions</li><li>Brancher une IA installée chez Thales</li></ol></div>
+<div class="deux-col">
+  <div><h3>Atelier MBSE 2.4</h3><ul><li>application Windows</li><li>version web, sous Docker</li><li>code source</li></ul></div>
+  <div><h3>Les documents</h3><ul><li>les 15 documents du projet</li><li>guide d'utilisation</li><li>kit de transmission</li></ul></div>
 </div>"""))
-    d.append(diapo(suivant(), "Transmission", "Ce que nous retenons", """
-<p class="conclusion">À partir d'une idée, d'exigences ou d'un modèle commencé, l'outil prépare l'analyse système, les exigences reliées et la spécification. <b>L'ingénieur relit, corrige et décide.</b></p>
-<ol class="lecons">
-  <li><b>L'IA se remplace,</b><span>les contrôles restent.</span></li>
-  <li><b>Capella juge :</b><span>nos contrôles ne suffisent pas seuls.</span></li>
-  <li><b>L'utilisateur réel</b><span>voit ce que l'équipe ne voit pas.</span></li>
-</ol>"""))
+    d.append(diapo(suivant(), "Transmission", "Ce que l'outil apporte à Thales", f"""
+<p class="conclusion">L'ingénieur système ne part plus d'une page blanche : <b>il relit et décide, au lieu de tout saisir.</b></p>
+<ul class="chiffres-gain">
+  <li><b>≈&nbsp;{GAIN_H}&nbsp;h</b><span>gagnées par analyse</span></li>
+  <li><b>≈&nbsp;{GAIN_EUR}&nbsp;€</b><span>économisés par analyse</span></li>
+  <li><b>≈&nbsp;{GAIN_AN_TXT}&nbsp;€</b><span>par ingénieur et par an, à une analyse par semaine</span></li>
+</ul>
+<p class="hypothese">Gains théoriques. Hypothèses de l'équipe : {HEURES_MAIN} h à la main contre {HEURES_OUTIL} h avec l'outil ; coût complet d'un ingénieur système
+d'environ {EUROS_HEURE} € de l'heure (60 000 € brut par an, charges comprises, 1 600 h travaillées) ; {ANALYSES_AN} analyses par an.</p>"""))
     # Fin
     suivant()
-    d.append(f"""<section class="s fin">{logos()}<h1>Merci</h1><p class="sous">Vos questions&nbsp;?</p>
+    d.append(f"""<section class="s fin">{logos()}
+  <div class="fin-texte"><h1>Merci</h1><p class="sous">Vos questions&nbsp;?</p></div>
+  <figure class="fin-image"><img src="images/drone_architecture.svg" alt=""><figcaption>Le drone d'inspection : analyse système préparée en 52 secondes, relue par l'ingénieur.</figcaption></figure>
   <ul class="equipe">{equipe}</ul></section>""")
     return "\n".join(d)
 
@@ -572,6 +646,162 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 .lecons b{font-size:42px;color:var(--marine);letter-spacing:-.02em}
 .lecons span{font-size:30px;color:var(--doux)}
 .fin h1{font-size:180px}
+
+/* ---- V4 ---- */
+/* apparitions : la page voirK cache les éléments eK+1 et suivants */
+.voir1 .e2,.voir1 .e3,.voir1 .e4,.voir1 .e5,.voir2 .e3,.voir2 .e4,.voir2 .e5,.voir3 .e4,.voir3 .e5,.voir4 .e5{visibility:hidden}
+.voir1 tr.e2 td,.voir1 tr.e3 td,.voir1 tr.e4 td,.voir1 tr.e5 td,.voir2 tr.e3 td,.voir2 tr.e4 td,.voir2 tr.e5 td,.voir3 tr.e4 td,.voir3 tr.e5 td,.voir4 tr.e5 td{border-bottom-color:transparent}
+
+/* contexte */
+.contexte{width:100%}
+.contexte .acteur{fill:#EEF1F8;stroke:var(--marine);stroke-width:2.5}
+.contexte .systeme{fill:#F4F9FD;stroke:var(--marine);stroke-width:3.5}
+.contexte .nom{font-family:'Instrument Sans';font-size:32px;font-weight:600;fill:var(--marine)}
+.contexte .nom.grand{font-size:38px}
+.contexte .role{font-family:'Instrument Sans';font-size:22px;fill:var(--doux)}
+.contexte .quoi{font-family:'Instrument Sans';font-size:26px;font-style:italic;fill:var(--action)}
+.contexte .echange{stroke:var(--action);stroke-width:4}
+.contexte .t-echange{font-family:'Instrument Sans';font-size:24px;font-weight:600;fill:var(--action)}
+.question-l .texte{font-size:34px}
+
+/* capella : diagramme agrandi */
+.capella{display:flex;flex-direction:column;gap:50px;margin-top:30px}
+.capella .points{flex-direction:row;gap:56px}
+.capella .points li{flex:1}
+.capella .capture.diag img{border:0}
+.capella .capture{flex-shrink:0;width:100%}
+.capella{gap:36px}
+.capella .points span{font-size:23px}
+
+/* trois mots */
+.trois-mots{width:100%;margin-top:30px}
+.trois-mots .mot{font-family:'Instrument Sans';font-size:46px;font-weight:600;fill:var(--marine)}
+.trois-mots .carte{fill:#FFFFFF;stroke:var(--marine);stroke-width:3}
+.trois-mots .citation{font-family:'Instrument Sans';font-size:32px;fill:var(--texte)}
+.trois-mots .fonction{fill:#E6E9F7;stroke:var(--marine);stroke-width:3}
+.trois-mots .fonction.choisie{fill:var(--marine)}
+.trois-mots .fonction.petite{fill:#FFFFFF;stroke-width:2}
+.trois-mots .cadre{fill:var(--pale);stroke:#9AA3DD;stroke-width:2;stroke-dasharray:10 8}
+.trois-mots .t-fonction{font-family:'Instrument Sans';font-size:32px;font-weight:600;fill:var(--marine)}
+.trois-mots .t-fonction.blanc{fill:#FFFFFF}
+.trois-mots .t-fonction.petit{font-size:26px;font-weight:500}
+.trois-mots .grosse{stroke:var(--marine);stroke-width:9}
+.trois-mots .echange{stroke:var(--action);stroke-width:3.5}
+.trois-mots .t-echange{font-family:'Instrument Sans';font-size:21px;font-weight:500;fill:var(--action)}
+.trois-mots .def{font-family:'Instrument Sans';font-size:27px;fill:var(--doux)}
+.contenu .trois-mots + .bas{margin-top:40px}
+
+/* demande de Thales */
+.demande{counter-reset:d;margin-top:20px;border-top:2px solid var(--marine)}
+.demande li{counter-increment:d;position:relative;font-size:34px;padding:22px 0 22px 66px;border-bottom:1px solid var(--filet);color:var(--doux)}
+.demande li::before{content:counter(d);position:absolute;left:0;top:26px;font-size:28px;font-weight:600;color:var(--action)}
+.demande b{color:var(--marine)}
+.evolution{display:grid;grid-template-columns:0.7fr 1.6fr 1.2fr;gap:56px;margin-top:64px}
+.evolution li{border-top:4px solid #9AA3DD;padding-top:16px;font-size:23px;line-height:1.35;color:var(--doux);display:flex;flex-direction:column;gap:6px}
+.evolution li:last-child{border-color:var(--marine)}
+.evolution span{font-weight:600;color:var(--marine);font-size:24px}
+
+/* objectifs de départ */
+.objectifs-dep{display:grid;grid-template-columns:1.15fr 1fr;gap:110px;margin-top:60px}
+.objectifs-dep h3{padding-bottom:18px;border-bottom:2px solid var(--marine)}
+.criteres{counter-reset:c}
+.criteres li{counter-increment:c;display:flex;gap:28px;align-items:baseline;font-size:31px;padding:24px 0;border-bottom:1px solid var(--filet)}
+.criteres li::before{content:counter(c);font-weight:600;color:var(--action);font-size:28px;width:24px}
+.cibles li{display:flex;align-items:baseline;gap:34px;padding:14px 0;border-bottom:1px solid var(--filet)}
+.cibles b{font-size:72px;letter-spacing:-.03em;color:var(--marine);width:240px;font-weight:600}
+.cibles span{font-size:26px;color:var(--doux)}
+
+/* équations agent / système agentique */
+.equations{display:flex;flex-direction:column;gap:70px;margin-top:60px}
+.eq{display:grid;grid-template-columns:1fr 80px 1fr 80px 1fr;align-items:stretch}
+.eq i{font-style:normal;font-size:64px;color:#9AA3DD;align-self:center;text-align:center;font-weight:500}
+.terme{border:2.5px solid var(--marine);padding:30px 34px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:170px}
+.terme b{font-size:36px;color:var(--marine);letter-spacing:-.01em}
+.terme span{font-size:24px;color:var(--doux)}
+.terme.resultat{background:var(--marine);border-color:var(--marine)}
+.terme.resultat b{color:#FFFFFF;font-size:42px}
+.eq:first-child .terme:not(.resultat){background:#E6E9F7;border-color:#9AA3DD}
+
+/* services neutres */
+.sf.neutre{border-color:var(--marine);background:#FFFFFF}
+.sf.neutre b{color:var(--action)}
+.sf.large{min-height:0}
+.services .e2 .sf{flex-direction:row;align-items:baseline;gap:26px}
+.sf-sous{grid-template-columns:1fr 1fr}
+.sf-sous .sf{min-height:0;flex-direction:row;align-items:baseline;gap:26px}
+
+/* organigramme */
+.organigramme{width:100%;margin-top:30px}
+.organigramme .chef{fill:var(--marine)}
+.organigramme .t-chef{font-family:'Instrument Sans';font-size:48px;font-weight:600;fill:#FFFFFF}
+.organigramme .t-chef-sous{font-family:'Instrument Sans';font-size:28px;fill:var(--ciel)}
+.organigramme .branche{fill:none;stroke:var(--marine);stroke-width:3}
+.organigramme .agent-ia{fill:#E6E9F7;stroke:#9AA3DD;stroke-width:2.5}
+.organigramme .t-agent{font-family:'Instrument Sans';font-size:34px;font-weight:600;fill:var(--marine)}
+.organigramme .t-sortie{font-family:'Instrument Sans';font-size:25px;fill:var(--doux)}
+
+/* choix de l'IA */
+.choix-ia{display:grid;grid-template-columns:1fr 300px 1fr;align-items:start;margin-top:40px}
+.choix-ia .ia-pas{margin-top:100px}
+.ia-bloc{border-top:8px solid #9AA3DD;padding:40px 0 0;display:flex;flex-direction:column;gap:18px}
+.ia-bloc .quand{font-size:24px;color:var(--action);font-weight:500}
+.ia-bloc b{font-size:84px;letter-spacing:-.035em;line-height:1;color:var(--texte);font-weight:600}
+.ia-bloc em{font-style:normal;font-size:30px;color:var(--doux)}
+.ia-bloc.actif{border-color:var(--marine)}
+.ia-bloc.actif b{color:var(--marine)}
+.ia-pas{text-align:center;position:relative;height:60px}
+.ia-pas::before{content:"";position:absolute;left:40px;right:40px;top:50%;border-top:3px solid #9AA3DD}
+.ia-pas::after{content:"";position:absolute;right:34px;top:calc(50% - 10px);border:10px solid transparent;border-left:16px solid #9AA3DD;border-right:0}
+.ia-pas span{position:relative;top:-34px;font-size:22px;color:var(--doux);background:#FFF;padding:0 10px}
+
+/* mesure : titres seuls */
+.mesure{grid-template-columns:1fr 70px 1fr 70px 1fr;gap:0;align-items:stretch}
+.mesure li{border-top:8px solid var(--marine);padding-top:34px}
+.mesure li.fl{border:0;padding:0;align-self:center;text-align:center;font-size:48px;color:#9AA3DD}
+.mesure .num{font-size:28px}
+.mesure b{font-size:44px;line-height:1.15;letter-spacing:-.015em}
+
+/* gain pour l'ingénieur */
+.gain{display:flex;flex-direction:column;gap:80px;margin-top:40px}
+.barres{display:flex;flex-direction:column;gap:34px}
+.barre{display:grid;grid-template-columns:240px 1fr;align-items:center;row-gap:10px}
+.barre .lib{font-size:30px;font-weight:600;color:var(--marine)}
+.barre .b{height:56px}
+.barre .b.main{background:#9AA3DD;width:100%}
+.barre .b.outil{width:calc(100% / 7);background:var(--marine);position:relative}
+.barre .b.outil i{position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--ciel)}
+.barre .val{grid-column:2;font-size:25px;color:var(--doux)}
+.benefices{display:grid;grid-template-columns:repeat(3,1fr);gap:56px}
+.benefices li{border-top:6px solid var(--marine);padding-top:24px;display:flex;flex-direction:column;gap:10px}
+.benefices b{font-size:40px;color:var(--marine);letter-spacing:-.015em}
+.benefices span{font-size:26px;color:var(--doux);line-height:1.35}
+.hypothese{position:absolute;left:120px;bottom:44px;right:260px;font-size:18px;color:var(--doux);line-height:1.4}
+
+/* limites en mots-clés */
+.limites.mots-cles{margin-top:30px;gap:0 90px}
+.limites.mots-cles div{padding:44px 0}
+.limites.mots-cles b{font-size:44px;letter-spacing:-.015em}
+.limites.mots-cles span{font-size:27px}
+
+/* livrables */
+.deux-col{display:grid;grid-template-columns:1fr 1fr;gap:110px;margin-top:40px}
+.deux-col > div{border-top:6px solid var(--marine);padding-top:28px}
+.deux-col h3{font-size:40px}
+.deux-col ul{margin-top:18px}
+.deux-col li{font-size:34px;padding:24px 0;border-bottom:1px solid var(--filet)}
+
+/* conclusion chiffrée */
+.chiffres-gain{display:grid;grid-template-columns:repeat(3,1fr);gap:56px;margin-top:80px}
+.chiffres-gain li{border-top:6px solid var(--marine);padding-top:26px;display:flex;flex-direction:column;gap:10px}
+.chiffres-gain b{font-size:92px;letter-spacing:-.04em;color:var(--marine);font-weight:600;line-height:1}
+.chiffres-gain span{font-size:27px;color:var(--doux)}
+
+/* fin */
+.fin{display:grid;grid-template-columns:480px 1fr;align-items:center;gap:70px}
+.fin .fin-texte{grid-column:1}
+.fin-image{grid-column:2;margin:0;background:var(--pale);padding:40px 40px 30px}
+.fin-image img{width:100%;display:block;mix-blend-mode:multiply}
+.fin-image figcaption{font-size:21px;color:var(--doux);margin-top:18px}
 """
 
 html = ("<!doctype html><html lang='fr'><meta charset='utf-8'><title>Agentic MBSE</title>"
