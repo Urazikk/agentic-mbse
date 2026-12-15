@@ -195,6 +195,7 @@ def construire() -> str:
     suivant()
     d.append(f"""<section class="s titre">{logos()}
   <h1>Agentic <span>MBSE</span></h1>
+  <p class="sous">Un assistant IA qui prépare l'analyse d'un système.</p>
   <ul class="equipe">{equipe}</ul></section>""")
     d.append(sommaire(num=suivant()))
 
@@ -256,10 +257,10 @@ def construire() -> str:
     d.append(sommaire(1, suivant()))
     d.append(diapo(suivant(), "Notre solution", "L'IA prépare, l'ingénieur décide", """
 <ol class="temps">
-  <li><span class="num">1</span><b>L'IA propose</b></li>
-  <li><span class="num">2</span><b>Le code vérifie</b></li>
-  <li class="actif"><span class="num">3</span><b>L'ingénieur décide</b></li>
-  <li><span class="num">4</span><b>Capella valide</b></li>
+  <li><span class="num">1</span><b>L'IA propose</b><em>un premier jet des fonctions, des exigences et des liens</em></li>
+  <li><span class="num">2</span><b>Le code vérifie</b><em>24 règles automatiques ; l'IA corrige ses erreurs</em></li>
+  <li class="actif"><span class="num">3</span><b>L'ingénieur décide</b><em>il accepte, ou refuse avec un commentaire</em></li>
+  <li><span class="num">4</span><b>Capella valide</b><em>le modèle est écrit, puis contrôlé par Capella</em></li>
 </ol>
 <p class="bandeau">L'IA n'écrit jamais elle-même dans Capella.</p>"""))
     d.append(diapo(suivant(), "Notre solution", "Agent IA, système agentique : de quoi parle-t-on&nbsp;?", """
@@ -796,7 +797,7 @@ td{padding:21px 24px 21px 0;border-bottom:1px solid var(--filet);vertical-align:
 .fin-image figcaption{font-size:21px;color:var(--doux);margin-top:18px}
 
 /* ---- V5 ---- */
-.temps li{height:250px}
+.temps li{height:330px}
 .fil-rouge{margin-top:48px;font-size:28px;color:var(--doux);background:var(--pale);padding:24px 30px;box-shadow:inset 6px 0 0 var(--action)}
 .fil-rouge b{color:var(--marine)}
 .capella .points li{flex:none;width:640px}
